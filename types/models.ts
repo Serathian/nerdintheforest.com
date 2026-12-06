@@ -133,10 +133,14 @@ export interface Dispatch {
 // =============================================================================
 
 export type GearCategory =
-  | 'shelter_sleep'
-  | 'cook_water'
+  | 'shelter'
+  | 'sleep'
+  | 'cook'
+  | 'water'
+  | 'pack'
+  | 'apparel'
   | 'navigation_tools'
-  | 'pack_apparel'
+  | 'electronics'
   | 'hygiene_repair'
 
 export interface GearItem {
