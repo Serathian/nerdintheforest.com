@@ -52,7 +52,8 @@ export default defineNuxtConfig({
   ],
 
   runtimeConfig: {
-    cmsApiInternal: process.env.CMS_API_INTERNAL || 'http://localhost:3000/api',
+    cmsApiInternal: process.env.NUXT_CMS_API_INTERNAL || process.env.CMS_API_INTERNAL || 'http://localhost:3000/api',
+    cookieSecure: process.env.COOKIE_SECURE || '',
     public: {
       cmsApiBase: process.env.NUXT_PUBLIC_CMS_API_BASE || '/api/cms',
       siteUrl: process.env.NUXT_PUBLIC_SITE_URL || 'https://nerdintheforest.com'

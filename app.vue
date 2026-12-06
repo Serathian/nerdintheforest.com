@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
+import { useFieldPass } from '~/composables/useFieldPass'
 
 export interface ActiveInspection {
   dispatchId: string
@@ -11,6 +12,18 @@ export interface ActiveInspection {
 const route = useRoute()
 const config = useRuntimeConfig()
 const siteUrl = ((config.public?.siteUrl as string) || 'https://nerdintheforest.com').replace(/\/$/, '')
+
+const { hasFieldPass, fetchSession, openAuthModal } = useFieldPass()
+
+await useAsyncData('nitf-field-pass-session', () => fetchSession())
+
+const showHeaderPassPill = computed(() => {
+  return (
+    !route.path.startsWith('/dispatches/') &&
+    !route.path.startsWith('/locations/') &&
+    !route.path.startsWith('/field-pass')
+  )
+})
 
 useHead(() => {
   const canonical = `${siteUrl}${route.path}`
@@ -59,11 +72,28 @@ watch(
       </template>
     </ClientOnly>
 
+    <!-- Global Field Pass Status Pill (non-overlapping subtle nav access) -->
+    <button
+      v-if="showHeaderPassPill"
+      type="button"
+      :class="['global-pass-pill font-mono', { active: hasFieldPass, 'hide-mobile-atlas': route.path === '/' }]"
+      :aria-label="hasFieldPass ? 'Field Pass Active' : 'Field Pass'"
+      @click="openAuthModal({ returnTo: route.fullPath })"
+    >
+      <span class="material-symbols-outlined global-pass-icon" aria-hidden="true">
+        {{ hasFieldPass ? 'verified' : 'lock' }}
+      </span>
+      <span>{{ hasFieldPass ? 'PASS ACTIVE' : 'FIELD PASS' }}</span>
+    </button>
+
     <!-- Routed View -->
     <NuxtPage />
 
     <!-- Global Trailhead Navigation Modal -->
     <NavigateModal />
+
+    <!-- Global Field Pass Membership Modal -->
+    <FieldPassModal />
 
     <!-- Persistent Bottom Tab Navigation (fixed at bottom: 0) -->
     <BottomNav />
@@ -147,5 +177,54 @@ watch(
 
 .inspection-label {
   color: var(--color-secondary) !important;
+}
+
+.global-pass-pill {
+  position: fixed;
+  top: 8px;
+  right: 12px;
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 9999px;
+  background-color: rgba(250, 244, 232, 0.96);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(217, 83, 30, 0.42);
+  color: var(--color-primary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  box-shadow: 0 2px 10px rgba(27, 46, 36, 0.14);
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.global-pass-pill:hover {
+  border-color: var(--color-secondary);
+  background-color: #ffffff;
+}
+
+.global-pass-pill.active {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #faf4e8;
+}
+
+.global-pass-icon {
+  font-size: 13px;
+  color: var(--color-secondary);
+}
+
+.global-pass-pill.active .global-pass-icon {
+  color: #ffdbcf;
+}
+
+@media (max-width: 767px) {
+  .global-pass-pill.hide-mobile-atlas {
+    display: none;
+  }
 }
 </style>

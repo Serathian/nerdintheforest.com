@@ -4,6 +4,7 @@ import type { FieldNote, LinkedDispatch } from '../../types/fieldNotes'
 import type { Dispatch } from '~/types/models'
 import MobileDrawerContainer from '../molecules/MobileDrawerContainer.vue'
 import MobileSearchSection from '../molecules/MobileSearchSection.vue'
+import QuietLocationsBanner from '../molecules/QuietLocationsBanner.vue'
 import MobileRecentLocationsCarousel from '../molecules/MobileRecentLocationsCarousel.vue'
 import MobileLocationPeek from '../molecules/MobileLocationPeek.vue'
 import MobileDispatchesTrack from '../molecules/MobileDispatchesTrack.vue'
@@ -17,6 +18,7 @@ interface Props {
   selectedId?: string
   searchQuery?: string
   activeCategory?: string
+  selectedArea?: string
   activeFilterCount?: number
   activeDispatch?: Dispatch | null
   inspectedWaypoints?: any[]
@@ -29,6 +31,7 @@ const props = withDefaults(defineProps<Props>(), {
   selectedId: '',
   searchQuery: '',
   activeCategory: 'ALL',
+  selectedArea: 'ALL',
   activeFilterCount: 0,
   activeDispatch: null,
   inspectedWaypoints: () => [],
@@ -199,6 +202,7 @@ function handleNavigate(note: FieldNote) {
           @update:search-query="(q) => emit('update:searchQuery', q)"
           @open-filters="emit('open-filters')"
         />
+        <QuietLocationsBanner :selected-area="props.selectedArea" />
       </template>
 
       <template #drawer>

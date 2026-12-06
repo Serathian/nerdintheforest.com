@@ -1,17 +1,50 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { calculateReadTime, formatDispatchDateRange, extractYouTubeId } from '~/utils/formatters'
 import { haversineKm, formatDistance, polylineDistanceKm, splitRouteWithRemainder } from '~/utils/geo'
 import type { Dispatch, Location, Loadout } from '~/types/models'
+import { useFieldPass } from '~/composables/useFieldPass'
+import { useNitfCms, captureSsrCookieHeader } from '~/composables/useNitfCms'
+import FieldPassGateCard from '~/components/molecules/FieldPassGateCard.vue'
 
 const route = useRoute()
 const router = useRouter()
 const slug = computed(() => String(route.params.slug || ''))
 
-const { dispatches, locations, loadouts, fetchLocationBySlug, fetchDispatchBySlug, fetchPosts, fetchWaypoints, fetchLoadouts } = useNitfCms()
+// Capture SSR cookie header synchronously before any await (Nuxt 3 loses instance context after await).
+// Kept strictly in closure memory — never stored in useState.
+const ssrCookieHeader = typeof window === 'undefined' ? (captureSsrCookieHeader() ?? '') : undefined
 
-const { data: asyncDispatch } = await useAsyncData(
+const { dispatches, locations, loadouts, fetchLocationBySlug, fetchDispatchBySlug, fetchPosts, fetchWaypoints, fetchLoadouts } = useNitfCms()
+const { hasFieldPass, openAuthModal } = useFieldPass()
+
+async function checkGateStatus(
+  targetSlug: string,
+  cookieHeader: string | undefined = ssrCookieHeader
+): Promise<{ exists: boolean; locked: boolean }> {
+  if (!targetSlug) return { exists: false, locked: false }
+  try {
+    const url = `/api/field-pass/gate-status?type=dispatch&slug=${encodeURIComponent(targetSlug)}`
+    const headers: Record<string, string> = {}
+    if (typeof window === 'undefined') {
+      const cookie = cookieHeader !== undefined ? cookieHeader : captureSsrCookieHeader()
+      if (cookie) headers.cookie = cookie
+    }
+    if (typeof $fetch !== 'undefined') {
+      return await $fetch<{ exists: boolean; locked: boolean }>(url, {
+        headers: Object.keys(headers).length > 0 ? headers : undefined
+      })
+    }
+    const res = await fetch(url, { headers })
+    if (!res.ok) return { exists: false, locked: false }
+    return await res.json()
+  } catch {
+    return { exists: false, locked: false }
+  }
+}
+
+const { data: asyncDispatchPayload, refresh: refreshDispatch } = await useAsyncData(
   `dispatch-article-${slug.value}`,
   async () => {
     await Promise.all([
@@ -19,13 +52,50 @@ const { data: asyncDispatch } = await useAsyncData(
       fetchWaypoints(),
       fetchLoadouts()
     ])
-    return await fetchDispatchBySlug(slug.value)
+    const found = await fetchDispatchBySlug(slug.value)
+    if (found) {
+      return { dispatch: found, gateLocked: false }
+    }
+    const gate = await checkGateStatus(slug.value)
+    return { dispatch: null, gateLocked: Boolean(gate.locked) }
   },
   { watch: [slug] }
 )
 
+const asyncDispatch = computed<Dispatch | null>({
+  get: () => asyncDispatchPayload.value?.dispatch || null,
+  set: (val) => {
+    asyncDispatchPayload.value = {
+      dispatch: val,
+      gateLocked: asyncDispatchPayload.value?.gateLocked ?? false
+    }
+  }
+})
+
+const isLoggingOut = ref(false)
+
 const currentDispatch = computed<Dispatch | null>(() => {
+  if (isLoggingOut.value) return null
   return asyncDispatch.value || dispatches.value.find(d => d.slug === slug.value || d.id === slug.value) || null
+})
+
+const isGateLocked = computed<boolean>(() => {
+  if (currentDispatch.value) return false
+  return Boolean(asyncDispatchPayload.value?.gateLocked)
+})
+
+watch(hasFieldPass, async (unlocked, prev) => {
+  if (unlocked === prev) return
+  if (unlocked) {
+    isLoggingOut.value = false
+    await refreshDispatch()
+  } else {
+    isLoggingOut.value = true
+    asyncDispatch.value = null
+    dispatches.value = dispatches.value.filter(d => d.slug !== slug.value && d.id !== slug.value)
+    await refreshDispatch()
+    isLoggingOut.value = false
+  }
 })
 
 const linkedLoadout = computed<Loadout | null>(() => {
@@ -240,7 +310,11 @@ function openInAtlas() {
 
 // SEO & Structured Data (JSON-LD)
 const pageTitle = computed(() => {
-  if (!currentDispatch.value) return 'Field Dispatch — Nerd in the Forest'
+  if (!currentDispatch.value) {
+    return isGateLocked.value
+      ? 'Private Field Dispatch — Field Pass Required | Nerd in the Forest'
+      : 'Field Dispatch — Nerd in the Forest'
+  }
   return `${currentDispatch.value.title} — Backcountry Field Dispatch | Nerd in the Forest`
 })
 
@@ -249,19 +323,31 @@ const pageDescription = computed(() => {
   return currentDispatch.value.excerpt || 'Backcountry field note written during Nordic wilderness survey.'
 })
 
+const safeHeroMetaImage = computed(() => {
+  if (!currentDispatch.value) return ''
+  return heroImageUrl.value
+})
+
 useHead({
   title: pageTitle,
-  meta: [
-    { name: 'description', content: pageDescription },
-    { property: 'og:title', content: pageTitle },
-    { property: 'og:description', content: pageDescription },
-    { property: 'og:image', content: heroImageUrl },
-    { property: 'og:type', content: 'article' },
-    { name: 'twitter:card', content: 'summary_large_image' },
-    { name: 'twitter:title', content: pageTitle },
-    { name: 'twitter:description', content: pageDescription },
-    { name: 'twitter:image', content: heroImageUrl }
-  ],
+  meta: computed(() => {
+    const baseMeta: Array<Record<string, any>> = [
+      { name: 'description', content: pageDescription.value },
+      { property: 'og:title', content: pageTitle.value },
+      { property: 'og:description', content: pageDescription.value },
+      { property: 'og:type', content: 'article' },
+      { name: 'twitter:card', content: 'summary_large_image' },
+      { name: 'twitter:title', content: pageTitle.value },
+      { name: 'twitter:description', content: pageDescription.value }
+    ]
+    if (safeHeroMetaImage.value) {
+      baseMeta.push(
+        { property: 'og:image', content: safeHeroMetaImage.value },
+        { name: 'twitter:image', content: safeHeroMetaImage.value }
+      )
+    }
+    return baseMeta
+  }),
   script: computed(() => {
     if (!currentDispatch.value) return []
     const jsonLd = {
@@ -400,6 +486,28 @@ useHead({
           <p class="article-lead font-serif">
             {{ currentDispatch.excerpt }}
           </p>
+
+          <!-- GPX Track Download (Field Pass Gated) -->
+          <div v-if="currentDispatch.hasGpxFile" class="gpx-action-row font-mono">
+            <a
+              v-if="hasFieldPass"
+              :href="`/api/dispatches/${currentDispatch.slug || currentDispatch.id}/gpx`"
+              download
+              class="gpx-download-btn"
+            >
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+              <span>DOWNLOAD GPX TRACK</span>
+            </a>
+            <button
+              v-else
+              type="button"
+              class="gpx-locked-btn"
+              @click="openAuthModal({ reason: 'gpx_download', returnTo: `/dispatches/${currentDispatch.slug || currentDispatch.id}` })"
+            >
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">lock</span>
+              <span>DOWNLOAD .GPX — FIELD PASS</span>
+            </button>
+          </div>
 
           <!-- Surveyed Locations Visited on this Outing (Dispatch Route Inspection Timeline) -->
           <div v-if="linkedLocations.length > 0" class="visited-locations-panel font-mono">
@@ -597,6 +705,11 @@ useHead({
           </div>
         </div>
       </article>
+    </main>
+
+    <!-- Gated State (Quiet Location Linked Dispatch) -->
+    <main v-else-if="isGateLocked" class="dispatch-body">
+      <FieldPassGateCard kind="dispatch" :slug="slug" />
     </main>
 
     <!-- Not Found State -->
@@ -938,6 +1051,51 @@ useHead({
   line-height: 1.55;
   color: var(--color-on-surface-variant, #424844);
   margin-bottom: 24px;
+}
+
+.gpx-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.gpx-download-btn,
+.gpx-locked-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.gpx-download-btn {
+  background-color: var(--color-primary, #1b2e24);
+  border: 1px solid var(--color-primary, #1b2e24);
+  color: #faf4e8;
+}
+
+.gpx-download-btn:hover {
+  background-color: var(--color-secondary, #d9531e);
+  border-color: var(--color-secondary, #d9531e);
+}
+
+.gpx-locked-btn {
+  background-color: rgba(238, 223, 197, 0.72);
+  border: 1px dashed rgba(217, 83, 30, 0.55);
+  color: var(--color-primary, #1b2e24);
+}
+
+.gpx-locked-btn:hover {
+  background-color: #ffffff;
+  border-color: var(--color-secondary, #d9531e);
+  color: var(--color-secondary, #d9531e);
 }
 
 /* VISITED LOCATIONS PANEL */

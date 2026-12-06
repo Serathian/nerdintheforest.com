@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
+import { useNitfCms } from '~/composables/useNitfCms'
+import { useFieldPass } from '~/composables/useFieldPass'
 
 export interface FilterState {
   category: string // 'ALL' | 'SHELTER' | 'HEARTH' | 'SPRINGHEAD' | 'VIEWPOINT'
@@ -52,15 +54,17 @@ const categories = [
 ]
 
 const { areas: cmsAreas } = useNitfCms()
+const { hasFieldPass } = useFieldPass()
 
 const areas = computed(() => {
   return [
-    { id: 'ALL', label: 'All Areas', country: '', icon: 'public' },
+    { id: 'ALL', label: 'All Areas', country: '', icon: 'public', lockedCount: 0 },
     ...cmsAreas.value.map(a => ({
       id: a.slug || a.id,
       label: a.name,
       country: a.country,
-      icon: a.country === 'Finland' ? 'terrain' : 'forest'
+      icon: a.country === 'Finland' ? 'terrain' : 'forest',
+      lockedCount: a.lockedCount ?? 0
     }))
   ]
 })
@@ -233,6 +237,12 @@ function handleApply() {
                   class="area-badge-chip"
                 >
                   {{ area.country }}
+                </span>
+                <span
+                  v-if="!hasFieldPass && area.lockedCount > 0"
+                  class="area-quiet-badge"
+                >
+                  +{{ area.lockedCount }} quiet
                 </span>
               </button>
             </div>
@@ -532,6 +542,24 @@ function handleApply() {
 
 .category-pill.active .area-badge-chip {
   background-color: rgba(255, 255, 255, 0.2);
+  color: #fef9ed;
+}
+
+.area-quiet-badge {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 1px 5px;
+  border-radius: 9999px;
+  background-color: rgba(217, 83, 30, 0.14);
+  border: 1px solid rgba(217, 83, 30, 0.35);
+  color: var(--color-secondary, #d9531e);
+  margin-left: 2px;
+}
+
+.category-pill.active .area-quiet-badge {
+  background-color: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.35);
   color: #fef9ed;
 }
 

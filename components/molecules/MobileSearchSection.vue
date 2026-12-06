@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
+import { useFieldPass } from '~/composables/useFieldPass'
+
+const { hasFieldPass, openAuthModal } = useFieldPass()
 
 interface Props {
   searchQuery?: string
@@ -100,6 +103,22 @@ onUnmounted(() => {
           {{ activeFilterCount }}
         </span>
       </button>
+
+      <!-- Subtle Field Pass Status / Unlock Trigger -->
+      <button
+        :class="['field-pass-btn', { active: hasFieldPass, compact: isSearchOpen }]"
+        type="button"
+        :aria-label="hasFieldPass ? 'Field Pass Active' : 'Field Pass'"
+        :title="hasFieldPass ? 'Field Pass Active' : 'Unlock quiet locations with Field Pass'"
+        @click="openAuthModal({ returnTo: '/' })"
+      >
+        <span class="material-symbols-outlined field-pass-icon" aria-hidden="true">
+          {{ hasFieldPass ? 'verified' : 'lock' }}
+        </span>
+        <span v-if="!isSearchOpen" class="field-pass-text font-mono">
+          {{ hasFieldPass ? 'PASS ACTIVE' : 'FIELD PASS' }}
+        </span>
+      </button>
     </div>
   </div>
 </template>
@@ -120,7 +139,7 @@ onUnmounted(() => {
 .search-filter-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
 }
 
@@ -241,5 +260,70 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.field-pass-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 9999px;
+  background-color: rgba(238, 223, 197, 0.85);
+  border: 1px solid rgba(217, 83, 30, 0.4);
+  color: var(--color-primary);
+  box-shadow: 0 1px 4px rgba(27, 46, 36, 0.08);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.field-pass-btn.compact {
+  padding: 6px 8px;
+}
+
+.field-pass-btn:hover {
+  border-color: var(--color-secondary);
+  background-color: var(--color-card-bg);
+}
+
+.field-pass-btn.active {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #faf4e8;
+}
+
+.field-pass-icon {
+  font-size: 14px;
+  color: var(--color-secondary);
+  flex-shrink: 0;
+}
+
+.field-pass-btn.active .field-pass-icon {
+  color: #ffdbcf;
+}
+
+.field-pass-text {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+@media (max-width: 390px) {
+  .search-filter-section {
+    padding: 10px 12px 4px;
+  }
+
+  .filter-btn,
+  .field-pass-btn {
+    padding: 6px 8px;
+  }
+
+  .filter-btn-text,
+  .field-pass-text {
+    font-size: 9.5px;
+  }
 }
 </style>
