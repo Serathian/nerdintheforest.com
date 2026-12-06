@@ -261,3 +261,31 @@ export function resolveGearOutboundLink(item: {
     isAffiliate,
   }
 }
+
+/** Extract an 11-char YouTube video ID from watch, youtu.be, shorts, live, or embed URLs. */
+export function extractYouTubeId(input?: string | null): string | null {
+  if (!input || typeof input !== 'string') return null
+  const trimmed = input.trim()
+  if (!trimmed) return null
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed
+
+  try {
+    const parsed = new URL(trimmed)
+    const host = parsed.hostname.replace(/^www\./, '')
+    if (host === 'youtu.be') {
+      const id = parsed.pathname.split('/').filter(Boolean)[0]
+      return id && /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null
+    }
+    if (host === 'youtube.com' || host === 'youtube-nocookie.com' || host === 'm.youtube.com') {
+      const vParam = parsed.searchParams.get('v')
+      if (vParam && /^[a-zA-Z0-9_-]{11}$/.test(vParam)) return vParam
+      const segments = parsed.pathname.split('/').filter(Boolean)
+      if ((segments[0] === 'embed' || segments[0] === 'shorts' || segments[0] === 'live') && segments[1]) {
+        return /^[a-zA-Z0-9_-]{11}$/.test(segments[1]) ? segments[1] : null
+      }
+    }
+  } catch {
+    return null
+  }
+  return null
+}

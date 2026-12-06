@@ -126,6 +126,8 @@ export interface Dispatch {
   elevationGainM?: number
   elevationLossM?: number
   durationHours?: number
+  youtubeUrl?: string
+  youtubeId?: string
 }
 
 // =============================================================================
@@ -229,30 +231,4 @@ export interface Loadout {
   items: LoadoutItemEntry[]
   gearSets?: LoadoutGearSetEntry[]
   dispatches?: Relation<Dispatch>[]
-}
-
-// =============================================================================
-// 7. VIDEO DOSSIER (nitf_videos)
-// =============================================================================
-
-export interface VideoDossier {
-  id: string
-  slug: string
-  title: string
-  status: 'draft' | 'published' | 'archived'
-  youtubeUrl: string
-  youtubeId?: string
-  publishedAt: string
-  summary: string
-  heroImage?: CmsMedia | string
-  content?: string | string[]
-  gpxUrl?: string
-  trailGeometry?: number[][]
-  distanceKm?: number
-  elevationGainM?: number
-  elevationLossM?: number
-  durationHours?: number
-  locations: Relation<Location>[]
-  loadout?: Relation<Loadout>
-  gearItems?: Relation<GearItem>[]
 }
