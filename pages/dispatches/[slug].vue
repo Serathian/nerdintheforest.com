@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { calculateReadTime, formatDispatchDateRange } from '~/utils/formatters'
+import { calculateReadTime, formatDispatchDateRange, extractYouTubeId } from '~/utils/formatters'
 import { haversineKm, formatDistance, polylineDistanceKm, splitRouteWithRemainder } from '~/utils/geo'
 import type { Dispatch, Location, Loadout } from '~/types/models'
 
@@ -175,13 +175,26 @@ const expeditionDateSpanFormatted = computed(() => {
   )
 })
 
+const resolvedYoutubeId = computed(() => {
+  if (!currentDispatch.value) return ''
+  return currentDispatch.value.youtubeId || extractYouTubeId(currentDispatch.value.youtubeUrl) || ''
+})
+
+const isVideoDispatch = computed(() => {
+  return Boolean(resolvedYoutubeId.value || currentDispatch.value?.youtubeUrl)
+})
+
 const heroImageUrl = computed(() => {
   if (!currentDispatch.value) return ''
   const img = currentDispatch.value.heroImage
   if (typeof img === 'object' && img !== null) {
     return img.url
   }
-  return String(img || 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80')
+  if (img) return String(img)
+  if (resolvedYoutubeId.value) {
+    return `https://i.ytimg.com/vi/${resolvedYoutubeId.value}/hqdefault.jpg`
+  }
+  return 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80'
 })
 
 const shareNotification = ref<string | null>(null)
@@ -295,7 +308,7 @@ useHead({
         <div class="nav-breadcrumbs font-mono">
           <span class="crumb-dim">FIELD LEDGER</span>
           <span class="crumb-sep">/</span>
-          <span class="crumb-active">DISPATCH</span>
+          <span class="crumb-active">{{ isVideoDispatch ? 'FIELD FILM' : 'DISPATCH' }}</span>
         </div>
 
         <div class="nav-actions">
@@ -325,8 +338,16 @@ useHead({
     <!-- Main Content Stream -->
     <main v-if="currentDispatch" class="dispatch-body">
       <article class="dispatch-article">
-        <!-- Hero Image Banner -->
-        <div v-if="heroImageUrl" class="dispatch-hero">
+        <!-- Video Player (when YouTube URL is present) or Hero Image Banner -->
+        <div v-if="isVideoDispatch" class="dispatch-video-hero">
+          <YouTubeEmbed
+            :youtube-id="resolvedYoutubeId || undefined"
+            :youtube-url="currentDispatch.youtubeUrl"
+            :title="currentDispatch.title"
+            :poster-image="heroImageUrl || undefined"
+          />
+        </div>
+        <div v-else-if="heroImageUrl" class="dispatch-hero">
           <img
             :src="heroImageUrl"
             :alt="currentDispatch.title"
@@ -758,6 +779,16 @@ useHead({
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
 }
 
+.dispatch-video-hero {
+  width: 100%;
+  background-color: #1b2e24;
+}
+
+.dispatch-video-hero :deep(.yt-frame-wrapper) {
+  border: 0;
+  border-radius: 0;
+}
+
 .dispatch-hero {
   position: relative;
   width: 100%;
@@ -766,7 +797,17 @@ useHead({
 }
 
 @media (min-width: 640px) {
-  .dispatch-hero {
+  .dispatch-video-hero {
+  width: 100%;
+  background-color: #1b2e24;
+}
+
+.dispatch-video-hero :deep(.yt-frame-wrapper) {
+  border: 0;
+  border-radius: 0;
+}
+
+.dispatch-hero {
     height: 400px;
   }
 }

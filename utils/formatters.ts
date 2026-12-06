@@ -231,3 +231,61 @@ const AMENITY_MAP: Record<LocationAmenity, { label: string; icon: string }> = {
 export function getAmenityMeta(amenity: LocationAmenity): { label: string; icon: string } {
   return AMENITY_MAP[amenity] || { label: amenity, icon: 'park' }
 }
+
+export interface GearOutboundLink {
+  url: string
+  label: string
+  rel: string
+  isAffiliate: boolean
+}
+
+/** Resolve the outbound product/affiliate link for a gear item, prioritizing affiliateUrl. */
+export function resolveGearOutboundLink(item: {
+  affiliateUrl?: string
+  productUrl?: string
+  merchantName?: string
+  isAffiliate?: boolean
+}): GearOutboundLink | null {
+  const url = (item.affiliateUrl || item.productUrl || '').trim()
+  if (!url) return null
+  const isAffiliate = Boolean(item.isAffiliate || item.affiliateUrl)
+  const label = item.merchantName
+    ? `VIEW AT ${item.merchantName.toUpperCase()}`
+    : isAffiliate
+      ? 'CHECK GEAR'
+      : 'PRODUCT SPEC'
+  return {
+    url,
+    label,
+    rel: isAffiliate ? 'sponsored noopener noreferrer' : 'noopener noreferrer',
+    isAffiliate,
+  }
+}
+
+/** Extract an 11-char YouTube video ID from watch, youtu.be, shorts, live, or embed URLs. */
+export function extractYouTubeId(input?: string | null): string | null {
+  if (!input || typeof input !== 'string') return null
+  const trimmed = input.trim()
+  if (!trimmed) return null
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed
+
+  try {
+    const parsed = new URL(trimmed)
+    const host = parsed.hostname.replace(/^www\./, '')
+    if (host === 'youtu.be') {
+      const id = parsed.pathname.split('/').filter(Boolean)[0]
+      return id && /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null
+    }
+    if (host === 'youtube.com' || host === 'youtube-nocookie.com' || host === 'm.youtube.com') {
+      const vParam = parsed.searchParams.get('v')
+      if (vParam && /^[a-zA-Z0-9_-]{11}$/.test(vParam)) return vParam
+      const segments = parsed.pathname.split('/').filter(Boolean)
+      if ((segments[0] === 'embed' || segments[0] === 'shorts' || segments[0] === 'live') && segments[1]) {
+        return /^[a-zA-Z0-9_-]{11}$/.test(segments[1]) ? segments[1] : null
+      }
+    }
+  } catch {
+    return null
+  }
+  return null
+}
