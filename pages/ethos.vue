@@ -64,6 +64,7 @@ const telemetry = computed(() =>
     <div class="ethos-container">
       <!-- Page Header & Personal Intro -->
       <header class="ethos-header">
+        <BrandLogo variant="horizontal" class="ethos-brand-lockup" />
         <div class="header-pre font-mono">
           <span>NERD IN THE FOREST // FIELD ETHOS</span>
         </div>
@@ -192,6 +193,13 @@ const telemetry = computed(() =>
 
 .ethos-header {
   margin-bottom: 20px;
+}
+
+.ethos-brand-lockup {
+  width: 220px;
+  max-width: 100%;
+  height: auto;
+  margin-bottom: 8px;
 }
 
 .header-pre {
