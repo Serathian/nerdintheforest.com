@@ -374,5 +374,74 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
     )
     expect(tieKit.categories[0].items[0].setId).toBe('alpha')
   })
+
+  it('includes extraItems inside gear sets (mixed and extra-only sets) in Locker and Field Loadouts', () => {
+    const pot: GearItem = { id: 'p1', name: 'Titanium Pot', brand: 'Toaks', category: 'cook', weightGrams: 100 }
+    const cookSetWithLighter: GearSet = {
+      id: 'cook-extra',
+      slug: 'cook-extra',
+      name: 'Cooking Set',
+      category: 'cook',
+      items: [pot],
+      extraItems: [
+        { id: 'l1', name: 'BIC Mini Lighter', weightGrams: 11, note: 'Backup fire' }
+      ]
+    }
+    const utilityKitOnlyExtras: GearSet = {
+      id: 'util-kit',
+      slug: 'util-kit',
+      name: 'Utility Cable Kit',
+      category: 'electronics',
+      items: [],
+      extraItems: [
+        { id: 'c1', name: 'USB-C Cable', weightGrams: 18, note: 'Headlamp charging' },
+        { id: 'c2', name: 'USB-A Cable' }
+      ]
+    }
+
+    const lockerCats = convertGearItemsToCategories([pot], [], [], [cookSetWithLighter, utilityKitOnlyExtras])
+    const cookRow = lockerCats.find(c => c.name === 'COOK')!.items[0]
+    expect(cookRow.isSet).toBe(true)
+    expect(cookRow.weightGrams).toBe(111)
+    expect(cookRow.members?.map(m => m.name)).toEqual(['Titanium Pot', 'BIC Mini Lighter'])
+    expect(cookRow.members?.[1].isExtraItem).toBe(true)
+    expect(cookRow.members?.[1].weight).toBe('11g')
+
+    const elecRow = lockerCats.find(c => c.name === 'ELECTRONICS')!.items[0]
+    expect(elecRow.isSet).toBe(true)
+    expect(elecRow.name).toBe('Utility Cable Kit')
+    expect(elecRow.weightGrams).toBe(18)
+    expect(elecRow.members?.map(m => m.name)).toEqual(['USB-C Cable', 'USB-A Cable'])
+    expect(elecRow.members?.[1].weight).toBe('—')
+
+    const kit = convertLoadoutToKit(
+      {
+        id: 'ld-extra',
+        slug: 'ld-extra',
+        title: 'Extra Test Loadout',
+        season: 'autumn',
+        tempRange: '0°C',
+        gearSets: [
+          { gearSet: cookSetWithLighter, status: 'packed' },
+          { gearSet: utilityKitOnlyExtras, status: 'essential' }
+        ],
+        items: []
+      },
+      [],
+      [],
+      [cookSetWithLighter, utilityKitOnlyExtras]
+    )
+
+    const kitCook = kit.categories.find(c => c.name === 'COOK')!.items[0]
+    expect(kitCook.weightGrams).toBe(111)
+    expect(kitCook.members?.some(m => m.name === 'BIC Mini Lighter' && m.isExtraItem)).toBe(true)
+
+    const kitElec = kit.categories.find(c => c.name === 'ELECTRONICS')!.items[0]
+    expect(kitElec.name).toBe('Utility Cable Kit')
+    expect(kitElec.status).toBe('ESSENTIAL')
+    expect(kitElec.members?.map(m => m.name)).toEqual(['USB-C Cable', 'USB-A Cable'])
+    expect(kit.totalItemsCount).toBe(4)
+    expect(kit.baseWeightKg).toBe(0.13)
+  })
 })
 

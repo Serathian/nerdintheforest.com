@@ -20,6 +20,7 @@ import type {
   LocationCategory,
   GearItem,
   GearSet,
+  GearSetExtraItem,
   GearReview,
   Loadout,
   LoadoutGearSetEntry,
@@ -412,6 +413,27 @@ export function transformCmsGearSet(doc: any, knownItems: GearItem[] = []): Gear
     })
     .filter((item): item is GearItem | string => item !== null)
 
+  const rawExtraItems = Array.isArray(doc.extra_items)
+    ? doc.extra_items
+    : Array.isArray(doc.extraItems)
+      ? doc.extraItems
+      : []
+
+  const extraItems: GearSetExtraItem[] = rawExtraItems
+    .filter((entry: any) => entry && typeof entry.name === 'string' && entry.name.trim().length > 0)
+    .map((entry: any) => {
+      const rawWeight = entry.weight_grams ?? entry.weightGrams
+      const parsedWeight = rawWeight != null && rawWeight !== '' && !Number.isNaN(Number(rawWeight))
+        ? Number(rawWeight)
+        : undefined
+      return {
+        id: entry.id != null ? String(entry.id) : undefined,
+        name: entry.name.trim(),
+        weightGrams: parsedWeight,
+        note: typeof entry.note === 'string' && entry.note.trim() ? entry.note.trim() : undefined,
+      }
+    })
+
   return {
     id: String(doc.id || doc.slug || ''),
     slug: doc.slug || String(doc.id || ''),
@@ -420,7 +442,8 @@ export function transformCmsGearSet(doc: any, knownItems: GearItem[] = []): Gear
     specNote: doc.spec_note || doc.specNote || undefined,
     description: doc.description || doc.notes || undefined,
     image: doc.image?.url || doc.image || undefined,
-    items: resolvedItems
+    items: resolvedItems,
+    ...(extraItems.length > 0 ? { extraItems } : {})
   }
 }
 

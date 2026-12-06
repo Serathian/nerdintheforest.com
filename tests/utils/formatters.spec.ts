@@ -140,6 +140,48 @@ describe('utils/formatters Specification', () => {
     expect(stats.totalWeightKg).toBe('0.43') // 110 + 80 + 40 + 200
   })
 
+  it('includes gearSet extraItems weights and counts in calculateLoadoutStats', () => {
+    const pot = { id: 'pot', name: 'Titanium Pot', brand: 'Toaks', category: 'cook' as const, weightGrams: 100 }
+    const cookSet = {
+      id: 'cook-set',
+      slug: 'cook-set',
+      name: 'Cooking Set',
+      category: 'cook' as const,
+      items: [pot],
+      extraItems: [
+        { id: 'ex-1', name: 'BIC Mini Lighter', weightGrams: 15 },
+        { id: 'ex-2', name: 'Windscreen Foil' }
+      ]
+    }
+    const utilitySet = {
+      id: 'util-set',
+      slug: 'util-set',
+      name: 'Utility Kit',
+      category: 'electronics' as const,
+      items: [],
+      extraItems: [
+        { id: 'u1', name: 'USB-C Cable', weightGrams: 25 }
+      ]
+    }
+
+    const stats = calculateLoadoutStats({
+      id: 'ld-1',
+      slug: 'ld-1',
+      title: 'Extra Items Loadout',
+      season: 'autumn',
+      tempRange: '0°C',
+      gearSets: [
+        { gearSet: 'cook-set', status: 'packed' },
+        { gearSet: 'util-set', status: 'essential' }
+      ],
+      items: []
+    }, [cookSet, utilitySet])
+
+    expect(stats.itemCount).toBe(4)
+    expect(stats.baseWeightKg).toBe('0.14') // 100 + 15 + 25
+    expect(stats.totalWeightKg).toBe('0.14')
+  })
+
   it('extracts YouTube IDs across standard URL formats and resolves affiliate links', async () => {
     const { extractYouTubeId, resolveGearOutboundLink } = await import('../../utils/formatters')
 
