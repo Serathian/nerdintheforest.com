@@ -26,7 +26,8 @@ import type {
   GearCategory,
   GearReviewTopic,
   LoadoutSeason,
-  LoadoutItemStatus
+  LoadoutItemStatus,
+  VideoDossier
 } from '../types/models'
 import { getLocationVisits, getAmenityMeta, calculateReadTime, getLocationMediaArchive } from '../utils/formatters'
 import { normalizeTrailGeometry } from '../utils/dispatchInspection'
@@ -384,7 +385,10 @@ export function transformCmsGearItem(doc: any): GearItem {
     specNote: doc.spec_note || doc.specNote || undefined,
     notes: doc.notes || undefined,
     image: doc.image?.url || doc.image || undefined,
-    productUrl: doc.product_url || doc.productUrl || undefined
+    productUrl: doc.product_url || doc.productUrl || undefined,
+    affiliateUrl: doc.affiliate_url || doc.affiliateUrl || undefined,
+    merchantName: doc.merchant_name || doc.merchantName || undefined,
+    isAffiliate: Boolean(doc.is_affiliate ?? doc.isAffiliate)
   }
 }
 
@@ -549,6 +553,50 @@ export function transformCmsLoadout(
 }
 
 /**
+ * Transforms a raw Payload CMS Video dossier doc into the client VideoDossier interface
+ */
+export function transformCmsVideo(doc: any): VideoDossier {
+  const rawLocations = Array.isArray(doc.locations) ? doc.locations : []
+  const locations = rawLocations
+    .map((loc: any) => (typeof loc === 'object' && loc !== null ? transformCmsLocation(loc) : String(loc)))
+    .filter(Boolean)
+
+  const rawGearItems = Array.isArray(doc.gear_items) ? doc.gear_items : []
+  const gearItems = rawGearItems
+    .map((item: any) => (typeof item === 'object' && item !== null ? transformCmsGearItem(item) : String(item)))
+    .filter(Boolean)
+
+  let loadout: Loadout | string | undefined
+  if (doc.loadout && typeof doc.loadout === 'object') {
+    loadout = transformCmsLoadout(doc.loadout)
+  } else if (doc.loadout) {
+    loadout = String(doc.loadout)
+  }
+
+  return {
+    id: String(doc.id || doc.slug || ''),
+    slug: doc.slug || String(doc.id || ''),
+    title: doc.title || 'Field Video Dossier',
+    status: doc.status || 'published',
+    youtubeUrl: doc.youtube_url || doc.youtubeUrl || '',
+    youtubeId: doc.youtube_id || doc.youtubeId || undefined,
+    publishedAt: doc.published_at || doc.publishedAt || doc.createdAt || new Date().toISOString(),
+    summary: doc.summary || '',
+    heroImage: doc.hero_image?.url || doc.hero_image || undefined,
+    content: parseRichTextContent(doc.content),
+    gpxUrl: doc.gpx_file?.url || undefined,
+    trailGeometry: Array.isArray(doc.trail_geometry) ? doc.trail_geometry : undefined,
+    distanceKm: doc.distance_km != null ? Number(doc.distance_km) : undefined,
+    elevationGainM: doc.elevation_gain_m != null ? Number(doc.elevation_gain_m) : undefined,
+    elevationLossM: doc.elevation_loss_m != null ? Number(doc.elevation_loss_m) : undefined,
+    durationHours: doc.duration_hours != null ? Number(doc.duration_hours) : undefined,
+    locations,
+    loadout,
+    gearItems
+  }
+}
+
+/**
  * Universal safe API fetcher working across Nuxt SSR, Browser, and Vitest test environments
  */
 async function fetchFromCms<T>(endpoint: string, base: string = '/api/cms'): Promise<T> {
@@ -592,6 +640,7 @@ export function useNitfCms() {
   const gearSets = sharedRef<GearSet[]>('nitf-gear-sets', () => [])
   const gearReviews = sharedRef<GearReview[]>('nitf-gear-reviews', () => [])
   const loadouts = sharedRef<Loadout[]>('nitf-loadouts', () => [])
+  const videos = sharedRef<VideoDossier[]>('nitf-videos', () => [])
   const gearInsights = sharedRef<GearInsight[]>('nitf-gear-insights', () => [])
   const loadoutKits = sharedRef<LoadoutKit[]>('nitf-loadout-kits', () => [])
   const gearCategories = sharedRef<LoadoutCategory[]>('nitf-gear-categories', () => [])
@@ -842,6 +891,33 @@ export function useNitfCms() {
     return { docs: loadouts.value }
   }
 
+  async function fetchVideos(): Promise<{ docs: VideoDossier[] }> {
+    try {
+      const base = getApiBase()
+      const data = await fetchFromCms<{ docs: any[] }>('/nitf_videos?where[status][equals]=published&sort=-published_at&depth=2&limit=50', base)
+      if (data && Array.isArray(data.docs)) {
+        videos.value = data.docs.map(transformCmsVideo)
+        return { docs: videos.value }
+      }
+    } catch {
+      // Graceful degradation when older CMS doesn't expose nitf_videos yet
+    }
+    return { docs: videos.value }
+  }
+
+  async function fetchVideoBySlug(slug: string): Promise<VideoDossier | null> {
+    try {
+      const base = getApiBase()
+      const data = await fetchFromCms<{ docs: any[] }>(`/nitf_videos?where[slug][equals]=${encodeURIComponent(slug)}&depth=2&limit=1`, base)
+      if (data?.docs?.[0]) {
+        return transformCmsVideo(data.docs[0])
+      }
+    } catch {
+      // Fall back to already-fetched videos
+    }
+    return videos.value.find(v => v.slug === slug || v.id === slug) || null
+  }
+
   async function fetchGear() {
     isLoading.value = true
     error.value = null
@@ -875,6 +951,7 @@ export function useNitfCms() {
     gearSets,
     gearReviews,
     loadouts,
+    videos,
     gearInsights,
     loadoutKits,
     gearCategories,
@@ -889,6 +966,8 @@ export function useNitfCms() {
     fetchGearSets,
     fetchGearReviews,
     fetchLoadouts,
+    fetchVideos,
+    fetchVideoBySlug,
     fetchGear
   }
 }

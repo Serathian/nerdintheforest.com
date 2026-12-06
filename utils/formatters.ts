@@ -231,3 +231,33 @@ const AMENITY_MAP: Record<LocationAmenity, { label: string; icon: string }> = {
 export function getAmenityMeta(amenity: LocationAmenity): { label: string; icon: string } {
   return AMENITY_MAP[amenity] || { label: amenity, icon: 'park' }
 }
+
+export interface GearOutboundLink {
+  url: string
+  label: string
+  rel: string
+  isAffiliate: boolean
+}
+
+/** Resolve the outbound product/affiliate link for a gear item, prioritizing affiliateUrl. */
+export function resolveGearOutboundLink(item: {
+  affiliateUrl?: string
+  productUrl?: string
+  merchantName?: string
+  isAffiliate?: boolean
+}): GearOutboundLink | null {
+  const url = (item.affiliateUrl || item.productUrl || '').trim()
+  if (!url) return null
+  const isAffiliate = Boolean(item.isAffiliate || item.affiliateUrl)
+  const label = item.merchantName
+    ? `VIEW AT ${item.merchantName.toUpperCase()}`
+    : isAffiliate
+      ? 'CHECK GEAR'
+      : 'PRODUCT SPEC'
+  return {
+    url,
+    label,
+    rel: isAffiliate ? 'sponsored noopener noreferrer' : 'noopener noreferrer',
+    isAffiliate,
+  }
+}
