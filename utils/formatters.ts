@@ -166,6 +166,24 @@ export function calculateLoadoutStats(loadout: Loadout, gearSets: GearSet[] = []
         })
       }
     }
+
+    const extraList = Array.isArray(resolvedSet.extraItems) ? resolvedSet.extraItems : []
+    extraList.forEach((extra, idx) => {
+      if (!extra || typeof extra.name !== 'string' || !extra.name.trim()) return
+      const extraId = `extra-${resolvedSet!.id}-${extra.id || idx}`
+      if (!carriedByItemId.has(extraId)) {
+        carriedByItemId.set(extraId, {
+          item: {
+            id: extraId,
+            name: extra.name.trim(),
+            brand: '',
+            category: resolvedSet!.category,
+            weightGrams: Number(extra.weightGrams) || 0,
+          },
+          status: (setEntry.status || 'packed') as LoadoutItemStatus
+        })
+      }
+    })
   }
 
   for (const entry of loadout.items || []) {

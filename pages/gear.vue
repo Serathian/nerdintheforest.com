@@ -1319,8 +1319,9 @@ async function copyLoadoutManifest() {
                             <div class="set-member-weight font-mono">{{ member.weight }}</div>
                           </div>
 
-                          <div class="set-member-actions">
+                          <div v-if="!member.isExtraItem || getInsightsForItem(member).length > 0" class="set-member-actions">
                             <button
+                              v-if="!member.isExtraItem"
                               type="button"
                               class="linked-loadout-chip font-mono"
                               title="Locate in Equipment Locker"

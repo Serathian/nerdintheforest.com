@@ -156,6 +156,13 @@ export interface GearItem {
   reviews?: Relation<GearReview>[] // One item can have several linked reviews
 }
 
+export interface GearSetExtraItem {
+  id?: string
+  name: string
+  weightGrams?: number
+  note?: string
+}
+
 export interface GearSet {
   id: string
   slug: string
@@ -165,6 +172,7 @@ export interface GearSet {
   description?: string
   image?: CmsMedia | string
   items: Relation<GearItem>[]
+  extraItems?: GearSetExtraItem[]
 }
 
 // =============================================================================

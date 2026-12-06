@@ -192,7 +192,11 @@ describe('useNitfCms Composable & Data Transformers', () => {
         category: 'cook',
         spec_note: 'Nested stove & pot',
         description: 'Compact alpine kitchen',
-        items: [10, { id: 11, name: 'Gas Burner', brand: 'Soto', category: 'cook', weight_grams: 80 }, null]
+        items: [10, { id: 11, name: 'Gas Burner', brand: 'Soto', category: 'cook', weight_grams: 80 }, null],
+        extra_items: [
+          { id: 'ex-1', name: 'BIC Mini Lighter', weight_grams: 11, note: 'Stored inside pot' },
+          { id: 'ex-2', name: '   ' }
+        ]
       },
       [pot, burner]
     )
@@ -202,6 +206,9 @@ describe('useNitfCms Composable & Data Transformers', () => {
     expect(gearSet.specNote).toBe('Nested stove & pot')
     expect(gearSet.items).toHaveLength(2)
     expect(typeof gearSet.items[0]).toBe('object')
+    expect(gearSet.extraItems).toEqual([
+      { id: 'ex-1', name: 'BIC Mini Lighter', weightGrams: 11, note: 'Stored inside pot' }
+    ])
 
     const loadout = transformCmsLoadout(
       {
