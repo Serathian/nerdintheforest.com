@@ -363,6 +363,7 @@ onMounted(() => {
             'https://c.tile.opentopomap.org/{z}/{x}/{y}.png'
           ],
           tileSize: 256,
+          maxzoom: 16,
           attribution: '© OpenStreetMap contributors, OpenTopoMap'
         },
         'satellite-source': {
@@ -371,6 +372,7 @@ onMounted(() => {
             'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
           ],
           tileSize: 256,
+          maxzoom: 17,
           attribution: '© Esri, Maxar, Earthstar Geographics'
         },
         'nitf-waypoints': {
@@ -411,7 +413,6 @@ onMounted(() => {
           type: 'raster',
           source: 'topo-source',
           minzoom: 0,
-          maxzoom: 18,
           layout: {
             visibility: props.activeLayer === 'satellite' ? 'none' : 'visible'
           },
@@ -427,7 +428,6 @@ onMounted(() => {
           type: 'raster',
           source: 'satellite-source',
           minzoom: 0,
-          maxzoom: 18,
           layout: {
             visibility: props.activeLayer === 'satellite' ? 'visible' : 'none'
           },
@@ -744,6 +744,7 @@ onMounted(() => {
     },
     center: loadSavedCamera()?.center ?? props.center,
     zoom: loadSavedCamera()?.zoom ?? props.zoom,
+    maxZoom: 18,
     bearing: loadSavedCamera()?.bearing ?? 0,
     pitch: loadSavedCamera()?.pitch ?? 0,
     attributionControl: false
