@@ -1,4 +1,4 @@
-import type { Location, Dispatch, Loadout, LocationAmenity, GearItem } from '../types/models'
+import type { Location, Dispatch, Loadout, LocationAmenity, GearItem, GearSet, LoadoutItemStatus } from '../types/models'
 
 /**
  * Derives visit status and count for a location from linked dispatches.
@@ -137,24 +137,62 @@ export function formatDispatchDateRange(startDate?: string, endDate?: string, fa
 }
 
 /**
- * Computes base weight (packed + essential) and total carried items for a loadout.
+ * Computes base weight (packed + essential) and total carried items for a loadout,
+ * deduplicating items across `loadout.gearSets` and `loadout.items` by `gearItem.id`.
  */
-export function calculateLoadoutStats(loadout: Loadout) {
+export function calculateLoadoutStats(loadout: Loadout, gearSets: GearSet[] = []) {
+  const carriedByItemId = new Map<string, { item: GearItem; status: LoadoutItemStatus }>()
+
+  for (const setEntry of loadout.gearSets || []) {
+    if (!setEntry || !setEntry.gearSet) continue
+
+    let resolvedSet: GearSet | null = null
+    if (typeof setEntry.gearSet === 'object') {
+      resolvedSet = setEntry.gearSet as GearSet
+    } else {
+      const refId = String(setEntry.gearSet)
+      resolvedSet = gearSets.find(s => String(s.id) === refId || s.slug === refId) || null
+    }
+    if (!resolvedSet) continue
+
+    for (const memberRef of resolvedSet.items || []) {
+      if (!memberRef || typeof memberRef !== 'object') continue
+      const item = memberRef as GearItem
+      const itemId = String(item.id)
+      if (!carriedByItemId.has(itemId)) {
+        carriedByItemId.set(itemId, {
+          item,
+          status: (setEntry.status || 'packed') as LoadoutItemStatus
+        })
+      }
+    }
+  }
+
+  for (const entry of loadout.items || []) {
+    if (!entry || !entry.item || typeof entry.item !== 'object') continue
+    const item = entry.item as GearItem
+    const itemId = String(item.id)
+    carriedByItemId.set(itemId, {
+      item,
+      status: (entry.status || 'packed') as LoadoutItemStatus
+    })
+  }
+
   let baseWeightGrams = 0
   let totalPackedGrams = 0
 
-  loadout.items.forEach(entry => {
-    const item = typeof entry.item === 'object' ? (entry.item as GearItem) : null
-    if (item && item.weightGrams) {
-      if (entry.status === 'packed' || entry.status === 'essential') {
-        baseWeightGrams += item.weightGrams
+  carriedByItemId.forEach(({ item, status }) => {
+    const weight = Number(item.weightGrams) || 0
+    if (weight > 0) {
+      if (status === 'packed' || status === 'essential') {
+        baseWeightGrams += weight
       }
-      totalPackedGrams += item.weightGrams
+      totalPackedGrams += weight
     }
   })
 
   return {
-    itemCount: loadout.items.length,
+    itemCount: carriedByItemId.size,
     baseWeightKg: (baseWeightGrams / 1000).toFixed(2),
     totalWeightKg: (totalPackedGrams / 1000).toFixed(2)
   }

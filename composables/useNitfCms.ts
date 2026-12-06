@@ -19,8 +19,10 @@ import type {
   LocationAmenity,
   LocationCategory,
   GearItem,
+  GearSet,
   GearReview,
   Loadout,
+  LoadoutGearSetEntry,
   GearCategory,
   GearReviewTopic,
   LoadoutSeason,
@@ -387,6 +389,34 @@ export function transformCmsGearItem(doc: any): GearItem {
 }
 
 /**
+ * Transforms a raw Payload CMS GearSet doc into the client GearSet interface
+ */
+export function transformCmsGearSet(doc: any, knownItems: GearItem[] = []): GearSet {
+  const rawItems = Array.isArray(doc.items) ? doc.items : []
+  const resolvedItems = rawItems
+    .map((el: any): GearItem | string | null => {
+      if (el == null || el === '') return null
+      if (typeof el === 'object') {
+        return transformCmsGearItem(el)
+      }
+      const rawId = String(el)
+      return knownItems.find(i => String(i.id) === rawId) || rawId
+    })
+    .filter((item): item is GearItem | string => item !== null)
+
+  return {
+    id: String(doc.id || doc.slug || ''),
+    slug: doc.slug || String(doc.id || ''),
+    name: doc.name || 'Gear Set',
+    category: (doc.category || 'cook') as GearCategory,
+    specNote: doc.spec_note || doc.specNote || undefined,
+    description: doc.description || doc.notes || undefined,
+    image: doc.image?.url || doc.image || undefined,
+    items: resolvedItems
+  }
+}
+
+/**
  * Transforms a raw Payload CMS GearReview doc into the client GearReview interface
  */
 export function transformCmsGearReview(doc: any, knownItems: GearItem[] = []): GearReview {
@@ -428,23 +458,59 @@ export function transformCmsGearReview(doc: any, knownItems: GearItem[] = []): G
 /**
  * Transforms a raw Payload CMS Loadout doc into the client Loadout interface
  */
-export function transformCmsLoadout(doc: any, knownItems: GearItem[] = []): Loadout {
+export function transformCmsLoadout(
+  doc: any,
+  knownItems: GearItem[] = [],
+  knownSets: GearSet[] = []
+): Loadout {
   const entries = Array.isArray(doc.items)
-    ? doc.items.map((entry: any) => {
-        let resolvedItem: GearItem | string = ''
-        if (typeof entry.item === 'object' && entry.item !== null) {
-          resolvedItem = transformCmsGearItem(entry.item)
-        } else {
-          const rawId = String(entry.item || '')
-          resolvedItem = knownItems.find(i => i.id === rawId) || rawId
-        }
-        return {
-          item: resolvedItem,
-          status: (entry.status || 'packed') as LoadoutItemStatus,
-          customNote: entry.custom_note || entry.customNote || undefined
-        }
-      })
+    ? doc.items
+        .filter((entry: any) => entry != null && entry.item != null && entry.item !== '')
+        .map((entry: any) => {
+          let resolvedItem: GearItem | string = ''
+          if (typeof entry.item === 'object') {
+            resolvedItem = transformCmsGearItem(entry.item)
+          } else {
+            const rawId = String(entry.item)
+            resolvedItem = knownItems.find(i => String(i.id) === rawId) || rawId
+          }
+          return {
+            item: resolvedItem,
+            status: (entry.status || 'packed') as LoadoutItemStatus,
+            customNote: entry.custom_note || entry.customNote || undefined
+          }
+        })
     : []
+
+  const rawGearSets = Array.isArray(doc.gear_sets)
+    ? doc.gear_sets
+    : Array.isArray(doc.gearSets)
+      ? doc.gearSets
+      : []
+
+  const gearSetEntries: LoadoutGearSetEntry[] = rawGearSets
+    .map((entry: any): LoadoutGearSetEntry | null => {
+      if (!entry) return null
+      const rawSetRef = entry.gear_set ?? entry.gearSet
+      if (rawSetRef == null || rawSetRef === '') return null
+
+      let resolvedSet: GearSet | undefined
+      if (typeof rawSetRef === 'object') {
+        resolvedSet = transformCmsGearSet(rawSetRef, knownItems)
+      } else {
+        const rawId = String(rawSetRef)
+        resolvedSet = knownSets.find(s => String(s.id) === rawId || s.slug === rawId)
+      }
+
+      if (!resolvedSet) return null
+
+      return {
+        gearSet: resolvedSet,
+        status: (entry.status || 'packed') as LoadoutItemStatus,
+        customNote: entry.custom_note || entry.customNote || undefined
+      }
+    })
+    .filter((entry: LoadoutGearSetEntry | null): entry is LoadoutGearSetEntry => entry !== null)
 
   const rawDispatches = Array.isArray(doc.dispatches?.docs)
     ? doc.dispatches.docs
@@ -477,6 +543,7 @@ export function transformCmsLoadout(doc: any, knownItems: GearItem[] = []): Load
     tempRange: doc.temp_range || doc.tempRange || '0°C',
     description: doc.description || '',
     items: entries,
+    gearSets: gearSetEntries,
     dispatches: dispatchesList
   }
 }
@@ -522,11 +589,13 @@ export function useNitfCms() {
   const dispatches = sharedRef<Dispatch[]>('nitf-dispatches', () => [])
   const areas = sharedRef<Area[]>('nitf-areas', () => [])
   const gearItems = sharedRef<GearItem[]>('nitf-gear-items', () => [])
+  const gearSets = sharedRef<GearSet[]>('nitf-gear-sets', () => [])
   const gearReviews = sharedRef<GearReview[]>('nitf-gear-reviews', () => [])
   const loadouts = sharedRef<Loadout[]>('nitf-loadouts', () => [])
   const gearInsights = sharedRef<GearInsight[]>('nitf-gear-insights', () => [])
   const loadoutKits = sharedRef<LoadoutKit[]>('nitf-loadout-kits', () => [])
   const gearCategories = sharedRef<LoadoutCategory[]>('nitf-gear-categories', () => [])
+  let rawLoadoutDocs: any[] = []
   const isLoading = ref(false)
   const error = ref<string | null>(null)
 
@@ -704,8 +773,8 @@ export function useNitfCms() {
 
   function rebuildGearViews() {
     gearInsights.value = gearReviews.value.map(convertReviewToInsight)
-    loadoutKits.value = loadouts.value.map(l => convertLoadoutToKit(l, gearReviews.value, dispatches.value))
-    gearCategories.value = convertGearItemsToCategories(gearItems.value, gearReviews.value, loadouts.value)
+    loadoutKits.value = loadouts.value.map(l => convertLoadoutToKit(l, gearReviews.value, dispatches.value, gearSets.value))
+    gearCategories.value = convertGearItemsToCategories(gearItems.value, gearReviews.value, loadouts.value, gearSets.value)
   }
 
   async function fetchGearItems(): Promise<{ docs: GearItem[] }> {
@@ -721,6 +790,25 @@ export function useNitfCms() {
       error.value = e?.message || 'Could not fetch gear items from CMS'
     }
     return { docs: gearItems.value }
+  }
+
+  async function fetchGearSets(): Promise<{ docs: GearSet[] }> {
+    try {
+      const base = getApiBase()
+      const data = await fetchFromCms<{ docs: any[] }>('/nitf_gear_sets?depth=2&limit=100', base)
+      if (data && Array.isArray(data.docs)) {
+        gearSets.value = data.docs.map(doc => transformCmsGearSet(doc, gearItems.value))
+        if (rawLoadoutDocs.length > 0) {
+          loadouts.value = rawLoadoutDocs.map(doc => transformCmsLoadout(doc, gearItems.value, gearSets.value))
+        }
+        rebuildGearViews()
+        return { docs: gearSets.value }
+      }
+    } catch {
+      // Graceful degradation (e.g., 404 on older CMS): keep gearSets empty without breaking gearItems/loadouts
+      gearSets.value = []
+    }
+    return { docs: gearSets.value }
   }
 
   async function fetchGearReviews(): Promise<{ docs: GearReview[] }> {
@@ -743,7 +831,8 @@ export function useNitfCms() {
       const base = getApiBase()
       const data = await fetchFromCms<{ docs: any[] }>('/nitf_loadouts?depth=2&limit=50', base)
       if (data && Array.isArray(data.docs)) {
-        loadouts.value = data.docs.map(doc => transformCmsLoadout(doc, gearItems.value))
+        rawLoadoutDocs = data.docs
+        loadouts.value = data.docs.map(doc => transformCmsLoadout(doc, gearItems.value, gearSets.value))
         rebuildGearViews()
         return { docs: loadouts.value }
       }
@@ -758,7 +847,7 @@ export function useNitfCms() {
     error.value = null
     try {
       await fetchGearItems()
-      await Promise.all([fetchGearReviews(), fetchLoadouts(), fetchPosts()])
+      await Promise.all([fetchGearSets(), fetchGearReviews(), fetchLoadouts(), fetchPosts()])
       rebuildGearViews()
     } catch (e: any) {
       error.value = e?.message || 'Could not fetch gear ledger from CMS'
@@ -767,6 +856,7 @@ export function useNitfCms() {
     }
     return {
       gearItems: gearItems.value,
+      gearSets: gearSets.value,
       gearReviews: gearReviews.value,
       loadouts: loadouts.value,
       gearInsights: gearInsights.value,
@@ -782,6 +872,7 @@ export function useNitfCms() {
     dispatches,
     areas,
     gearItems,
+    gearSets,
     gearReviews,
     loadouts,
     gearInsights,
@@ -795,6 +886,7 @@ export function useNitfCms() {
     fetchLocationBySlug,
     fetchDispatchBySlug,
     fetchGearItems,
+    fetchGearSets,
     fetchGearReviews,
     fetchLoadouts,
     fetchGear

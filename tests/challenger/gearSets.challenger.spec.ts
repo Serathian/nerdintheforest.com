@@ -1,0 +1,625 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { createRequire } from 'node:module'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { createSSRApp, defineComponent, h, ref } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import {
+  convertGearItemsToCategories,
+  convertLoadoutToKit,
+  type GearItem,
+  type GearSet,
+  type GearReview,
+  type Loadout
+} from '../../data/mockGearData'
+import {
+  useNitfCms,
+  transformCmsGearSet,
+  transformCmsLoadout
+} from '../../composables/useNitfCms'
+import {
+  filterLockerCategories,
+  computeLockerSummary,
+  findParentSetForGearItem,
+  getSetBadgeLabel
+} from '../../utils/gearLedger'
+import { calculateLoadoutStats } from '../../utils/formatters'
+
+const require = createRequire(import.meta.url)
+const vueEntry = require.resolve('vue')
+const vueRequire = createRequire(vueEntry)
+const { parse, compileTemplate, compileScript } = vueRequire('@vue/compiler-sfc') as typeof import('@vue/compiler-sfc')
+
+const pot: GearItem = {
+  id: '101',
+  name: 'Toaks Titanium 750ml Pot',
+  brand: 'Toaks',
+  category: 'cook',
+  weightGrams: 110,
+  specNote: '750ml Titanium',
+  notes: 'Pot default note'
+}
+
+const burner: GearItem = {
+  id: '102',
+  name: 'Soto WindMaster Gas Burner',
+  brand: 'Soto',
+  category: 'cook',
+  weightGrams: 80,
+  specNote: 'Micro-regulator',
+  notes: 'Burner default note'
+}
+
+const stand: GearItem = {
+  id: '103',
+  name: 'Primus Folding Gas Stand',
+  brand: 'Primus',
+  category: 'cook',
+  weightGrams: 40,
+  specNote: 'Tri-leg Stabilizer'
+}
+
+const filter: GearItem = {
+  id: '104',
+  name: 'Katadyn BeFree 1.0L',
+  brand: 'Katadyn',
+  category: 'water',
+  weightGrams: 63,
+  specNote: 'Collapsible TPU Bladder'
+}
+
+const headlamp: GearItem = {
+  id: '105',
+  name: 'Petzl Actik Core Headlamp',
+  brand: 'Petzl',
+  category: 'electronics',
+  weightGrams: 75,
+  specNote: '450 Lumens USB'
+}
+
+const tent: GearItem = {
+  id: '106',
+  name: 'Akto 1P Tent',
+  brand: 'Hilleberg',
+  category: 'shelter',
+  weightGrams: 1700,
+  specNote: 'Kerlon 1200'
+}
+
+describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('handles duplicate item IDs, empty/null sets, and unresolved item references cleanly', () => {
+    const rawSet = transformCmsGearSet(
+      {
+        id: 77,
+        name: 'Sparse Set',
+        slug: 'sparse-set',
+        category: 'cook',
+        items: [null, '', 101, '101', { id: 101, name: 'Toaks Titanium 750ml Pot', brand: 'Toaks', category: 'cook', weight_grams: 110 }, 'missing-id']
+      },
+      [pot]
+    )
+
+    const emptyItemsSet = transformCmsGearSet({
+      id: 78,
+      name: 'Null Items Set',
+      slug: 'null-items-set',
+      category: 'pack',
+      items: null
+    })
+    expect(emptyItemsSet.items).toEqual([])
+
+    const unresolvedOnlySet: GearSet = {
+      id: '79',
+      slug: 'unresolved-only',
+      name: 'Unresolved Only',
+      category: 'water',
+      items: ['does-not-exist']
+    }
+
+    const categories = convertGearItemsToCategories(
+      [pot, tent],
+      [],
+      [],
+      [rawSet, emptyItemsSet, unresolvedOnlySet]
+    )
+
+    // Only COOK (with deduplicated 1-item Sparse Set) and SHELTER (standalone tent) should exist
+    expect(categories.map(c => c.name)).toEqual(['COOK', 'SHELTER'])
+    const sparseRow = categories[0].items[0]
+    expect(sparseRow.id).toBe('set-77')
+    expect(sparseRow.members).toHaveLength(1)
+    expect(sparseRow.totalSetItemsCount).toBe(1)
+    expect(sparseRow.weightGrams).toBe(110)
+    expect(getSetBadgeLabel(sparseRow)).toBe('SET • 1 ITEM')
+
+    // Loadout referencing empty/null/missing sets & duplicate set entries
+    const loadout = transformCmsLoadout(
+      {
+        id: 500,
+        slug: 'resilient-loadout',
+        title: 'Resilient Loadout',
+        season: 'autumn',
+        temp_range: '0°C',
+        items: [
+          { item: null, status: 'packed' },
+          { item: '', status: 'packed' }
+        ],
+        gear_sets: [
+          { gear_set: null, status: 'packed' },
+          { gear_set: '', status: 'packed' },
+          { gear_set: '78', status: 'packed' }, // empty items set
+          { gear_set: '77', status: 'essential', custom_note: 'Keep dry' },
+          { gear_set: '77', status: 'packed' } // duplicate reference to same set
+        ]
+      },
+      [pot, tent],
+      [rawSet, emptyItemsSet]
+    )
+
+    const kit = convertLoadoutToKit(loadout, [], [], [rawSet, emptyItemsSet])
+    expect(kit.totalItemsCount).toBe(1)
+    expect(kit.baseWeightKg).toBe(0.11)
+    expect(kit.categories).toHaveLength(1)
+    expect(kit.categories[0].items).toHaveLength(1)
+    expect(kit.categories[0].items[0].status).toBe('ESSENTIAL')
+    expect(kit.categories[0].items[0].members?.[0].note).toBe('Keep dry')
+
+    const stats = calculateLoadoutStats(loadout, [rawSet, emptyItemsSet])
+    expect(stats).toEqual({
+      itemCount: 1,
+      baseWeightKg: '0.11',
+      totalWeightKg: '0.11'
+    })
+  })
+
+  it('deduplicates multi-set items in Locker summary and resolves Loadout ties deterministically regardless of set input order', () => {
+    const setZebra: GearSet = {
+      id: 'z',
+      slug: 'zebra-kit',
+      name: 'Zebra Kit',
+      category: 'cook',
+      items: [pot, burner] // 2 items
+    }
+    const setAlpha: GearSet = {
+      id: 'a',
+      slug: 'alpha-kit',
+      name: 'Alpha Kit',
+      category: 'cook',
+      items: [pot, stand] // 2 items
+    }
+    const setMiddle: GearSet = {
+      id: 'm',
+      slug: 'middle-kit',
+      name: 'Middle Kit',
+      category: 'cook',
+      items: [pot, filter, headlamp] // 3 items
+    }
+
+    // Locker summary must count pot (110g) ONCE even though it belongs to all 3 sets
+    const lockerCategories = convertGearItemsToCategories(
+      [pot, burner, stand, filter, headlamp],
+      [],
+      [],
+      [setZebra, setAlpha, setMiddle]
+    )
+    expect(computeLockerSummary(lockerCategories)).toEqual({
+      itemCount: 5,
+      totalWeightKg: '0.37' // (110 + 80 + 40 + 63 + 75) = 368g -> 0.37 KG
+    })
+
+    // Loadout carrying only `pot`: setZebra (1/2 = 0.5) vs setAlpha (1/2 = 0.5) vs setMiddle (1/3 = 0.33)
+    // Regardless of reverse input order [setMiddle, setZebra, setAlpha], setAlpha must win!
+    const tieLoadout: Loadout = {
+      id: 'tie-check',
+      slug: 'tie-check',
+      title: 'Tie Check',
+      season: 'spring',
+      tempRange: '5°C',
+      items: [{ item: pot, status: 'packed' }]
+    }
+    const kit = convertLoadoutToKit(tieLoadout, [], [], [setMiddle, setZebra, setAlpha])
+    expect(kit.categories).toHaveLength(1)
+    expect(kit.categories[0].items).toHaveLength(1)
+    expect(kit.categories[0].items[0].setId).toBe('a')
+    expect(kit.totalItemsCount).toBe(1)
+
+    // Explicit gearSets entry for setZebra + shared pot in setAlpha: pot belongs to setZebra only, never duplicated
+    const dualExplicitLoadout: Loadout = {
+      id: 'dual-explicit',
+      slug: 'dual-explicit',
+      title: 'Dual Explicit',
+      season: 'autumn',
+      tempRange: '0°C',
+      items: [],
+      gearSets: [
+        { gearSet: setZebra, status: 'packed' },
+        { gearSet: setAlpha, status: 'essential' }
+      ]
+    }
+    const dualKit = convertLoadoutToKit(dualExplicitLoadout, [], [], [setZebra, setAlpha])
+    // pot (110) + burner (80) in setZebra; stand (40) in setAlpha; pot NOT duplicated
+    expect(dualKit.totalItemsCount).toBe(3)
+    expect(dualKit.baseWeightKg).toBe(0.23)
+    const cookRows = dualKit.categories.find(c => c.name === 'COOK')!.items
+    expect(cookRows).toHaveLength(2)
+    expect(cookRows[0].members?.map(m => m.id)).toEqual(['101', '102'])
+    expect(cookRows[1].members?.map(m => m.id)).toEqual(['103'])
+  })
+
+  it('preserves partial set customNote inheritance and item-level overrides in Field Loadouts', () => {
+    const cookSet: GearSet = {
+      id: 'cook-1',
+      slug: 'cooking-set',
+      name: 'Cooking Set',
+      category: 'cook',
+      items: [pot, burner, stand]
+    }
+
+    const loadout: Loadout = {
+      id: 'notes-override',
+      slug: 'notes-override',
+      title: 'Notes Override',
+      season: 'autumn',
+      tempRange: '-5°C',
+      gearSets: [
+        { gearSet: cookSet, status: 'essential', customNote: 'Set-level cold weather note' }
+      ],
+      items: [
+        // Override pot status without customNote -> inherits set customNote
+        { item: pot, status: 'worn' },
+        // Override burner customNote without changing status from essential -> keeps burner override
+        { item: burner, status: 'essential', customNote: 'Burner piezo checked' }
+      ]
+    }
+
+    const kit = convertLoadoutToKit(loadout, [], [], [cookSet])
+    const setRow = kit.categories.find(c => c.name === 'COOK')!.items[0]
+
+    expect(setRow.hasMixedStatus).toBe(true) // worn + essential
+    expect(setRow.status).toBe('PACKED')
+    expect(setRow.members![0].status).toBe('WORN')
+    expect(setRow.members![0].note).toBe('Set-level cold weather note')
+    expect(setRow.members![1].status).toBe('ESSENTIAL')
+    expect(setRow.members![1].note).toBe('Burner piezo checked')
+    expect(setRow.members![2].status).toBe('ESSENTIAL')
+    expect(setRow.members![2].note).toBe('Set-level cold weather note')
+
+    // Base weight excludes WORN pot (110g), includes ESSENTIAL burner (80g) + stand (40g) = 0.12 kg
+    expect(kit.baseWeightKg).toBe(0.12)
+    expect(kit.totalItemsCount).toBe(3)
+  })
+
+  it('supports cross-category filtering and multi-term member search across non-matching set categories', () => {
+    const expeditionPackSet: GearSet = {
+      id: 'exp-pack',
+      slug: 'expedition-pack-kit',
+      name: 'Expedition Utility Kit',
+      category: 'pack',
+      specNote: 'Water + Lighting + Shelter combo',
+      items: [tent, filter, headlamp]
+    }
+
+    const categories = convertGearItemsToCategories(
+      [tent, filter, headlamp, pot],
+      [],
+      [],
+      [expeditionPackSet]
+    )
+
+    // Cross-category set lives under PACK; SHELTER/WATER/ELECTRONICS standalone categories are suppressed
+    expect(categories.map(c => c.name).sort()).toEqual(['COOK', 'PACK'])
+
+    // Filtering by ELECTRONICS, WATER, or SHELTER must surface the PACK set
+    expect(filterLockerCategories(categories, 'ELECTRONICS', '').map(c => c.items[0].id)).toEqual(['set-exp-pack'])
+    expect(filterLockerCategories(categories, 'WATER', '').map(c => c.items[0].id)).toEqual(['set-exp-pack'])
+    expect(filterLockerCategories(categories, 'SHELTER', '').map(c => c.items[0].id)).toEqual(['set-exp-pack'])
+
+    // Multi-term search spanning set name + member brand + member category keyword
+    expect(filterLockerCategories(categories, 'ALL', 'Expedition Katadyn').map(c => c.items[0].id)).toEqual(['set-exp-pack'])
+    expect(filterLockerCategories(categories, 'WATER', 'headlamp').map(c => c.items[0].id)).toEqual(['set-exp-pack'])
+    expect(filterLockerCategories(categories, 'COOK', 'headlamp')).toEqual([])
+
+    expect(findParentSetForGearItem(categories, '105')?.id).toBe('set-exp-pack')
+  })
+
+  it('handles out-of-order fetchLoadouts() and fetchGearSets() resolution in fetchGear()', async () => {
+    let resolveGearSets!: (val: any) => void
+    const gearSetsPromise = new Promise(res => {
+      resolveGearSets = res
+    })
+
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.includes('/nitf_gear_items')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            docs: [
+              { id: 101, name: 'Pot', brand: 'Toaks', category: 'cook', weight_grams: 110 },
+              { id: 102, name: 'Burner', brand: 'Soto', category: 'cook', weight_grams: 80 }
+            ]
+          })
+        })
+      }
+      if (url.includes('/nitf_loadouts')) {
+        // Loadouts resolves immediately with string gear_set ID BEFORE fetchGearSets resolves
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            docs: [
+              {
+                id: 1,
+                slug: 'race-test',
+                title: 'Race Test',
+                season: 'autumn',
+                temp_range: '0°C',
+                items: [],
+                gear_sets: [{ gear_set: 55, status: 'packed' }]
+              }
+            ]
+          })
+        })
+      }
+      if (url.includes('/nitf_gear_sets')) {
+        return gearSetsPromise
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ docs: [] }) })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { gearCategories, loadoutKits, fetchGear } = useNitfCms()
+    const pending = fetchGear()
+
+    // Let microtasks flush so fetchLoadouts finishes before fetchGearSets
+    await new Promise(r => setTimeout(r, 20))
+    resolveGearSets({
+      ok: true,
+      json: async () => ({
+        docs: [
+          {
+            id: 55,
+            name: 'Cooking Set',
+            slug: 'cooking-set',
+            category: 'cook',
+            items: [101, 102]
+          }
+        ]
+      })
+    })
+    await pending
+
+    expect(gearCategories.value[0].items[0].id).toBe('set-55')
+    expect(loadoutKits.value[0].totalItemsCount).toBe(2)
+    expect(loadoutKits.value[0].categories[0].items[0].id).toBe('set-55')
+    expect(loadoutKits.value[0].categories[0].items[0].members).toHaveLength(2)
+  })
+
+  it('compiles pages/gear.vue with @vue/compiler-sfc and renders collapsed & expanded accordion DOM for Locker and Field Loadouts', async () => {
+    const gearVuePath = resolve(__dirname, '../../pages/gear.vue')
+    const source = readFileSync(gearVuePath, 'utf-8')
+    const { descriptor, errors } = parse(source, { filename: 'gear.vue' })
+    expect(errors).toEqual([])
+    expect(descriptor.template).not.toBeNull()
+    expect(descriptor.scriptSetup).not.toBeNull()
+
+    const templateResult = compileTemplate({
+      source: descriptor.template!.content,
+      filename: 'gear.vue',
+      id: 'gear-challenger',
+      compilerOptions: {
+        mode: 'function',
+        prefixIdentifiers: true
+      }
+    })
+    expect(templateResult.errors).toEqual([])
+
+    const scriptResult = compileScript(descriptor, { id: 'gear-challenger' })
+    expect(scriptResult.content).toBeTruthy()
+
+    const cookSet: GearSet = {
+      id: '1',
+      slug: 'cooking-set',
+      name: 'Cooking Set',
+      category: 'cook',
+      specNote: '3-piece ultralight cooking system',
+      description: 'Nested pot, burner & stand.',
+      items: [pot, burner, stand]
+    }
+    const review: GearReview = {
+      id: 'rev-burner',
+      slug: 'soto-review',
+      title: 'Soto WindMaster Review',
+      gearItem: burner,
+      topic: 'thermal',
+      publishedAt: '2026-10-01',
+      durationTested: '25 nights',
+      summary: 'Reliable flame.',
+      verdict: 'Great.',
+      keyTakeaways: ['Windproof', 'Light', 'Compact']
+    }
+    const loadout: Loadout = {
+      id: 'autumn-solo',
+      slug: 'autumn-solo',
+      title: 'Autumn Solo',
+      season: 'autumn',
+      tempRange: '0°C',
+      items: [
+        { item: tent, status: 'packed' },
+        { item: pot, status: 'packed', customNote: 'Pot note' },
+        { item: burner, status: 'essential', customNote: 'Essential piezo' }
+      ]
+    }
+
+    const categories = convertGearItemsToCategories(
+      [tent, pot, burner, stand],
+      [review],
+      [loadout],
+      [cookSet]
+    )
+    const kit = convertLoadoutToKit(loadout, [review], [], [cookSet])
+
+    // Render using the compiled template render function against real reactive state matching gear.vue's bindings
+    const vueRuntime = await import('vue')
+    const renderFn = new Function('Vue', templateResult.code)(vueRuntime) as any
+
+    const expanded = ref<Record<string, boolean>>({})
+    const activeMainTab = ref<'insights' | 'loadouts'>('loadouts')
+    const gearSubMode = ref<'locker' | 'loadouts'>('locker')
+
+    const {
+      LOCKER_CATEGORY_KEYWORDS,
+      filterLockerCategories: filterCats,
+      computeLockerSummary: compSummary,
+      getCategoryUnderlyingItemCount,
+      getSetBadgeLabel: badgeLabel,
+      getSetSectionLabel: sectionLabel
+    } = await import('../../utils/gearLedger')
+
+    const TestGearHarness = defineComponent({
+      components: {
+        NuxtLink: defineComponent({
+          props: ['to'],
+          setup(props, { slots }) {
+            return () => h('a', { href: props.to }, slots.default?.())
+          }
+        }),
+        InsightReader: defineComponent({
+          props: ['insight', 'isOpen', 'relatedInsights'],
+          setup: () => () => null
+        })
+      },
+      setup() {
+        const gearInsights = ref([])
+        const gearItems = ref([tent, pot, burner, stand])
+        const loadoutKits = ref([kit])
+        const gearCategories = ref(categories)
+        const selectedLockerCategory = ref('ALL')
+        const lockerSearchQuery = ref('')
+        const filteredLockerCategories = ref(filterCats(categories, 'ALL', ''))
+        const lockerSummary = compSummary(filteredLockerCategories.value)
+        const totalLockerItemsCount = ref(lockerSummary.itemCount)
+        const lockerTotalWeightKg = ref(lockerSummary.totalWeightKg)
+
+        return {
+          activeMainTab,
+          gearSubMode,
+          gearInsights,
+          gearItems,
+          loadoutKits,
+          gearCategories,
+          cmsError: ref(null),
+          selectedInsightCategory: ref('ALL'),
+          insightSearchQuery: ref(''),
+          selectedGearItemFilter: ref(null),
+          selectedGearItemFilterName: ref(null),
+          highlightedGearItemId: ref(null),
+          DEFAULT_GEAR_HERO_IMAGE: '',
+          insightCategories: [],
+          CATEGORY_KEYWORDS: LOCKER_CATEGORY_KEYWORDS,
+          filteredInsights: ref([]),
+          resetInsightFilters: () => {},
+          insightFilterRowRef: ref(null),
+          lockerFilterRowRef: ref(null),
+          loadoutCardsRowRef: ref(null),
+          insightScrollPos: ref('start'),
+          lockerScrollPos: ref('start'),
+          loadoutScrollPos: ref('start'),
+          updateScrollPos: () => {},
+          nudgeHorizontalScroll: () => {},
+          selectedInsight: ref(null),
+          isInsightReaderOpen: ref(false),
+          openInsight: () => {},
+          closeInsight: () => {},
+          getRelatedInsights: () => [],
+          getInsightsForItem: (item: any) => {
+            if (!item || item.isSet) return []
+            return item.insightIds?.length
+              ? [{ id: 'rev-burner', title: 'Soto WindMaster Review', category: 'THERMAL' }]
+              : []
+          },
+          openReviewForItem: () => {},
+          selectedLockerCategory,
+          lockerSearchQuery,
+          expandedItemLoadouts: expanded,
+          toggleItemLoadouts: (id: string | number) => {
+            const k = String(id)
+            expanded.value[k] = !expanded.value[k]
+          },
+          isItemLoadoutsExpanded: (id: string | number) => Boolean(expanded.value[String(id)]),
+          getCategoryWeightFormatted: (items: any[]) => `${items.reduce((s, i) => s + i.weightGrams, 0)} G`,
+          lockerCategoryFilters: [],
+          filteredLockerCategories,
+          totalLockerItemsCount,
+          lockerTotalWeightKg,
+          navigateToGearItem: () => {},
+          loadoutSeasonFilters: [],
+          selectedLoadoutSeason: ref('ALL'),
+          selectedLoadoutId: ref(kit.id),
+          getLoadoutCountBySeason: () => 1,
+          filteredLoadoutKits: ref([kit]),
+          selectLoadoutSeason: () => {},
+          selectLoadoutById: () => {},
+          activeLoadout: ref(kit),
+          getKitItemsCount: (k: any) => k.totalItemsCount,
+          totalPackedItems: ref(kit.totalItemsCount),
+          copyNotification: ref(false),
+          copyLoadoutManifest: () => {},
+          getCategoryUnderlyingItemCount,
+          getSetBadgeLabel: badgeLabel,
+          getSetSectionLabel: sectionLabel
+        }
+      },
+      render: renderFn
+    })
+
+    // 1. Locker collapsed by default: Cooking Set row rendered, member list NOT rendered, no standalone pot/burner/stand
+    const collapsedLockerHtml = await renderToString(createSSRApp(TestGearHarness))
+    expect(collapsedLockerHtml).toContain('Cooking Set')
+    expect(collapsedLockerHtml).toContain('SET • 3 ITEMS')
+    expect(collapsedLockerHtml).toContain('aria-expanded="false"')
+    expect(collapsedLockerHtml).toContain('aria-controls="locker-drawer-set-1"')
+    expect(collapsedLockerHtml).not.toContain('set-members-list')
+    expect(collapsedLockerHtml).not.toContain('id="gear-item-101"')
+    expect(collapsedLockerHtml).not.toContain('id="gear-item-102"')
+    expect(collapsedLockerHtml).not.toContain('id="gear-item-103"')
+    expect(collapsedLockerHtml).not.toContain('review-quick-btn')
+    expect(collapsedLockerHtml).not.toContain('linked-review-pill')
+
+    // 2. Locker expanded: drawer region & member list rendered with member review pill
+    expanded.value['set-1'] = true
+    const expandedLockerHtml = await renderToString(createSSRApp(TestGearHarness))
+    expect(expandedLockerHtml).toContain('aria-expanded="true"')
+    expect(expandedLockerHtml).toContain('id="locker-drawer-set-1"')
+    expect(expandedLockerHtml).toContain('SET CONTENTS (3 ITEMS)')
+    expect(expandedLockerHtml).toContain('class="set-members-list"')
+    expect(expandedLockerHtml).toContain('id="gear-item-101"')
+    expect(expandedLockerHtml).toContain('id="gear-item-102"')
+    expect(expandedLockerHtml).toContain('id="gear-item-103"')
+    expect(expandedLockerHtml).toContain('Soto WindMaster Review')
+
+    // 3. Field Loadouts collapsed & expanded partial set with mixed status
+    gearSubMode.value = 'loadouts'
+    const collapsedLoadoutHtml = await renderToString(createSSRApp(TestGearHarness))
+    expect(collapsedLoadoutHtml).toContain('Cooking Set')
+    expect(collapsedLoadoutHtml).toContain('SET • 2/3 ITEMS')
+    expect(collapsedLoadoutHtml).toContain('MIXED')
+    expect(collapsedLoadoutHtml).toContain('aria-expanded="false"')
+    expect(collapsedLoadoutHtml).not.toContain('PACKED FROM SET (2 OF 3)')
+
+    expanded.value[`kit-${kit.id}-set-1`] = true
+    const expandedLoadoutHtml = await renderToString(createSSRApp(TestGearHarness))
+    expect(expandedLoadoutHtml).toContain('aria-expanded="true"')
+    expect(expandedLoadoutHtml).toContain('PACKED FROM SET (2 OF 3)')
+    expect(expandedLoadoutHtml).toContain('VIEW IN EQUIPMENT LOCKER')
+    expect(expandedLoadoutHtml).toContain('Essential piezo')
+    expect(expandedLoadoutHtml).toContain('ESSENTIAL')
+  })
+})

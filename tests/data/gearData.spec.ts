@@ -4,7 +4,14 @@ import {
   mockGearInsights,
   mockGearItems,
   mockGearReviews,
-  mockLoadouts
+  mockLoadouts,
+  convertGearItemsToCategories,
+  convertLoadoutToKit,
+  getMatchingLoadoutsForItem,
+  type GearItem,
+  type GearSet,
+  type GearReview,
+  type Loadout
 } from '../../data/mockGearData'
 
 describe('Gear Ledger Data Specifications', () => {
@@ -106,6 +113,266 @@ describe('Gear Ledger Data Specifications', () => {
         expect(['packed', 'essential', 'worn', 'consumable']).toContain(entry.status)
       }
     }
+  })
+})
+
+describe('Gear Sets Grouping & Deduplication Transformers', () => {
+  const pot: GearItem = {
+    id: '1',
+    name: 'Toaks 750ml Pot',
+    brand: 'Toaks',
+    category: 'cook',
+    weightGrams: 110,
+    specNote: '750ml Titanium'
+  }
+  const burner: GearItem = {
+    id: '2',
+    name: 'Soto WindMaster Burner',
+    brand: 'Soto',
+    category: 'cook',
+    weightGrams: 80,
+    specNote: 'Micro-regulator'
+  }
+  const stand: GearItem = {
+    id: '3',
+    name: 'Primus Gas Stand',
+    brand: 'Primus',
+    category: 'cook',
+    weightGrams: 40
+  }
+  const filter: GearItem = {
+    id: '4',
+    name: 'Katadyn BeFree',
+    brand: 'Katadyn',
+    category: 'water',
+    weightGrams: 63
+  }
+  const tent: GearItem = {
+    id: '5',
+    name: 'Akto 1P',
+    brand: 'Hilleberg',
+    category: 'shelter',
+    weightGrams: 1700
+  }
+
+  const cookingSet: GearSet = {
+    id: '1', // Intentional numeric/string collision with pot.id ('1')
+    slug: 'cooking-set',
+    name: 'Cooking Set',
+    category: 'cook',
+    specNote: 'Complete backcountry boiling kit',
+    description: 'Nested titanium pot with stove and stabilizer.',
+    items: [pot, pot, burner, stand] // Intentional duplicate pot reference
+  }
+
+  const potReview: GearReview = {
+    id: 'rev-pot',
+    slug: 'toaks-pot-review',
+    title: 'Toaks Titanium Longevity',
+    gearItem: pot,
+    topic: 'durability',
+    publishedAt: '2026-10-01',
+    durationTested: '20 nights',
+    summary: 'Light and tough',
+    verdict: 'Essential',
+    keyTakeaways: ['No warping', 'Nests canister', 'Light']
+  }
+
+  it('groups set members into a single locker row with set- prefix and suppresses standalone duplicates', () => {
+    const loadoutViaSet: Loadout = {
+      id: 'autumn',
+      slug: 'autumn',
+      title: 'Autumn Solo',
+      season: 'autumn',
+      tempRange: '0°C',
+      items: [{ item: tent, status: 'packed' }],
+      gearSets: [{ gearSet: cookingSet, status: 'packed' }]
+    }
+
+    const emptySet: GearSet = {
+      id: '99',
+      slug: 'empty-set',
+      name: 'Empty Set',
+      category: 'pack',
+      items: ['non-existent-id']
+    }
+
+    const categories = convertGearItemsToCategories(
+      [tent, pot, burner, stand, filter],
+      [potReview],
+      [loadoutViaSet],
+      [cookingSet, emptySet]
+    )
+
+    // Empty set must be omitted
+    expect(categories.some(c => c.name === 'PACK')).toBe(false)
+
+    const cookCat = categories.find(c => c.name === 'COOK')
+    expect(cookCat).toBeDefined()
+    expect(cookCat!.items).toHaveLength(1)
+
+    const setRow = cookCat!.items[0]
+    expect(setRow.id).toBe('set-1') // Mandatory 'set-' prefix prevents collision with item id '1'
+    expect(setRow.isSet).toBe(true)
+    expect(setRow.setId).toBe('1')
+    expect(setRow.setSlug).toBe('cooking-set')
+    expect(setRow.weightGrams).toBe(230) // 110 + 80 + 40 (duplicate pot deduplicated)
+    expect(setRow.weight).toBe('230g')
+    expect(setRow.totalSetItemsCount).toBe(3)
+    expect(setRow.insightIds).toEqual([])
+    expect(setRow.insightId).toBeUndefined()
+    expect(setRow.status).toBe('PACKED')
+    expect(setRow.loadouts).toHaveLength(1)
+    expect(setRow.loadouts![0].slug).toBe('autumn')
+
+    expect(setRow.members).toHaveLength(3)
+    expect(setRow.members!.map(m => m.id)).toEqual(['1', '2', '3'])
+    expect(setRow.members![0].insightId).toBe('rev-pot')
+    expect(setRow.members![0].insightIds).toEqual(['rev-pot'])
+    expect(setRow.members![0].loadouts).toHaveLength(1)
+    expect(setRow.members![0].status).toBe('PACKED')
+
+    // Standalone items outside sets remain untouched
+    const waterCat = categories.find(c => c.name === 'WATER')
+    expect(waterCat?.items.map(i => i.id)).toEqual(['4'])
+
+    // getMatchingLoadoutsForItem detects gearSets membership
+    const burnerLoadouts = getMatchingLoadoutsForItem(burner, [loadoutViaSet], [cookingSet])
+    expect(burnerLoadouts).toHaveLength(1)
+    expect(burnerLoadouts[0].slug).toBe('autumn')
+  })
+
+  it('suppresses cross-category set members from their original standalone category', () => {
+    const crossCatSet: GearSet = {
+      id: 'hydrate-cook',
+      slug: 'hydrate-cook',
+      name: 'Boil & Filter Kit',
+      category: 'cook',
+      items: [pot, filter] // filter has category 'water'
+    }
+
+    const categories = convertGearItemsToCategories([pot, filter], [], [], [crossCatSet])
+    expect(categories.find(c => c.name === 'WATER')).toBeUndefined()
+    const cookCat = categories.find(c => c.name === 'COOK')
+    expect(cookCat?.items).toHaveLength(1)
+    expect(cookCat?.items[0].members?.map(m => m.id)).toEqual(['1', '4'])
+    expect(cookCat?.items[0].members?.[1].categoryKey).toBe('water')
+  })
+
+  it('supports implicit grouping, partial sets, deduplication, and mixed statuses in convertLoadoutToKit', () => {
+    // 1. Implicit partial set (2 of 3 items listed directly in loadout.items)
+    const partialLoadout: Loadout = {
+      id: 'partial',
+      slug: 'partial',
+      title: 'Fast Boil',
+      season: 'summer',
+      tempRange: '10°C',
+      items: [
+        { item: pot, status: 'packed', customNote: 'Check lid' },
+        { item: burner, status: 'essential' }
+      ]
+    }
+
+    const partialKit = convertLoadoutToKit(partialLoadout, [potReview], [], [cookingSet])
+    const cookCat = partialKit.categories.find(c => c.name === 'COOK')
+    expect(cookCat?.items).toHaveLength(1)
+
+    const setEntry = cookCat!.items[0]
+    expect(setEntry.id).toBe('set-1')
+    expect(setEntry.isSet).toBe(true)
+    expect(setEntry.members).toHaveLength(2)
+    expect(setEntry.totalSetItemsCount).toBe(3)
+    expect(setEntry.weightGrams).toBe(190) // Carried only: 110 + 80 (not 230)
+    expect(setEntry.hasMixedStatus).toBe(true)
+    expect(setEntry.status).toBe('PACKED')
+    expect(setEntry.members![0].note).toBe('Check lid')
+    expect(setEntry.members![0].status).toBe('PACKED')
+    expect(setEntry.members![1].status).toBe('ESSENTIAL')
+    expect(partialKit.totalItemsCount).toBe(2)
+    expect(partialKit.baseWeightKg).toBe(0.19)
+
+    // 2. Overlap between gearSets and items deduplicates item and lets items override status
+    const overlapLoadout: Loadout = {
+      id: 'overlap',
+      slug: 'overlap',
+      title: 'Overlap Kit',
+      season: 'autumn',
+      tempRange: '2°C',
+      gearSets: [
+        { gearSet: 'cooking-set', status: 'packed' },
+        { gearSet: null as any, status: 'packed' }
+      ],
+      items: [
+        { item: pot, status: 'worn', customNote: 'Carried in pocket' }
+      ]
+    }
+    const overlapKit = convertLoadoutToKit(overlapLoadout, [], [], [cookingSet])
+    expect(overlapKit.totalItemsCount).toBe(3) // 3 unique items, not 4
+    expect(overlapKit.baseWeightKg).toBe(0.12) // burner 80 + stand 40 (pot is worn)
+    const overlapSet = overlapKit.categories.find(c => c.name === 'COOK')!.items[0]
+    expect(overlapSet.members).toHaveLength(3)
+    expect(overlapSet.hasMixedStatus).toBe(true)
+    expect(overlapSet.members![0].status).toBe('WORN')
+    expect(overlapSet.members![0].note).toBe('Carried in pocket')
+  })
+
+  it('deterministically resolves multi-set membership without duplicating an item across sets', () => {
+    const setAlpha: GearSet = {
+      id: 'alpha',
+      slug: 'alpha-kit',
+      name: 'Alpha Kit',
+      category: 'cook',
+      items: [pot, burner]
+    }
+    const setBeta: GearSet = {
+      id: 'beta',
+      slug: 'beta-kit',
+      name: 'Beta Kit',
+      category: 'cook',
+      items: [pot, stand, filter]
+    }
+
+    // Carrying pot + stand + filter: setBeta has 3 carried items (100% complete), setAlpha has 1 (50%)
+    const kit = convertLoadoutToKit(
+      {
+        id: 'multi',
+        slug: 'multi',
+        title: 'Multi',
+        season: 'spring',
+        tempRange: '5°C',
+        items: [
+          { item: pot, status: 'packed' },
+          { item: stand, status: 'packed' },
+          { item: filter, status: 'packed' }
+        ]
+      },
+      [],
+      [],
+      [setAlpha, setBeta]
+    )
+
+    const cookItems = kit.categories.find(c => c.name === 'COOK')!.items
+    expect(cookItems).toHaveLength(1)
+    expect(cookItems[0].setId).toBe('beta')
+    expect(cookItems[0].members?.map(m => m.id)).toEqual(['1', '3', '4'])
+    expect(kit.totalItemsCount).toBe(3)
+
+    // Tie on carriedCount (1) and completeness (0.5 vs 0.5) falls back to alphabetical slug ('alpha-kit' < 'beta-kit')
+    const setBetaTwoItem: GearSet = { ...setBeta, items: [pot, stand] }
+    const tieKit = convertLoadoutToKit(
+      {
+        id: 'tie',
+        slug: 'tie',
+        title: 'Tie',
+        season: 'spring',
+        tempRange: '5°C',
+        items: [{ item: pot, status: 'packed' }]
+      },
+      [],
+      [],
+      [setBetaTwoItem, setAlpha]
+    )
+    expect(tieKit.categories[0].items[0].setId).toBe('alpha')
   })
 })
 
