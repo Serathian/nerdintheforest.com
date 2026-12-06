@@ -126,6 +126,8 @@ export interface Dispatch {
   elevationGainM?: number
   elevationLossM?: number
   durationHours?: number
+  youtubeUrl?: string
+  youtubeId?: string
 }
 
 // =============================================================================
@@ -153,6 +155,9 @@ export interface GearItem {
   notes?: string          // e.g. "Proven in gale-force winds on exposed crags."
   image?: CmsMedia | string
   productUrl?: string
+  affiliateUrl?: string
+  merchantName?: string
+  isAffiliate?: boolean
   reviews?: Relation<GearReview>[] // One item can have several linked reviews
 }
 

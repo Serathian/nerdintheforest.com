@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { GearInsight } from '~/data/mockGearData'
+import { resolveGearOutboundLink } from '~/utils/formatters'
 
 interface Props {
   insight: GearInsight | null
@@ -189,6 +190,23 @@ function copyShareUrl() {
                 </button>
               </div>
             </section>
+
+            <!-- Affiliate / Product Outbound CTA -->
+            <div v-if="resolveGearOutboundLink(insight)" class="reader-affiliate-box font-mono">
+              <a
+                :href="resolveGearOutboundLink(insight)?.url"
+                :rel="resolveGearOutboundLink(insight)?.rel"
+                target="_blank"
+                class="reader-affiliate-btn"
+              >
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">shopping_bag</span>
+                <span>{{ resolveGearOutboundLink(insight)?.label }}</span>
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">open_in_new</span>
+              </a>
+              <span v-if="resolveGearOutboundLink(insight)?.isAffiliate" class="reader-affiliate-disclosure">
+                Affiliate link — purchasing via this link may earn a small commission at no extra cost to you.
+              </span>
+            </div>
 
             <!-- Article Footer Signoff -->
             <footer class="article-footer font-mono">
@@ -700,5 +718,39 @@ function copyShareUrl() {
   .article-title {
     font-size: 23px;
   }
+}
+.reader-affiliate-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 1rem 1.15rem;
+  margin-bottom: 1.5rem;
+  border: 1px dashed rgba(27, 46, 36, 0.28);
+  border-radius: 4px;
+  background: rgba(254, 249, 237, 0.7);
+}
+
+.reader-affiliate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 3px;
+  background: var(--color-primary);
+  color: #fef9ed;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-decoration: none;
+}
+
+.reader-affiliate-btn:hover {
+  background: var(--color-secondary);
+}
+
+.reader-affiliate-disclosure {
+  font-size: 0.68rem;
+  color: var(--color-outline);
 }
 </style>

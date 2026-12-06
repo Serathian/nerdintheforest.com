@@ -40,19 +40,22 @@ watch(
     <!-- Top Center Brand Notch (Apple-style attached notch) -->
     <ClientOnly>
       <div v-if="activeInspection && route.path === '/'" class="brand-notch inspection font-mono">
+        <BrandLogo variant="symbol-small" :decorative="true" class="notch-symbol" />
         <span class="notch-title inspection-label">DISPATCH INSPECTION</span>
       </div>
-      <div v-else class="brand-notch font-mono">
+      <NuxtLink v-else to="/" class="brand-notch font-mono" aria-label="Nerd in the Forest — Adventure Atlas">
+        <BrandLogo variant="symbol-small" :decorative="true" class="notch-symbol" />
         <span class="notch-title">Nerd in the Forest</span>
         <span class="notch-sep">//</span>
         <span class="notch-subtitle">Adventure Atlas</span>
-      </div>
+      </NuxtLink>
       <template #fallback>
-        <div class="brand-notch font-mono">
+        <NuxtLink to="/" class="brand-notch font-mono" aria-label="Nerd in the Forest — Adventure Atlas">
+          <BrandLogo variant="symbol-small" :decorative="true" class="notch-symbol" />
           <span class="notch-title">Nerd in the Forest</span>
           <span class="notch-sep">//</span>
           <span class="notch-subtitle">Adventure Atlas</span>
-        </div>
+        </NuxtLink>
       </template>
     </ClientOnly>
 
@@ -102,6 +105,12 @@ watch(
   box-shadow: 0 4px 16px rgba(27, 46, 36, 0.16);
   white-space: nowrap;
   pointer-events: auto;
+  text-decoration: none;
+}
+
+.notch-symbol {
+  width: 18px;
+  height: 18px;
 }
 
 .notch-title {

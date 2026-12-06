@@ -181,4 +181,35 @@ describe('utils/formatters Specification', () => {
     expect(stats.baseWeightKg).toBe('0.14') // 100 + 15 + 25
     expect(stats.totalWeightKg).toBe('0.14')
   })
+
+  it('extracts YouTube IDs across standard URL formats and resolves affiliate links', async () => {
+    const { extractYouTubeId, resolveGearOutboundLink } = await import('../../utils/formatters')
+
+    expect(extractYouTubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ')
+    expect(extractYouTubeId('https://youtu.be/dQw4w9WgXcQ?t=42')).toBe('dQw4w9WgXcQ')
+    expect(extractYouTubeId('https://youtube.com/shorts/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ')
+    expect(extractYouTubeId('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ')
+    expect(extractYouTubeId('https://example.com/not-youtube')).toBeNull()
+
+    const aff = resolveGearOutboundLink({
+      productUrl: 'https://maker.example.com/pot',
+      affiliateUrl: 'https://aff.example.com/pot',
+      merchantName: 'REI',
+      isAffiliate: true,
+    })
+    expect(aff).toEqual({
+      url: 'https://aff.example.com/pot',
+      label: 'VIEW AT REI',
+      rel: 'sponsored noopener noreferrer',
+      isAffiliate: true,
+    })
+
+    const plain = resolveGearOutboundLink({ productUrl: 'https://maker.example.com/pot' })
+    expect(plain).toEqual({
+      url: 'https://maker.example.com/pot',
+      label: 'PRODUCT SPEC',
+      rel: 'noopener noreferrer',
+      isAffiliate: false,
+    })
+  })
 })

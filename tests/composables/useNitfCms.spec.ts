@@ -364,5 +364,38 @@ describe('useNitfCms Composable & Data Transformers', () => {
     expect(gearCategories.value[0].items[0].id).toBe('1')
     expect(loadoutKits.value[0].totalItemsCount).toBe(1)
   })
+
+  it('extracts youtubeId from youtube_url on dispatches and maps affiliate fields on gear items', async () => {
+    const { transformCmsDispatch, transformCmsGearItem } = await import('../../composables/useNitfCms')
+
+    const dispatch = transformCmsDispatch({
+      id: 42,
+      slug: 'winter-film-log',
+      title: 'Winter Film Log',
+      status: 'published',
+      excerpt: 'Sub-zero ski tour film',
+      youtube_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      locations: [],
+    })
+
+    expect(dispatch.youtubeUrl).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+    expect(dispatch.youtubeId).toBe('dQw4w9WgXcQ')
+
+    const item = transformCmsGearItem({
+      id: 7,
+      name: 'WindMaster',
+      brand: 'Soto',
+      category: 'cook',
+      weight_grams: 80,
+      product_url: 'https://sotooutdoors.com/windmaster',
+      affiliate_url: 'https://rei.example/aff/windmaster',
+      merchant_name: 'REI',
+      is_affiliate: true,
+    })
+
+    expect(item.affiliateUrl).toBe('https://rei.example/aff/windmaster')
+    expect(item.merchantName).toBe('REI')
+    expect(item.isAffiliate).toBe(true)
+  })
 })
 

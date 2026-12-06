@@ -399,6 +399,10 @@ export interface GearInsight {
   observations: string[]
   verdict: string
   telemetry: { label: string; value: string }[]
+  productUrl?: string
+  affiliateUrl?: string
+  merchantName?: string
+  isAffiliate?: boolean
 }
 
 export interface GearItemLoadoutRef {
@@ -430,6 +434,10 @@ export interface GearSetMemberView {
   insightIds?: string[]
   loadouts?: GearItemLoadoutRef[]
   isExtraItem?: boolean
+  productUrl?: string
+  affiliateUrl?: string
+  merchantName?: string
+  isAffiliate?: boolean
 }
 
 export interface LoadoutCategoryItem {
@@ -446,6 +454,10 @@ export interface LoadoutCategoryItem {
   insightId?: string
   insightIds?: string[]
   loadouts?: GearItemLoadoutRef[]
+  productUrl?: string
+  affiliateUrl?: string
+  merchantName?: string
+  isAffiliate?: boolean
   // Gear Set fields (absent or false on standalone items)
   isSet?: boolean
   setId?: string
@@ -485,6 +497,15 @@ export const CATEGORY_NAMES: Record<GearCategory, string> = {
   navigation_tools: 'NAVIGATION & TOOLS',
   electronics: 'ELECTRONICS',
   hygiene_repair: 'FIELD REPAIR & HYGIENE'
+}
+
+function pickGearLinkFields(item: ModelGearItem) {
+  return {
+    productUrl: item.productUrl,
+    affiliateUrl: item.affiliateUrl,
+    merchantName: item.merchantName,
+    isAffiliate: item.isAffiliate
+  }
 }
 
 export function getMatchingReviewsForItem(item: ModelGearItem, reviews: GearReview[] = []): GearReview[] {
@@ -665,7 +686,8 @@ export function convertGearItemsToCategories(
         categoryKey: member.category,
         insightId: matchingReviews[0]?.id,
         insightIds: matchingReviews.map(r => r.id),
-        loadouts: matchingLoadouts
+        loadouts: matchingLoadouts,
+        ...pickGearLinkFields(member)
       }
     })
 
@@ -754,7 +776,8 @@ export function convertGearItemsToCategories(
       categoryKey: item.category,
       insightId: matchingReviews[0]?.id,
       insightIds: matchingReviews.map(r => r.id),
-      loadouts: matchingLoadouts
+      loadouts: matchingLoadouts,
+      ...pickGearLinkFields(item)
     })
   })
 
@@ -933,7 +956,8 @@ export function convertLoadoutToKit(
         category: CATEGORY_NAMES[mItem.category] || 'MISC',
         categoryKey: mItem.category,
         insightId: matchingReviews[0]?.id,
-        insightIds: matchingReviews.map(r => r.id)
+        insightIds: matchingReviews.map(r => r.id),
+        ...pickGearLinkFields(mItem)
       })
     })
 
@@ -954,7 +978,8 @@ export function convertLoadoutToKit(
         category: CATEGORY_NAMES[mItem.category] || 'MISC',
         categoryKey: mItem.category,
         insightId: matchingReviews[0]?.id,
-        insightIds: matchingReviews.map(r => r.id)
+        insightIds: matchingReviews.map(r => r.id),
+        ...pickGearLinkFields(mItem)
       })
     })
 
@@ -1118,7 +1143,8 @@ export function convertReviewToInsight(r: GearReview): GearInsight {
       { label: 'ITEM WEIGHT', value: formatWeight(item.weightGrams || 0).toUpperCase() },
       { label: 'CATEGORY', value: gearCategoryLabel },
       { label: 'BRAND', value: (item.brand || 'FIELD').toUpperCase() }
-    ]
+    ],
+    ...pickGearLinkFields(item)
   }
 }
 

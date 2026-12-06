@@ -29,7 +29,7 @@ import type {
   LoadoutSeason,
   LoadoutItemStatus
 } from '../types/models'
-import { getLocationVisits, getAmenityMeta, calculateReadTime, getLocationMediaArchive } from '../utils/formatters'
+import { getLocationVisits, getAmenityMeta, calculateReadTime, getLocationMediaArchive, extractYouTubeId } from '../utils/formatters'
 import { normalizeTrailGeometry } from '../utils/dispatchInspection'
 
 export type TransformedFieldNote = MockFieldNote
@@ -266,6 +266,9 @@ export function transformCmsDispatch(doc: any): Dispatch {
   const resolvedTrailGeometry: Array<[number, number]> | undefined =
     normalizeTrailGeometry(doc.trail_geometry || doc.trailGeometry)
 
+  const resolvedYoutubeUrl = (doc.youtube_url || doc.youtubeUrl || '').trim() || undefined
+  const resolvedYoutubeId = (doc.youtube_id || doc.youtubeId || extractYouTubeId(resolvedYoutubeUrl) || '').trim() || undefined
+
   return {
     id: slugStr,
     slug: slugStr,
@@ -285,7 +288,9 @@ export function transformCmsDispatch(doc: any): Dispatch {
     distanceKm: doc.distance_km != null ? Number(doc.distance_km) : (doc.distanceKm != null ? Number(doc.distanceKm) : undefined),
     elevationGainM: doc.elevation_gain_m != null ? Number(doc.elevation_gain_m) : (doc.elevationGainM != null ? Number(doc.elevationGainM) : undefined),
     elevationLossM: doc.elevation_loss_m != null ? Number(doc.elevation_loss_m) : (doc.elevationLossM != null ? Number(doc.elevationLossM) : undefined),
-    durationHours: doc.duration_hours != null ? Number(doc.duration_hours) : (doc.durationHours != null ? Number(doc.durationHours) : undefined)
+    durationHours: doc.duration_hours != null ? Number(doc.duration_hours) : (doc.durationHours != null ? Number(doc.durationHours) : undefined),
+    youtubeUrl: resolvedYoutubeUrl,
+    youtubeId: resolvedYoutubeId
   }
 }
 
@@ -385,7 +390,10 @@ export function transformCmsGearItem(doc: any): GearItem {
     specNote: doc.spec_note || doc.specNote || undefined,
     notes: doc.notes || undefined,
     image: doc.image?.url || doc.image || undefined,
-    productUrl: doc.product_url || doc.productUrl || undefined
+    productUrl: doc.product_url || doc.productUrl || undefined,
+    affiliateUrl: doc.affiliate_url || doc.affiliateUrl || undefined,
+    merchantName: doc.merchant_name || doc.merchantName || undefined,
+    isAffiliate: Boolean(doc.is_affiliate ?? doc.isAffiliate)
   }
 }
 

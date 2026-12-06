@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { calculateReadTime, formatDispatchDateRange } from '~/utils/formatters'
+import { calculateReadTime, formatDispatchDateRange, extractYouTubeId } from '~/utils/formatters'
 import type { Dispatch, Location } from '~/types/models'
 
 useHead({
@@ -41,6 +41,7 @@ const selectedCategory = ref('ALL')
 
 const categories = [
   { id: 'ALL', label: 'All Dispatches' },
+  { id: 'VIDEO', label: 'Field Films' },
   { id: 'SHELTER', label: 'Shelters' },
   { id: 'HEARTH', label: 'Hearths' },
   { id: 'SPRINGHEAD', label: 'Springs' },
@@ -94,8 +95,10 @@ const enrichedDispatches = computed(() => {
     .sort((a, b) => new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime())
     .map((d) => {
       const resolvedLocs = resolveDispatchLocations(d)
+      const youtubeId = d.youtubeId || extractYouTubeId(d.youtubeUrl) || undefined
+      const isVideo = Boolean(youtubeId || d.youtubeUrl)
       const rawHero = typeof d.heroImage === 'object' && d.heroImage !== null ? d.heroImage.url : d.heroImage
-      const heroImage = rawHero || ''
+      const heroImage = rawHero || (youtubeId ? `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg` : '')
       const primaryArea = resolvedLocs[0]?.areaName || areas.value[0]?.name || 'Pirkanmaa'
       const dateLabel = formatDispatchDateRange(d.startDate, d.endDate, d.publishedAt)
       const readTime = calculateReadTime(d.content?.length ? d.content : d.excerpt)
@@ -103,6 +106,8 @@ const enrichedDispatches = computed(() => {
 
       return {
         ...d,
+        youtubeId,
+        isVideo,
         resolvedLocs,
         heroImage,
         primaryArea,
@@ -115,7 +120,9 @@ const enrichedDispatches = computed(() => {
 
 const filteredDispatches = computed(() => {
   return enrichedDispatches.value.filter(d => {
-    if (selectedCategory.value !== 'ALL') {
+    if (selectedCategory.value === 'VIDEO') {
+      if (!d.isVideo) return false
+    } else if (selectedCategory.value !== 'ALL') {
       const matchesCat = d.resolvedLocs.some(loc => loc.category.includes(selectedCategory.value))
       if (!matchesCat) return false
     }
@@ -212,7 +219,7 @@ function openDispatch(dispatch: { slug: string; id: string }) {
         <article
           v-for="(dispatch, idx) in filteredDispatches"
           :key="dispatch.id"
-          class="ledger-card"
+          :class="['ledger-card', { 'ledger-card--video': dispatch.isVideo }]"
           @click="openDispatch(dispatch)"
         >
           <!-- Card Thumbnail Hero -->
@@ -221,11 +228,20 @@ function openDispatch(dispatch: { slug: string; id: string }) {
             <div v-if="dispatch.primaryArea" class="hero-overlay-tag font-mono">
               {{ dispatch.primaryArea }}
             </div>
+            <div v-if="dispatch.isVideo" class="hero-video-badge font-mono">
+              <span class="material-symbols-outlined" style="font-size: 13px;">videocam</span>
+              <span>FIELD FILM</span>
+            </div>
+            <div v-if="dispatch.isVideo" class="hero-play-emblem" aria-hidden="true">
+              <span class="material-symbols-outlined" style="font-size: 24px;">play_arrow</span>
+            </div>
           </div>
 
           <!-- Card Body -->
           <div class="card-content">
             <div class="meta-row font-mono">
+              <span v-if="dispatch.isVideo" class="meta-film-tag">VIDEO DOSSIER</span>
+              <span v-if="dispatch.isVideo" class="meta-sep">•</span>
               <span class="meta-date">{{ dispatch.dateLabel }}</span>
               <span class="meta-sep">•</span>
               <span class="meta-read">{{ dispatch.readTime }}</span>
@@ -272,7 +288,8 @@ function openDispatch(dispatch: { slug: string; id: string }) {
                 {{ dispatch.resolvedLocs.length }} {{ dispatch.resolvedLocs.length === 1 ? 'WAYPOINT' : 'WAYPOINTS' }}
               </span>
               <span class="read-action font-mono">
-                READ DISPATCH <span class="material-symbols-outlined" style="font-size: 14px;">arrow_forward</span>
+                {{ dispatch.isVideo ? 'WATCH FILM' : 'READ DISPATCH' }}
+                <span class="material-symbols-outlined" style="font-size: 14px;">{{ dispatch.isVideo ? 'play_arrow' : 'arrow_forward' }}</span>
               </span>
             </div>
           </div>
@@ -556,5 +573,55 @@ function openDispatch(dispatch: { slug: string; id: string }) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ledger-card--video {
+  border-color: rgba(217, 83, 30, 0.35);
+  border-left: 4px solid var(--color-secondary);
+}
+
+.hero-video-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background-color: rgba(217, 83, 30, 0.94);
+  color: #fef9ed;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.hero-play-emblem {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(254, 249, 237, 0.92);
+  color: var(--color-primary);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  transition: transform 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.ledger-card--video:hover .hero-play-emblem {
+  transform: translate(-50%, -50%) scale(1.08);
+  background-color: var(--color-secondary);
+  color: #fef9ed;
+}
+
+.meta-film-tag {
+  color: var(--color-secondary);
+  font-weight: 700;
+  letter-spacing: 0.06em;
 }
 </style>

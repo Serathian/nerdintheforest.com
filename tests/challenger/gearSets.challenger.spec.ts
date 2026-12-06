@@ -482,6 +482,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
       getSetBadgeLabel: badgeLabel,
       getSetSectionLabel: sectionLabel
     } = await import('../../utils/gearLedger')
+    const { resolveGearOutboundLink } = await import('../../utils/formatters')
 
     const TestGearHarness = defineComponent({
       components: {
@@ -516,6 +517,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
           loadoutKits,
           gearCategories,
           cmsError: ref(null),
+          resolveGearOutboundLink,
           selectedInsightCategory: ref('ALL'),
           insightSearchQuery: ref(''),
           selectedGearItemFilter: ref(null),

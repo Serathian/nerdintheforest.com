@@ -15,6 +15,7 @@ import {
   getSetSectionLabel,
   formatLoadoutManifestMarkdown
 } from '~/utils/gearLedger'
+import { resolveGearOutboundLink } from '~/utils/formatters'
 
 const { gearItems, gearInsights, loadoutKits, gearCategories, error: cmsError, fetchGear } = useNitfCms()
 
@@ -946,7 +947,7 @@ async function copyLoadoutManifest() {
                             </div>
 
                             <div
-                              v-if="getInsightsForItem(member).length > 0"
+                              v-if="getInsightsForItem(member).length > 0 || resolveGearOutboundLink(member)"
                               class="set-member-actions"
                             >
                               <button
@@ -962,6 +963,18 @@ async function copyLoadoutManifest() {
                                 <span class="pill-title">{{ rev.title }}</span>
                                 <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_outward</span>
                               </button>
+                              <a
+                                v-if="resolveGearOutboundLink(member)"
+                                :href="resolveGearOutboundLink(member)?.url"
+                                :rel="resolveGearOutboundLink(member)?.rel"
+                                target="_blank"
+                                class="affiliate-link-pill font-mono"
+                              >
+                                <span class="material-symbols-outlined icon-xs" aria-hidden="true">shopping_bag</span>
+                                <span>{{ resolveGearOutboundLink(member)?.label }}</span>
+                                <span v-if="resolveGearOutboundLink(member)?.isAffiliate" class="affiliate-tag">AFFILIATE</span>
+                                <span class="material-symbols-outlined icon-xs" aria-hidden="true">open_in_new</span>
+                              </a>
                             </div>
                           </li>
                         </ul>
@@ -1016,6 +1029,18 @@ async function copyLoadoutManifest() {
                         <span class="pill-title">{{ rev.title }}</span>
                         <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_outward</span>
                       </button>
+                      <a
+                        v-if="resolveGearOutboundLink(item)"
+                        :href="resolveGearOutboundLink(item)?.url"
+                        :rel="resolveGearOutboundLink(item)?.rel"
+                        target="_blank"
+                        class="affiliate-link-pill font-mono"
+                      >
+                        <span class="material-symbols-outlined icon-xs" aria-hidden="true">shopping_bag</span>
+                        <span>{{ resolveGearOutboundLink(item)?.label }}</span>
+                        <span v-if="resolveGearOutboundLink(item)?.isAffiliate" class="affiliate-tag">AFFILIATE</span>
+                        <span class="material-symbols-outlined icon-xs" aria-hidden="true">open_in_new</span>
+                      </a>
                     </div>
                   </div>
                 </div>
@@ -1344,6 +1369,18 @@ async function copyLoadoutManifest() {
                               <span class="pill-title">{{ rev.title }}</span>
                               <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_outward</span>
                             </button>
+                            <a
+                              v-if="resolveGearOutboundLink(member)"
+                              :href="resolveGearOutboundLink(member)?.url"
+                              :rel="resolveGearOutboundLink(member)?.rel"
+                              target="_blank"
+                              class="affiliate-link-pill font-mono"
+                            >
+                              <span class="material-symbols-outlined icon-xs" aria-hidden="true">shopping_bag</span>
+                              <span>{{ resolveGearOutboundLink(member)?.label }}</span>
+                              <span v-if="resolveGearOutboundLink(member)?.isAffiliate" class="affiliate-tag">AFFILIATE</span>
+                              <span class="material-symbols-outlined icon-xs" aria-hidden="true">open_in_new</span>
+                            </a>
                           </div>
                         </li>
                       </ul>
@@ -1360,6 +1397,19 @@ async function copyLoadoutManifest() {
                         <span>VIEW IN EQUIPMENT LOCKER</span>
                       </button>
 
+                      <a
+                        v-if="resolveGearOutboundLink(item)"
+                        :href="resolveGearOutboundLink(item)?.url"
+                        :rel="resolveGearOutboundLink(item)?.rel"
+                        target="_blank"
+                        class="affiliate-link-pill font-mono"
+                      >
+                        <span class="material-symbols-outlined icon-xs" aria-hidden="true">shopping_bag</span>
+                        <span>{{ resolveGearOutboundLink(item)?.label }}</span>
+                        <span v-if="resolveGearOutboundLink(item)?.isAffiliate" class="affiliate-tag">AFFILIATE</span>
+                        <span class="material-symbols-outlined icon-xs" aria-hidden="true">open_in_new</span>
+                      </a>
+
                       <button
                         v-for="rev in getInsightsForItem(item)"
                         :key="rev.id"
@@ -1373,6 +1423,18 @@ async function copyLoadoutManifest() {
                         <span class="pill-title">{{ rev.title }}</span>
                         <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_outward</span>
                       </button>
+                      <a
+                        v-if="resolveGearOutboundLink(item)"
+                        :href="resolveGearOutboundLink(item)?.url"
+                        :rel="resolveGearOutboundLink(item)?.rel"
+                        target="_blank"
+                        class="affiliate-link-pill font-mono"
+                      >
+                        <span class="material-symbols-outlined icon-xs" aria-hidden="true">shopping_bag</span>
+                        <span>{{ resolveGearOutboundLink(item)?.label }}</span>
+                        <span v-if="resolveGearOutboundLink(item)?.isAffiliate" class="affiliate-tag">AFFILIATE</span>
+                        <span class="material-symbols-outlined icon-xs" aria-hidden="true">open_in_new</span>
+                      </a>
                     </div>
                   </div>
                 </div>
@@ -2977,6 +3039,36 @@ async function copyLoadoutManifest() {
 }
 
 .text-secondary {
+  color: var(--color-secondary);
+}
+
+.affiliate-link-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid rgba(27, 46, 36, 0.25);
+  border-radius: 3px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--color-primary);
+  background: rgba(254, 249, 237, 0.85);
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.affiliate-link-pill:hover {
+  background: rgba(217, 83, 30, 0.08);
+  border-color: var(--color-secondary);
+  color: var(--color-secondary);
+}
+
+.affiliate-tag {
+  font-size: 0.58rem;
+  padding: 0.08rem 0.3rem;
+  border-radius: 2px;
+  background: rgba(217, 83, 30, 0.12);
   color: var(--color-secondary);
 }
 </style>
