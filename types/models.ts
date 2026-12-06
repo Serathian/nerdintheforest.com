@@ -156,6 +156,17 @@ export interface GearItem {
   reviews?: Relation<GearReview>[] // One item can have several linked reviews
 }
 
+export interface GearSet {
+  id: string
+  slug: string
+  name: string
+  category: GearCategory
+  specNote?: string
+  description?: string
+  image?: CmsMedia | string
+  items: Relation<GearItem>[]
+}
+
 // =============================================================================
 // 5. GEAR REVIEW (nitf_gear_reviews)
 // =============================================================================
@@ -199,6 +210,12 @@ export interface LoadoutItemEntry {
   customNote?: string    // optional trip-specific note
 }
 
+export interface LoadoutGearSetEntry {
+  gearSet: Relation<GearSet>
+  status: LoadoutItemStatus
+  customNote?: string
+}
+
 export interface Loadout {
   id: string
   slug: string
@@ -207,5 +224,6 @@ export interface Loadout {
   tempRange: string      // e.g. "-2°C to 10°C"
   description?: string   // e.g. "Solo gapahuk bivouac, cold mist, peat wetlands"
   items: LoadoutItemEntry[]
+  gearSets?: LoadoutGearSetEntry[]
   dispatches?: Relation<Dispatch>[]
 }

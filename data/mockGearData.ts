@@ -1,7 +1,9 @@
 import type {
   GearItem as ModelGearItem,
+  GearSet,
   GearReview,
   Loadout,
+  LoadoutGearSetEntry,
   GearCategory,
   GearReviewTopic,
   LoadoutSeason,
@@ -12,8 +14,10 @@ import { calculateReadTime, formatWeight, calculateLoadoutStats } from '../utils
 // Re-export model types
 export type {
   ModelGearItem as GearItem,
+  GearSet,
   GearReview,
   Loadout,
+  LoadoutGearSetEntry,
   GearCategory,
   GearReviewTopic,
   LoadoutSeason,
@@ -411,23 +415,48 @@ export interface LoadoutDispatchRef {
   date?: string
 }
 
+export interface GearSetMemberView {
+  id: string
+  name: string
+  brand?: string
+  spec: string
+  status: 'PACKED' | 'ESSENTIAL' | 'READY' | 'WORN' | 'CONSUMABLE' | ''
+  weight: string
+  weightGrams: number
+  note: string
+  category: string
+  categoryKey?: GearCategory
+  insightId?: string
+  insightIds?: string[]
+  loadouts?: GearItemLoadoutRef[]
+}
+
+export interface LoadoutCategoryItem {
+  id: string
+  name: string
+  brand?: string
+  spec: string
+  status: 'PACKED' | 'ESSENTIAL' | 'READY' | 'WORN' | 'CONSUMABLE' | ''
+  weight: string
+  weightGrams: number
+  note: string
+  category: string
+  categoryKey?: GearCategory
+  insightId?: string
+  insightIds?: string[]
+  loadouts?: GearItemLoadoutRef[]
+  // Gear Set fields (absent or false on standalone items)
+  isSet?: boolean
+  setId?: string
+  setSlug?: string
+  members?: GearSetMemberView[]
+  totalSetItemsCount?: number
+  hasMixedStatus?: boolean
+}
+
 export interface LoadoutCategory {
   name: string
-  items: Array<{
-    id: string
-    name: string
-    brand?: string
-    spec: string
-    status: 'PACKED' | 'ESSENTIAL' | 'READY' | 'WORN' | 'CONSUMABLE' | ''
-    weight: string
-    weightGrams: number
-    note: string
-    category: string
-    categoryKey?: GearCategory
-    insightId?: string
-    insightIds?: string[]
-    loadouts?: GearItemLoadoutRef[]
-  }>
+  items: LoadoutCategoryItem[]
 }
 
 export interface LoadoutKit {
@@ -467,20 +496,69 @@ export function getMatchingReviewsForItem(item: ModelGearItem, reviews: GearRevi
   })
 }
 
+function resolveGearSetRef(ref: GearSet | string | null | undefined, gearSets: GearSet[] = []): GearSet | null {
+  if (!ref) return null
+  if (typeof ref === 'object') return ref
+  const refStr = String(ref)
+  return gearSets.find(s => String(s.id) === refStr || s.slug === refStr) || null
+}
+
+function getSetMemberId(ref: ModelGearItem | string | null | undefined): string | null {
+  if (!ref) return null
+  if (typeof ref === 'object') {
+    return ref.id != null ? String(ref.id) : null
+  }
+  const str = String(ref)
+  return str || null
+}
+
+function getDeduplicatedSetDefinitionIds(set: GearSet): string[] {
+  const seen = new Set<string>()
+  const ids: string[] = []
+  for (const ref of set.items || []) {
+    const id = getSetMemberId(ref)
+    if (id && !seen.has(id)) {
+      seen.add(id)
+      ids.push(id)
+    }
+  }
+  return ids
+}
+
 export function getMatchingLoadoutsForItem(
   item: ModelGearItem,
-  loadouts: Loadout[] = []
+  loadouts: Loadout[] = [],
+  gearSets: GearSet[] = []
 ): GearItemLoadoutRef[] {
   const matches: GearItemLoadoutRef[] = []
+  const itemIdStr = String(item.id)
+  const itemNameLower = item.name?.toLowerCase()
+
   loadouts.forEach(loadout => {
-    const hasItem = (loadout.items || []).some(entry => {
+    const hasInItems = (loadout.items || []).some(entry => {
+      if (!entry || !entry.item) return false
       const entryItem = entry.item as ModelGearItem
       if (entryItem && typeof entryItem === 'object') {
-        return String(entryItem.id) === String(item.id) || entryItem.name?.toLowerCase() === item.name?.toLowerCase()
+        return String(entryItem.id) === itemIdStr || (!!itemNameLower && entryItem.name?.toLowerCase() === itemNameLower)
       }
-      return String(entry.item) === String(item.id)
+      return String(entry.item) === itemIdStr
     })
-    if (hasItem) {
+
+    const hasInSets = (loadout.gearSets || []).some(setEntry => {
+      if (!setEntry || !setEntry.gearSet) return false
+      const resolvedSet = resolveGearSetRef(setEntry.gearSet, gearSets)
+      if (!resolvedSet) return false
+      return (resolvedSet.items || []).some(memberRef => {
+        if (!memberRef) return false
+        if (typeof memberRef === 'object') {
+          const m = memberRef as ModelGearItem
+          return String(m.id) === itemIdStr || (!!itemNameLower && m.name?.toLowerCase() === itemNameLower)
+        }
+        return String(memberRef) === itemIdStr
+      })
+    })
+
+    if (hasInItems || hasInSets) {
       matches.push({
         id: loadout.slug || String(loadout.id),
         slug: loadout.slug || String(loadout.id),
@@ -492,22 +570,150 @@ export function getMatchingLoadoutsForItem(
   return matches
 }
 
+function toLoadoutRef(loadout: Loadout): GearItemLoadoutRef {
+  return {
+    id: loadout.slug || String(loadout.id),
+    slug: loadout.slug || String(loadout.id),
+    title: loadout.title,
+    season: (loadout.season || 'autumn').toUpperCase()
+  }
+}
+
 export function convertGearItemsToCategories(
   items: ModelGearItem[] = [],
   reviews: GearReview[] = [],
-  loadouts: Loadout[] = []
+  loadouts: Loadout[] = [],
+  gearSets: GearSet[] = []
 ): LoadoutCategory[] {
-  const catMap = new Map<string, any[]>()
-
+  const itemsById = new Map<string, ModelGearItem>()
   items.forEach(item => {
-    const catName = CATEGORY_NAMES[item.category] || 'MISC'
+    itemsById.set(String(item.id), item)
+  })
+
+  // Resolve and deduplicate set members; omit empty sets
+  const resolvedSets: Array<{ set: GearSet; members: ModelGearItem[] }> = []
+  const groupedItemIds = new Set<string>()
+
+  gearSets.forEach(set => {
+    if (!set) return
+    const seenMemberIds = new Set<string>()
+    const resolvedMembers: ModelGearItem[] = []
+
+    for (const ref of set.items || []) {
+      if (!ref) continue
+      let resolved: ModelGearItem | undefined
+      if (typeof ref === 'object') {
+        resolved = itemsById.get(String(ref.id)) || (ref as ModelGearItem)
+      } else {
+        resolved = itemsById.get(String(ref))
+      }
+      if (!resolved) continue
+      const memberId = String(resolved.id)
+      if (seenMemberIds.has(memberId)) continue
+      seenMemberIds.add(memberId)
+      resolvedMembers.push(resolved)
+    }
+
+    if (resolvedMembers.length === 0) return
+
+    resolvedMembers.forEach(m => groupedItemIds.add(String(m.id)))
+    resolvedSets.push({ set, members: resolvedMembers })
+  })
+
+  const buildSetCategoryItem = (set: GearSet, members: ModelGearItem[]): LoadoutCategoryItem => {
+    const catName = CATEGORY_NAMES[set.category] || 'MISC'
+    const memberViews: GearSetMemberView[] = members.map(member => {
+      const matchingReviews = getMatchingReviewsForItem(member, reviews)
+      const matchingLoadouts = getMatchingLoadoutsForItem(member, loadouts, gearSets)
+      return {
+        id: String(member.id),
+        name: member.name,
+        brand: member.brand,
+        spec: member.specNote ? `${member.brand} • ${member.specNote}` : `${member.brand} • ${formatWeight(member.weightGrams)}`,
+        status: matchingLoadouts.length > 0 ? 'PACKED' : '',
+        weight: formatWeight(member.weightGrams),
+        weightGrams: member.weightGrams,
+        note: member.notes || '',
+        category: CATEGORY_NAMES[member.category] || 'MISC',
+        categoryKey: member.category,
+        insightId: matchingReviews[0]?.id,
+        insightIds: matchingReviews.map(r => r.id),
+        loadouts: matchingLoadouts
+      }
+    })
+
+    const loadoutsByKey = new Map<string, GearItemLoadoutRef>()
+    loadouts.forEach(loadout => {
+      const referencesSet = (loadout.gearSets || []).some(setEntry => {
+        if (!setEntry || !setEntry.gearSet) return false
+        if (typeof setEntry.gearSet === 'object') {
+          return String(setEntry.gearSet.id) === String(set.id) || setEntry.gearSet.slug === set.slug
+        }
+        const refStr = String(setEntry.gearSet)
+        return refStr === String(set.id) || refStr === set.slug
+      })
+      if (referencesSet) {
+        const ref = toLoadoutRef(loadout)
+        loadoutsByKey.set(ref.slug || ref.id, ref)
+      }
+    })
+    memberViews.forEach(m => {
+      (m.loadouts || []).forEach(ref => {
+        loadoutsByKey.set(ref.slug || ref.id, ref)
+      })
+    })
+    const setLoadouts = Array.from(loadoutsByKey.values())
+    const totalWeightGrams = memberViews.reduce((sum, m) => sum + (Number(m.weightGrams) || 0), 0)
+
+    return {
+      id: `set-${set.id}`,
+      setId: String(set.id),
+      setSlug: set.slug,
+      isSet: true,
+      name: set.name,
+      spec: set.specNote || `${memberViews.length}-piece kit • ${memberViews.map(m => m.name).join(', ')}`,
+      status: setLoadouts.length > 0 ? 'PACKED' : '',
+      weight: formatWeight(totalWeightGrams),
+      weightGrams: totalWeightGrams,
+      note: set.description || '',
+      category: catName,
+      categoryKey: set.category,
+      insightIds: [],
+      loadouts: setLoadouts,
+      members: memberViews,
+      totalSetItemsCount: memberViews.length
+    }
+  }
+
+  const catMap = new Map<string, LoadoutCategoryItem[]>()
+  const emittedSetIds = new Set<string>()
+
+  const pushToCategory = (catName: string, entry: LoadoutCategoryItem) => {
     if (!catMap.has(catName)) {
       catMap.set(catName, [])
     }
+    catMap.get(catName)!.push(entry)
+  }
+
+  // Walk items in catalog order so category order stays natural; emit matching category sets once encountered
+  items.forEach(item => {
+    const itemId = String(item.id)
+    if (groupedItemIds.has(itemId)) {
+      resolvedSets.forEach(({ set, members }) => {
+        if (emittedSetIds.has(String(set.id))) return
+        if (set.category === item.category && members.some(m => String(m.id) === itemId)) {
+          emittedSetIds.add(String(set.id))
+          pushToCategory(CATEGORY_NAMES[set.category] || 'MISC', buildSetCategoryItem(set, members))
+        }
+      })
+      return
+    }
+
+    const catName = CATEGORY_NAMES[item.category] || 'MISC'
     const matchingReviews = getMatchingReviewsForItem(item, reviews)
-    const matchingLoadouts = getMatchingLoadoutsForItem(item, loadouts)
-    catMap.get(catName)!.push({
-      id: String(item.id),
+    const matchingLoadouts = getMatchingLoadoutsForItem(item, loadouts, gearSets)
+    pushToCategory(catName, {
+      id: itemId,
       name: item.name,
       brand: item.brand,
       spec: item.specNote ? `${item.brand} • ${item.specNote}` : `${item.brand} • ${formatWeight(item.weightGrams)}`,
@@ -523,40 +729,243 @@ export function convertGearItemsToCategories(
     })
   })
 
+  // Emit any remaining non-empty sets (e.g. cross-category sets whose set.category had no items or embedded items only)
+  resolvedSets.forEach(({ set, members }) => {
+    if (emittedSetIds.has(String(set.id))) return
+    emittedSetIds.add(String(set.id))
+    pushToCategory(CATEGORY_NAMES[set.category] || 'MISC', buildSetCategoryItem(set, members))
+  })
+
   return Array.from(catMap.entries()).map(([name, catItems]) => ({ name, items: catItems }))
 }
 
 export function convertLoadoutToKit(
   loadout: Loadout,
   reviews: GearReview[] = [],
-  allDispatches: Array<{ id: string; slug: string; title: string; publishedAt?: string; loadout?: any }> = []
+  allDispatches: Array<{ id: string; slug: string; title: string; publishedAt?: string; loadout?: any }> = [],
+  gearSets: GearSet[] = []
 ): LoadoutKit {
-  const stats = calculateLoadoutStats(loadout)
-  const catMap = new Map<string, any[]>()
-  let itemCount = 0
+  const stats = calculateLoadoutStats(loadout, gearSets)
 
-  loadout.items.forEach(entry => {
+  // Collect available set definitions (explicitly passed gearSets + any embedded in loadout.gearSets)
+  const availableSetsById = new Map<string, GearSet>()
+  const orderedSets: GearSet[] = []
+  const registerSet = (s: GearSet) => {
+    const id = String(s.id)
+    if (!availableSetsById.has(id)) {
+      availableSetsById.set(id, s)
+      orderedSets.push(s)
+    }
+  }
+  gearSets.forEach(s => { if (s) registerSet(s) })
+
+  // Step 1: Collect deduplicated carried item instances across loadout.gearSets and loadout.items
+  type CarriedItemEntry = {
+    item: ModelGearItem
+    status: LoadoutItemStatus
+    customNote?: string
+    explicitSetId?: string
+  }
+  const carriedByItemId = new Map<string, CarriedItemEntry>()
+
+  for (const setEntry of loadout.gearSets || []) {
+    if (!setEntry || !setEntry.gearSet) continue
+    const resolvedSet = resolveGearSetRef(setEntry.gearSet, gearSets)
+    if (!resolvedSet) continue
+    registerSet(resolvedSet)
+
+    const setId = String(resolvedSet.id)
+    for (const memberRef of resolvedSet.items || []) {
+      if (!memberRef || typeof memberRef !== 'object') continue
+      const item = memberRef as ModelGearItem
+      const itemId = String(item.id)
+      if (!carriedByItemId.has(itemId)) {
+        carriedByItemId.set(itemId, {
+          item,
+          status: (setEntry.status || 'packed') as LoadoutItemStatus,
+          customNote: setEntry.customNote,
+          explicitSetId: setId
+        })
+      }
+    }
+  }
+
+  for (const entry of loadout.items || []) {
+    if (!entry || !entry.item || typeof entry.item !== 'object') continue
     const item = entry.item as ModelGearItem
-    if (!item || typeof item !== 'object') return
-    itemCount += 1
-    const catName = CATEGORY_NAMES[item.category] || 'MISC'
+    const itemId = String(item.id)
+    const existing = carriedByItemId.get(itemId)
+    carriedByItemId.set(itemId, {
+      item,
+      status: (entry.status || 'packed') as LoadoutItemStatus,
+      customNote: entry.customNote !== undefined ? entry.customNote : existing?.customNote,
+      explicitSetId: existing?.explicitSetId
+    })
+  }
+
+  // Precompute set membership metadata for deterministic multi-set resolution
+  const setMeta = orderedSets.map(set => {
+    const defIds = getDeduplicatedSetDefinitionIds(set)
+    const defIdSet = new Set(defIds)
+    let carriedCount = 0
+    carriedByItemId.forEach((_, itemId) => {
+      if (defIdSet.has(itemId)) carriedCount += 1
+    })
+    const totalCount = defIds.length
+    const completeness = totalCount > 0 ? carriedCount / totalCount : 0
+    return {
+      set,
+      id: String(set.id),
+      defIds,
+      defIdSet,
+      carriedCount,
+      completeness
+    }
+  })
+
+  // Step 2: Assign each carried item to at most one set (or standalone)
+  const itemToSetId = new Map<string, string | null>()
+  const carriedMembersBySetId = new Map<string, Map<string, CarriedItemEntry>>()
+
+  carriedByItemId.forEach((entry, itemId) => {
+    let assignedSetId: string | null = null
+
+    if (entry.explicitSetId && availableSetsById.has(entry.explicitSetId)) {
+      assignedSetId = entry.explicitSetId
+    } else {
+      const candidates = setMeta.filter(m => m.defIdSet.has(itemId))
+      if (candidates.length === 1) {
+        assignedSetId = candidates[0].id
+      } else if (candidates.length > 1) {
+        candidates.sort((a, b) => {
+          if (b.carriedCount !== a.carriedCount) return b.carriedCount - a.carriedCount
+          if (b.completeness !== a.completeness) return b.completeness - a.completeness
+          const aKey = (a.set.slug || a.set.name || '').toLowerCase()
+          const bKey = (b.set.slug || b.set.name || '').toLowerCase()
+          return aKey.localeCompare(bKey)
+        })
+        assignedSetId = candidates[0].id
+      }
+    }
+
+    itemToSetId.set(itemId, assignedSetId)
+    if (assignedSetId) {
+      if (!carriedMembersBySetId.has(assignedSetId)) {
+        carriedMembersBySetId.set(assignedSetId, new Map())
+      }
+      carriedMembersBySetId.get(assignedSetId)!.set(itemId, entry)
+    }
+  })
+
+  // Step 3: Build categories with single set rows and standalone items
+  const catMap = new Map<string, LoadoutCategoryItem[]>()
+  const emittedSetIds = new Set<string>()
+
+  const pushToCategory = (catName: string, entry: LoadoutCategoryItem) => {
     if (!catMap.has(catName)) {
       catMap.set(catName, [])
     }
-    const matchingReviews = getMatchingReviewsForItem(item, reviews)
-    catMap.get(catName)!.push({
-      id: String(item.id),
-      name: item.name,
-      brand: item.brand,
-      spec: item.specNote || `${item.brand} • ${formatWeight(item.weightGrams)}`,
-      status: (entry.status || 'packed').toUpperCase(),
-      weight: formatWeight(item.weightGrams),
-      weightGrams: item.weightGrams,
-      note: entry.customNote || item.notes || '',
-      category: catName,
-      categoryKey: item.category,
-      insightId: matchingReviews[0]?.id,
-      insightIds: matchingReviews.map(r => r.id)
+    catMap.get(catName)!.push(entry)
+  }
+
+  carriedByItemId.forEach((entry, itemId) => {
+    const assignedSetId = itemToSetId.get(itemId)
+    if (!assignedSetId) {
+      const item = entry.item
+      const catName = CATEGORY_NAMES[item.category] || 'MISC'
+      const matchingReviews = getMatchingReviewsForItem(item, reviews)
+      pushToCategory(catName, {
+        id: itemId,
+        name: item.name,
+        brand: item.brand,
+        spec: item.specNote || `${item.brand} • ${formatWeight(item.weightGrams)}`,
+        status: (entry.status || 'packed').toUpperCase() as LoadoutCategoryItem['status'],
+        weight: formatWeight(item.weightGrams),
+        weightGrams: item.weightGrams,
+        note: entry.customNote || item.notes || '',
+        category: catName,
+        categoryKey: item.category,
+        insightId: matchingReviews[0]?.id,
+        insightIds: matchingReviews.map(r => r.id)
+      })
+      return
+    }
+
+    if (emittedSetIds.has(assignedSetId)) return
+    emittedSetIds.add(assignedSetId)
+
+    const resolvedSet = availableSetsById.get(assignedSetId)!
+    const defIds = getDeduplicatedSetDefinitionIds(resolvedSet)
+    const carriedMap = carriedMembersBySetId.get(assignedSetId)!
+
+    const memberViews: GearSetMemberView[] = []
+    defIds.forEach(defId => {
+      const mEntry = carriedMap.get(defId)
+      if (!mEntry) return
+      const mItem = mEntry.item
+      const matchingReviews = getMatchingReviewsForItem(mItem, reviews)
+      memberViews.push({
+        id: String(mItem.id),
+        name: mItem.name,
+        brand: mItem.brand,
+        spec: mItem.specNote || `${mItem.brand} • ${formatWeight(mItem.weightGrams)}`,
+        status: (mEntry.status || 'packed').toUpperCase() as GearSetMemberView['status'],
+        weight: formatWeight(mItem.weightGrams),
+        weightGrams: mItem.weightGrams,
+        note: mEntry.customNote || mItem.notes || '',
+        category: CATEGORY_NAMES[mItem.category] || 'MISC',
+        categoryKey: mItem.category,
+        insightId: matchingReviews[0]?.id,
+        insightIds: matchingReviews.map(r => r.id)
+      })
+    })
+
+    // Include any carried item explicitly assigned to this set even if not listed in defIds (defensive)
+    carriedMap.forEach((mEntry, mId) => {
+      if (memberViews.some(m => m.id === mId)) return
+      const mItem = mEntry.item
+      const matchingReviews = getMatchingReviewsForItem(mItem, reviews)
+      memberViews.push({
+        id: String(mItem.id),
+        name: mItem.name,
+        brand: mItem.brand,
+        spec: mItem.specNote || `${mItem.brand} • ${formatWeight(mItem.weightGrams)}`,
+        status: (mEntry.status || 'packed').toUpperCase() as GearSetMemberView['status'],
+        weight: formatWeight(mItem.weightGrams),
+        weightGrams: mItem.weightGrams,
+        note: mEntry.customNote || mItem.notes || '',
+        category: CATEGORY_NAMES[mItem.category] || 'MISC',
+        categoryKey: mItem.category,
+        insightId: matchingReviews[0]?.id,
+        insightIds: matchingReviews.map(r => r.id)
+      })
+    })
+
+    const uniqueStatuses = new Set(memberViews.map(m => m.status))
+    const hasMixedStatus = uniqueStatuses.size > 1
+    const setStatus: LoadoutCategoryItem['status'] = hasMixedStatus
+      ? 'PACKED'
+      : (memberViews[0]?.status || 'PACKED')
+    const carriedWeightGrams = memberViews.reduce((sum, m) => sum + (Number(m.weightGrams) || 0), 0)
+    const setCatName = CATEGORY_NAMES[resolvedSet.category] || 'MISC'
+
+    pushToCategory(setCatName, {
+      id: `set-${resolvedSet.id}`,
+      setId: String(resolvedSet.id),
+      setSlug: resolvedSet.slug,
+      isSet: true,
+      name: resolvedSet.name,
+      spec: resolvedSet.specNote || `${memberViews.length}-piece kit • ${memberViews.map(m => m.name).join(', ')}`,
+      status: setStatus,
+      hasMixedStatus,
+      weight: formatWeight(carriedWeightGrams),
+      weightGrams: carriedWeightGrams,
+      note: resolvedSet.description || '',
+      category: setCatName,
+      categoryKey: resolvedSet.category,
+      insightIds: [],
+      members: memberViews,
+      totalSetItemsCount: defIds.length || memberViews.length
     })
   })
 
@@ -609,7 +1018,7 @@ export function convertLoadoutToKit(
     tempRange: loadout.tempRange,
     terrain: loadout.description || 'Nordic Wilderness',
     baseWeightKg: Number(stats.baseWeightKg),
-    totalItemsCount: itemCount,
+    totalItemsCount: stats.itemCount,
     categories: Array.from(catMap.entries()).map(([name, items]) => ({ name, items })),
     dispatches: Array.from(dispatchesMap.values())
   }

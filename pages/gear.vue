@@ -5,6 +5,16 @@ import {
   type GearInsight
 } from '~/data/mockGearData'
 import { useNitfCms } from '~/composables/useNitfCms'
+import {
+  LOCKER_CATEGORY_KEYWORDS,
+  filterLockerCategories,
+  computeLockerSummary,
+  getCategoryUnderlyingItemCount,
+  findParentSetForGearItem,
+  getSetBadgeLabel,
+  getSetSectionLabel,
+  formatLoadoutManifestMarkdown
+} from '~/utils/gearLedger'
 
 const { gearItems, gearInsights, loadoutKits, gearCategories, error: cmsError, fetchGear } = useNitfCms()
 
@@ -53,17 +63,7 @@ const insightCategories = [
   ...GEAR_CATEGORY_FILTERS
 ]
 
-const CATEGORY_KEYWORDS: Record<string, string[]> = {
-  SHELTER: ['tent', 'tents', 'shelter', 'bivy', 'tarp', 'stake', 'peg', 'poles', 'footprint'],
-  SLEEP: ['bag', 'bags', 'sleeping', 'quilt', 'pad', 'mat', 'mattress', 'pillow', 'liner', 'down'],
-  COOK: ['stove', 'stoves', 'burner', 'cook', 'cooking', 'pot', 'kettle', 'fuel', 'mug', 'kuksa', 'spork'],
-  WATER: ['water', 'filter', 'purifier', 'bottle', 'flask', 'bladder', 'hydration', 'tablets'],
-  PACK: ['pack', 'packs', 'backpack', 'rucksack', 'drybag', 'stuff sack', 'packraft', 'paddle'],
-  APPAREL: ['jacket', 'shell', 'coat', 'pants', 'trousers', 'boots', 'gloves', 'hat', 'layer', 'wool', 'apparel', 'clothing', 'socks'],
-  'NAVIGATION & TOOLS': ['tool', 'tools', 'knife', 'knives', 'blade', 'saw', 'axe', 'compass', 'navigation', 'map'],
-  ELECTRONICS: ['electronics', 'headlamp', 'flashlight', 'light', 'lantern', 'gps', 'inreach', 'satellite', 'powerbank', 'battery', 'solar', 'cable', 'camera', 'watch'],
-  'FIELD REPAIR & HYGIENE': ['repair', 'patch', 'tape', 'glue', 'seam', 'kit', 'first aid', 'medical', 'hygiene', 'trowel', 'soap', 'multi-tool']
-}
+const CATEGORY_KEYWORDS = LOCKER_CATEGORY_KEYWORDS
 
 function getInsightGearCategory(insight: GearInsight): string {
   if (insight.gearCategoryLabel) return insight.gearCategoryLabel
@@ -196,6 +196,7 @@ onMounted(async () => {
  * Returns ALL reviews linked to a given gear item (one item can have several reviews)
  */
 function getInsightsForItem(item: any): GearInsight[] {
+  if (!item || item.isSet) return []
   const itemIdStr = String(item.id)
   const byId = gearInsights.value.filter(i => {
     if (i.gearItemId && String(i.gearItemId) === itemIdStr) return true
@@ -270,69 +271,35 @@ const lockerCategoryFilters = [
   ...GEAR_CATEGORY_FILTERS
 ]
 
-const filteredLockerCategories = computed(() => {
-  const query = lockerSearchQuery.value.trim().toLowerCase()
-  const isPackedFilter = selectedLockerCategory.value === 'PACKED'
-  const baseCats = (selectedLockerCategory.value === 'ALL' || isPackedFilter)
-    ? gearCategories.value
-    : gearCategories.value.filter(cat => cat.name === selectedLockerCategory.value)
+const filteredLockerCategories = computed(() =>
+  filterLockerCategories(
+    gearCategories.value,
+    selectedLockerCategory.value,
+    lockerSearchQuery.value
+  )
+)
 
-  if (!query && !isPackedFilter) return baseCats
+const lockerSummary = computed(() => computeLockerSummary(filteredLockerCategories.value))
 
-  return baseCats
-    .map(cat => {
-      const keywords = CATEGORY_KEYWORDS[cat.name] || []
-      const matchedItems = cat.items.filter(item => {
-        if (isPackedFilter && !(item.loadouts && item.loadouts.length > 0) && item.status !== 'PACKED') {
-          return false
-        }
-        if (!query) return true
-        const text = [
-          item.name,
-          item.brand,
-          item.spec,
-          item.note,
-          item.status,
-          cat.name,
-          ...keywords
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-        return query.split(/\s+/).every(term => text.includes(term))
-      })
-      return { ...cat, items: matchedItems }
-    })
-    .filter(cat => cat.items.length > 0)
-})
-
-const totalLockerItemsCount = computed(() => {
-  let count = 0
-  filteredLockerCategories.value.forEach(cat => {
-    count += cat.items.length
-  })
-  return count
-})
+const totalLockerItemsCount = computed(() => lockerSummary.value.itemCount)
 
 const lockerReviewedCount = computed(() => {
-  let count = 0
+  const reviewedIds = new Set<string>()
   filteredLockerCategories.value.forEach(cat => {
     cat.items.forEach(item => {
-      if (getInsightsForItem(item).length > 0) count += 1
+      if (item.isSet && item.members) {
+        item.members.forEach(member => {
+          if (getInsightsForItem(member).length > 0) reviewedIds.add(String(member.id))
+        })
+      } else if (getInsightsForItem(item).length > 0) {
+        reviewedIds.add(String(item.id))
+      }
     })
   })
-  return count
+  return reviewedIds.size
 })
 
-const lockerTotalWeightKg = computed(() => {
-  let grams = 0
-  filteredLockerCategories.value.forEach(cat => {
-    cat.items.forEach(item => {
-      grams += item.weightGrams || 0
-    })
-  })
-  return (grams / 1000).toFixed(2)
-})
+const lockerTotalWeightKg = computed(() => lockerSummary.value.totalWeightKg)
 
 async function navigateToGearItem(gearItemId?: string) {
   if (!gearItemId) return
@@ -340,17 +307,26 @@ async function navigateToGearItem(gearItemId?: string) {
   activeMainTab.value = 'loadouts'
   gearSubMode.value = 'locker'
   selectedLockerCategory.value = 'ALL'
-  expandedItemLoadouts.value[String(gearItemId)] = true
-  highlightedGearItemId.value = String(gearItemId)
+  lockerSearchQuery.value = ''
+
+  const targetId = String(gearItemId)
+  const parentSet = findParentSetForGearItem(gearCategories.value, targetId)
+  if (parentSet) {
+    expandedItemLoadouts.value[String(parentSet.id)] = true
+  } else {
+    expandedItemLoadouts.value[targetId] = true
+  }
+  highlightedGearItemId.value = targetId
+
   await nextTick()
   if (typeof document !== 'undefined') {
-    const el = document.getElementById(`gear-item-${gearItemId}`)
+    const el = document.getElementById(`gear-item-${targetId}`)
     if (el && typeof el.scrollIntoView === 'function') {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
   }
   setTimeout(() => {
-    if (highlightedGearItemId.value === String(gearItemId)) {
+    if (highlightedGearItemId.value === targetId) {
       highlightedGearItemId.value = null
     }
   }, 2600)
@@ -445,24 +421,11 @@ const computedTotalWeightKg = computed(() => {
 const copyNotification = ref(false)
 async function copyLoadoutManifest() {
   if (typeof window === 'undefined' || !activeLoadout.value) return
-  const lines = [
-    `# NERD IN THE FOREST — LOADOUT MANIFEST: ${activeLoadout.value.title}`,
-    `Season: ${activeLoadout.value.label} // Temp: ${activeLoadout.value.tempRange}`,
-    `Terrain: ${activeLoadout.value.terrain}`,
-    `Base Weight: ${computedTotalWeightKg.value} KG // Total Items: ${totalPackedItems.value}`,
-    ''
-  ]
-  activeLoadout.value.categories.forEach(cat => {
-    lines.push(`## ${cat.name}`)
-    cat.items.forEach(item => {
-      lines.push(`- [${item.status}] ${item.name} (${item.weight}) — ${item.spec}`)
-    })
-    lines.push('')
-  })
+  const markdown = formatLoadoutManifestMarkdown(activeLoadout.value)
 
   try {
     if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(lines.join('\n'))
+      await navigator.clipboard.writeText(markdown)
     }
   } catch (_) {
     // Graceful fallback for environments without clipboard permissions
@@ -862,7 +825,7 @@ async function copyLoadoutManifest() {
                 <div class="category-header-right">
                   <span class="category-weight-badge">{{ getCategoryWeightFormatted(cat.items) }}</span>
                   <span class="category-item-count">
-                    {{ cat.items.length }} {{ cat.items.length === 1 ? 'ITEM' : 'ITEMS' }}
+                    {{ getCategoryUnderlyingItemCount(cat.items) }} {{ getCategoryUnderlyingItemCount(cat.items) === 1 ? 'ITEM' : 'ITEMS' }}
                   </span>
                 </div>
               </div>
@@ -873,68 +836,156 @@ async function copyLoadoutManifest() {
                   :id="`gear-item-${item.id}`"
                   :key="item.id"
                   :class="[
-                    'gear-item-row is-interactive',
+                    'gear-item-row',
                     {
+                      'is-set': item.isSet,
                       'gear-item-highlighted': highlightedGearItemId === String(item.id),
                       'is-expanded': isItemLoadoutsExpanded(item.id)
                     }
                   ]"
-                  role="button"
-                  tabindex="0"
-                  :aria-expanded="isItemLoadoutsExpanded(item.id)"
-                  @click="toggleItemLoadouts(item.id)"
-                  @keydown.enter.prevent="toggleItemLoadouts(item.id)"
-                  @keydown.space.prevent="toggleItemLoadouts(item.id)"
                 >
                   <div class="gear-row-main">
-                    <div class="item-primary">
-                      <div class="item-name-row">
-                        <span class="item-name font-serif">{{ item.name }}</span>
+                    <button
+                      :id="`locker-trigger-${item.id}`"
+                      type="button"
+                      class="gear-row-trigger"
+                      :aria-expanded="isItemLoadoutsExpanded(item.id)"
+                      :aria-controls="`locker-drawer-${item.id}`"
+                      @click="toggleItemLoadouts(item.id)"
+                    >
+                      <div class="item-primary">
+                        <div class="item-name-row">
+                          <span
+                            v-if="item.isSet"
+                            class="material-symbols-outlined set-layers-icon"
+                            aria-hidden="true"
+                          >
+                            layers
+                          </span>
+                          <span class="item-name font-serif">{{ item.name }}</span>
+                          <span
+                            v-if="item.isSet"
+                            class="set-count-badge font-mono"
+                          >
+                            {{ getSetBadgeLabel(item) }}
+                          </span>
+                          <span
+                            v-if="item.loadouts && item.loadouts.length > 0"
+                            class="status-chip font-mono packed"
+                          >
+                            IN {{ item.loadouts.length }} {{ item.loadouts.length === 1 ? 'KIT' : 'KITS' }}
+                          </span>
+                        </div>
+                        <div class="item-spec font-mono">{{ item.spec }}</div>
+                      </div>
+
+                      <div class="item-side">
+                        <div class="item-weight font-mono">
+                          {{ item.weight }}
+                        </div>
+
                         <span
-                          v-if="item.loadouts && item.loadouts.length > 0"
-                          class="status-chip font-mono packed"
+                          :class="['material-symbols-outlined row-expand-chevron', { rotated: isItemLoadoutsExpanded(item.id) }]"
+                          aria-hidden="true"
                         >
-                          IN {{ item.loadouts.length }} {{ item.loadouts.length === 1 ? 'KIT' : 'KITS' }}
+                          expand_more
                         </span>
                       </div>
-                      <div class="item-spec font-mono">{{ item.spec }}</div>
-                    </div>
+                    </button>
 
-                    <div class="item-side">
-                      <button
-                        v-if="getInsightsForItem(item).length > 0"
-                        type="button"
-                        class="review-quick-btn font-mono"
-                        title="Read field review"
-                        @click.stop="openReviewForItem(item)"
-                      >
-                        <span class="material-symbols-outlined text-[13px]">rate_review</span>
-                        <span>{{ getInsightsForItem(item).length > 1 ? `${getInsightsForItem(item).length} REVIEWS` : 'REVIEW' }}</span>
-                      </button>
-
-                      <div class="item-weight font-mono">
-                        {{ item.weight }}
-                      </div>
-
-                      <span
-                        :class="['material-symbols-outlined row-expand-chevron', { rotated: isItemLoadoutsExpanded(item.id) }]"
-                      >
-                        expand_more
-                      </span>
-                    </div>
+                    <button
+                      v-if="!item.isSet && getInsightsForItem(item).length > 0"
+                      type="button"
+                      class="review-quick-btn font-mono"
+                      title="Read field review"
+                      @click="openReviewForItem(item)"
+                    >
+                      <span class="material-symbols-outlined text-[13px]" aria-hidden="true">rate_review</span>
+                      <span>{{ getInsightsForItem(item).length > 1 ? `${getInsightsForItem(item).length} REVIEWS` : 'REVIEW' }}</span>
+                    </button>
                   </div>
 
-                  <!-- Progressive Disclosure: Expanded Field Notes, Loadout Links & Reviews -->
+                  <!-- Progressive Disclosure: Expanded Field Notes, Set Members, Loadout Links & Reviews -->
                   <div
                     v-if="isItemLoadoutsExpanded(item.id)"
+                    :id="`locker-drawer-${item.id}`"
+                    role="region"
+                    :aria-labelledby="`locker-trigger-${item.id}`"
                     class="item-expanded-drawer"
-                    @click.stop
                   >
                     <p v-if="item.note" class="item-note font-serif">
                       {{ item.note }}
                     </p>
 
-                    <div class="expanded-actions-row">
+                    <template v-if="item.isSet && item.members?.length">
+                      <div class="set-drawer-section">
+                        <div class="set-drawer-label font-mono">
+                          <span class="material-symbols-outlined icon-xs text-secondary" aria-hidden="true">layers</span>
+                          <span>{{ getSetSectionLabel(item) }}</span>
+                        </div>
+                        <ul class="set-members-list" role="list">
+                          <li
+                            v-for="member in item.members"
+                            :id="`gear-item-${member.id}`"
+                            :key="member.id"
+                            :class="[
+                              'set-member-row',
+                              { 'gear-item-highlighted': highlightedGearItemId === String(member.id) }
+                            ]"
+                          >
+                            <div class="set-member-main">
+                              <div class="set-member-info">
+                                <div class="set-member-name-row">
+                                  <span class="set-member-name font-serif">{{ member.name }}</span>
+                                  <span v-if="member.category" class="set-member-cat font-mono">{{ member.category }}</span>
+                                </div>
+                                <div class="set-member-spec font-mono">{{ member.spec }}</div>
+                                <p v-if="member.note" class="set-member-note font-serif">{{ member.note }}</p>
+                              </div>
+                              <div class="set-member-weight font-mono">{{ member.weight }}</div>
+                            </div>
+
+                            <div
+                              v-if="getInsightsForItem(member).length > 0"
+                              class="set-member-actions"
+                            >
+                              <button
+                                v-for="rev in getInsightsForItem(member)"
+                                :key="rev.id"
+                                type="button"
+                                class="linked-review-pill font-mono"
+                                @click="openInsight(rev)"
+                              >
+                                <span class="material-symbols-outlined icon-xs text-secondary" aria-hidden="true">rate_review</span>
+                                <span class="pill-topic">REVIEW</span>
+                                <span class="pill-sep">·</span>
+                                <span class="pill-title">{{ rev.title }}</span>
+                                <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_outward</span>
+                              </button>
+                            </div>
+                          </li>
+                        </ul>
+                      </div>
+
+                      <div v-if="item.loadouts && item.loadouts.length > 0" class="expanded-actions-row">
+                        <span class="expanded-meta-label font-mono">PACKED IN:</span>
+                        <button
+                          v-for="ld in item.loadouts"
+                          :key="ld.id"
+                          type="button"
+                          class="linked-loadout-chip font-mono"
+                          :title="`Open ${ld.title} loadout`"
+                          @click="selectLoadoutById(ld.id)"
+                        >
+                          <span class="pill-topic">{{ ld.season }}</span>
+                          <span class="pill-sep">·</span>
+                          <span class="pill-title">{{ ld.title }}</span>
+                          <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_forward</span>
+                        </button>
+                      </div>
+                    </template>
+
+                    <div v-else class="expanded-actions-row">
                       <template v-if="item.loadouts && item.loadouts.length > 0">
                         <span class="expanded-meta-label font-mono">PACKED IN:</span>
                         <button
@@ -948,7 +999,7 @@ async function copyLoadoutManifest() {
                           <span class="pill-topic">{{ ld.season }}</span>
                           <span class="pill-sep">·</span>
                           <span class="pill-title">{{ ld.title }}</span>
-                          <span class="material-symbols-outlined icon-xs">arrow_forward</span>
+                          <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_forward</span>
                         </button>
                       </template>
 
@@ -959,11 +1010,11 @@ async function copyLoadoutManifest() {
                         class="linked-review-pill font-mono"
                         @click="openInsight(rev)"
                       >
-                        <span class="material-symbols-outlined icon-xs text-secondary">rate_review</span>
+                        <span class="material-symbols-outlined icon-xs text-secondary" aria-hidden="true">rate_review</span>
                         <span class="pill-topic">{{ rev.category }}</span>
                         <span class="pill-sep">·</span>
                         <span class="pill-title">{{ rev.title }}</span>
-                        <span class="material-symbols-outlined icon-xs">arrow_outward</span>
+                        <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_outward</span>
                       </button>
                     </div>
                   </div>
@@ -1144,7 +1195,7 @@ async function copyLoadoutManifest() {
                 <div class="category-header-right">
                   <span class="category-weight-badge">{{ getCategoryWeightFormatted(cat.items) }}</span>
                   <span class="category-item-count">
-                    {{ cat.items.length }} {{ cat.items.length === 1 ? 'ITEM' : 'ITEMS' }}
+                    {{ getCategoryUnderlyingItemCount(cat.items) }} {{ getCategoryUnderlyingItemCount(cat.items) === 1 ? 'ITEM' : 'ITEMS' }}
                   </span>
                 </div>
               </div>
@@ -1153,70 +1204,158 @@ async function copyLoadoutManifest() {
                 <div
                   v-for="item in cat.items"
                   :key="item.id"
-                  :class="['gear-item-row is-interactive', { 'is-expanded': isItemLoadoutsExpanded(`kit-${activeLoadout.id}-${item.id}`) }]"
-                  role="button"
-                  tabindex="0"
-                  :aria-expanded="isItemLoadoutsExpanded(`kit-${activeLoadout.id}-${item.id}`)"
-                  @click="toggleItemLoadouts(`kit-${activeLoadout.id}-${item.id}`)"
-                  @keydown.enter.prevent="toggleItemLoadouts(`kit-${activeLoadout.id}-${item.id}`)"
-                  @keydown.space.prevent="toggleItemLoadouts(`kit-${activeLoadout.id}-${item.id}`)"
+                  :class="[
+                    'gear-item-row',
+                    {
+                      'is-set': item.isSet,
+                      'is-expanded': isItemLoadoutsExpanded(`kit-${activeLoadout.id}-${item.id}`)
+                    }
+                  ]"
                 >
                   <div class="gear-row-main">
-                    <div class="item-primary">
-                      <div class="item-name-row">
-                        <span class="item-name font-serif">{{ item.name }}</span>
+                    <button
+                      :id="`kit-${activeLoadout.id}-trigger-${item.id}`"
+                      type="button"
+                      class="gear-row-trigger"
+                      :aria-expanded="isItemLoadoutsExpanded(`kit-${activeLoadout.id}-${item.id}`)"
+                      :aria-controls="`kit-${activeLoadout.id}-drawer-${item.id}`"
+                      @click="toggleItemLoadouts(`kit-${activeLoadout.id}-${item.id}`)"
+                    >
+                      <div class="item-primary">
+                        <div class="item-name-row">
+                          <span
+                            v-if="item.isSet"
+                            class="material-symbols-outlined set-layers-icon"
+                            aria-hidden="true"
+                          >
+                            layers
+                          </span>
+                          <span class="item-name font-serif">{{ item.name }}</span>
+                          <span
+                            v-if="item.isSet"
+                            class="set-count-badge font-mono"
+                          >
+                            {{ getSetBadgeLabel(item) }}
+                          </span>
+                          <span
+                            v-if="item.isSet && item.hasMixedStatus"
+                            class="status-chip font-mono mixed"
+                          >
+                            MIXED
+                          </span>
+                          <span
+                            v-else-if="item.status && item.status !== 'PACKED'"
+                            :class="['status-chip font-mono', item.status.toLowerCase()]"
+                          >
+                            {{ item.status }}
+                          </span>
+                        </div>
+                        <div class="item-spec font-mono">{{ item.spec }}</div>
+                      </div>
+
+                      <div class="item-side">
+                        <div class="item-weight font-mono">
+                          {{ item.weight }}
+                        </div>
+
                         <span
-                          v-if="item.status && item.status !== 'PACKED'"
-                          :class="['status-chip font-mono', item.status.toLowerCase()]"
+                          :class="['material-symbols-outlined row-expand-chevron', { rotated: isItemLoadoutsExpanded(`kit-${activeLoadout.id}-${item.id}`) }]"
+                          aria-hidden="true"
                         >
-                          {{ item.status }}
+                          expand_more
                         </span>
                       </div>
-                      <div class="item-spec font-mono">{{ item.spec }}</div>
-                    </div>
+                    </button>
 
-                    <div class="item-side">
-                      <button
-                        v-if="getInsightsForItem(item).length > 0"
-                        type="button"
-                        class="review-quick-btn font-mono"
-                        title="Read field review"
-                        @click.stop="openReviewForItem(item)"
-                      >
-                        <span class="material-symbols-outlined text-[13px]">rate_review</span>
-                        <span>REVIEW</span>
-                      </button>
-
-                      <div class="item-weight font-mono">
-                        {{ item.weight }}
-                      </div>
-
-                      <span
-                        :class="['material-symbols-outlined row-expand-chevron', { rotated: isItemLoadoutsExpanded(`kit-${activeLoadout.id}-${item.id}`) }]"
-                      >
-                        expand_more
-                      </span>
-                    </div>
+                    <button
+                      v-if="!item.isSet && getInsightsForItem(item).length > 0"
+                      type="button"
+                      class="review-quick-btn font-mono"
+                      title="Read field review"
+                      @click="openReviewForItem(item)"
+                    >
+                      <span class="material-symbols-outlined text-[13px]" aria-hidden="true">rate_review</span>
+                      <span>REVIEW</span>
+                    </button>
                   </div>
 
-                  <!-- Progressive Disclosure: Note, Review Pills, & Locker Link -->
+                  <!-- Progressive Disclosure: Note, Set Members, Review Pills, & Locker Link -->
                   <div
                     v-if="isItemLoadoutsExpanded(`kit-${activeLoadout.id}-${item.id}`)"
+                    :id="`kit-${activeLoadout.id}-drawer-${item.id}`"
+                    role="region"
+                    :aria-labelledby="`kit-${activeLoadout.id}-trigger-${item.id}`"
                     class="item-expanded-drawer"
-                    @click.stop
                   >
                     <p v-if="item.note" class="item-note font-serif">
                       {{ item.note }}
                     </p>
 
-                    <div class="expanded-actions-row">
+                    <div v-if="item.isSet && item.members?.length" class="set-drawer-section">
+                      <div class="set-drawer-label font-mono">
+                        <span class="material-symbols-outlined icon-xs text-secondary" aria-hidden="true">layers</span>
+                        <span>{{ getSetSectionLabel(item) }}</span>
+                      </div>
+                      <ul class="set-members-list" role="list">
+                        <li
+                          v-for="member in item.members"
+                          :key="member.id"
+                          class="set-member-row"
+                        >
+                          <div class="set-member-main">
+                            <div class="set-member-info">
+                              <div class="set-member-name-row">
+                                <span class="set-member-name font-serif">{{ member.name }}</span>
+                                <span
+                                  v-if="member.status && (member.status !== 'PACKED' || item.hasMixedStatus)"
+                                  :class="['status-chip font-mono', member.status.toLowerCase()]"
+                                >
+                                  {{ member.status }}
+                                </span>
+                              </div>
+                              <div class="set-member-spec font-mono">{{ member.spec }}</div>
+                              <p v-if="member.note" class="set-member-note font-serif">{{ member.note }}</p>
+                            </div>
+                            <div class="set-member-weight font-mono">{{ member.weight }}</div>
+                          </div>
+
+                          <div class="set-member-actions">
+                            <button
+                              type="button"
+                              class="linked-loadout-chip font-mono"
+                              title="Locate in Equipment Locker"
+                              @click="navigateToGearItem(member.id)"
+                            >
+                              <span class="material-symbols-outlined icon-xs" aria-hidden="true">inventory_2</span>
+                              <span>VIEW IN EQUIPMENT LOCKER</span>
+                            </button>
+
+                            <button
+                              v-for="rev in getInsightsForItem(member)"
+                              :key="rev.id"
+                              type="button"
+                              class="linked-review-pill font-mono"
+                              @click="openInsight(rev)"
+                            >
+                              <span class="material-symbols-outlined icon-xs text-secondary" aria-hidden="true">rate_review</span>
+                              <span class="pill-topic">REVIEW</span>
+                              <span class="pill-sep">·</span>
+                              <span class="pill-title">{{ rev.title }}</span>
+                              <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_outward</span>
+                            </button>
+                          </div>
+                        </li>
+                      </ul>
+                    </div>
+
+                    <div v-else class="expanded-actions-row">
                       <button
                         type="button"
                         class="linked-loadout-chip font-mono"
                         title="Locate in Equipment Locker"
                         @click="navigateToGearItem(item.id)"
                       >
-                        <span class="material-symbols-outlined icon-xs">inventory_2</span>
+                        <span class="material-symbols-outlined icon-xs" aria-hidden="true">inventory_2</span>
                         <span>VIEW IN EQUIPMENT LOCKER</span>
                       </button>
 
@@ -1227,11 +1366,11 @@ async function copyLoadoutManifest() {
                         class="linked-review-pill font-mono"
                         @click="openInsight(rev)"
                       >
-                        <span class="material-symbols-outlined icon-xs text-secondary">rate_review</span>
+                        <span class="material-symbols-outlined icon-xs text-secondary" aria-hidden="true">rate_review</span>
                         <span class="pill-topic">{{ rev.category }}</span>
                         <span class="pill-sep">·</span>
                         <span class="pill-title">{{ rev.title }}</span>
-                        <span class="material-symbols-outlined icon-xs">arrow_outward</span>
+                        <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_outward</span>
                       </button>
                     </div>
                   </div>
@@ -2438,12 +2577,12 @@ async function copyLoadoutManifest() {
   border-bottom: none;
 }
 
-.gear-item-row.is-interactive {
-  cursor: pointer;
+.gear-item-row:hover {
+  background-color: #faf6ee;
 }
 
-.gear-item-row.is-interactive:hover {
-  background-color: #faf6ee;
+.gear-item-row.is-set {
+  box-shadow: inset 3px 0 0 rgba(27, 46, 36, 0.25);
 }
 
 .gear-item-row.is-expanded {
@@ -2460,8 +2599,51 @@ async function copyLoadoutManifest() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 10px;
   width: 100%;
+}
+
+.gear-row-trigger {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gear-row-trigger:focus-visible {
+  outline: 2px solid #d9531e;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.set-layers-icon {
+  font-size: 16px;
+  color: #d9531e;
+  flex-shrink: 0;
+}
+
+.set-count-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background-color: #eedfc5;
+  color: #1b2e24;
+  border: 1px solid rgba(27, 46, 36, 0.28);
 }
 
 .item-primary {
@@ -2538,7 +2720,12 @@ async function copyLoadoutManifest() {
 .row-expand-chevron {
   font-size: 18px;
   color: #5c6960;
-  transition: transform 0.18s ease, color 0.15s ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .row-expand-chevron {
+    transition: transform 0.18s ease, color 0.15s ease;
+  }
 }
 
 .gear-item-row:hover .row-expand-chevron {
@@ -2611,6 +2798,128 @@ async function copyLoadoutManifest() {
   background-color: rgba(27, 46, 36, 0.1);
   color: #1b2e24;
   border: 1px solid rgba(27, 46, 36, 0.28);
+}
+
+.status-chip.consumable,
+.status-chip.mixed {
+  background-color: rgba(217, 83, 30, 0.1);
+  color: #9b370f;
+  border: 1px solid rgba(217, 83, 30, 0.3);
+}
+
+/* GEAR SET EXPANDED MEMBER LIST */
+.set-drawer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.set-drawer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #46534b;
+  text-transform: uppercase;
+}
+
+.set-members-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background-color: #faf6ee;
+  border: 1px solid rgba(27, 46, 36, 0.16);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.set-member-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 12px;
+  border-bottom: 1px dashed rgba(27, 46, 36, 0.16);
+  transition: background-color 0.15s ease;
+}
+
+.set-member-row:last-child {
+  border-bottom: none;
+}
+
+.set-member-row.gear-item-highlighted {
+  background-color: rgba(217, 83, 30, 0.14);
+  box-shadow: inset 3px 0 0 #d9531e;
+}
+
+.set-member-main {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.set-member-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.set-member-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.set-member-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #111f18;
+  line-height: 1.25;
+}
+
+.set-member-cat {
+  font-size: 8.5px;
+  font-weight: 600;
+  color: #5c6960;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.set-member-spec {
+  font-size: 10.5px;
+  color: #46534b;
+  line-height: 1.35;
+}
+
+.set-member-note {
+  font-size: 12.5px;
+  color: #26332b;
+  font-style: italic;
+  margin: 2px 0 0;
+}
+
+.set-member-weight {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #1b2e24;
+  background-color: #ffffff;
+  border: 1px solid rgba(27, 46, 36, 0.2);
+  padding: 2px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.set-member-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .linked-review-pill,

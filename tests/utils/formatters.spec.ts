@@ -100,4 +100,43 @@ describe('utils/formatters Specification', () => {
     const dispatchTagged = archive.find(p => p.dispatchTitle.includes('Langvatnet'))
     expect(dispatchTagged).toBeDefined()
   })
+
+  it('deduplicates loadout stats across gearSets and items and ignores null/unresolved refs', () => {
+    const pot = { id: 'pot', name: 'Titanium Pot', brand: 'Toaks', category: 'cook' as const, weightGrams: 110 }
+    const burner = { id: 'burner', name: 'Gas Burner', brand: 'Soto', category: 'cook' as const, weightGrams: 80 }
+    const stand = { id: 'stand', name: 'Gas Stand', brand: 'Primus', category: 'cook' as const, weightGrams: 40 }
+    const fuel = { id: 'fuel', name: 'Gas Canister', brand: 'Primus', category: 'cook' as const, weightGrams: 200 }
+
+    const cookingSet = {
+      id: 'set-cook',
+      slug: 'cooking-set',
+      name: 'Cooking Set',
+      category: 'cook' as const,
+      items: [pot, burner, stand]
+    }
+
+    const stats = calculateLoadoutStats({
+      id: 'test-loadout',
+      slug: 'test-loadout',
+      title: 'Test Loadout',
+      season: 'autumn',
+      tempRange: '0°C',
+      gearSets: [
+        { gearSet: 'set-cook', status: 'packed' },
+        { gearSet: null as any, status: 'packed' },
+        { gearSet: 'missing-set', status: 'packed' }
+      ],
+      items: [
+        // Duplicate pot overridden to worn (excluded from base weight, counted once in total)
+        { item: pot, status: 'worn' },
+        { item: fuel, status: 'consumable' },
+        { item: 'unresolved-item-id', status: 'packed' }
+      ]
+    }, [cookingSet])
+
+    // Unique carried items: pot (110g worn), burner (80g packed), stand (40g packed), fuel (200g consumable)
+    expect(stats.itemCount).toBe(4)
+    expect(stats.baseWeightKg).toBe('0.12') // burner 80 + stand 40
+    expect(stats.totalWeightKg).toBe('0.43') // 110 + 80 + 40 + 200
+  })
 })

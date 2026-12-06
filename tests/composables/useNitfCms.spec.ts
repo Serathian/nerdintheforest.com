@@ -177,5 +177,185 @@ describe('useNitfCms Composable & Data Transformers', () => {
     expect(fieldNote.amenities.some(a => a.icon === 'cabin')).toBe(true)
     expect(fieldNote.amenities.some(a => a.icon === 'outdoor_grill')).toBe(true)
   })
+
+  it('transforms CMS gear sets and loadouts safely skipping null or unresolved set refs', async () => {
+    const { transformCmsGearItem, transformCmsGearSet, transformCmsLoadout } = await import('../../composables/useNitfCms')
+
+    const pot = transformCmsGearItem({ id: 10, name: 'Pot', brand: 'Toaks', category: 'cook', weight_grams: 110 })
+    const burner = transformCmsGearItem({ id: 11, name: 'Gas Burner', brand: 'Soto', category: 'cook', weight_grams: 80 })
+
+    const gearSet = transformCmsGearSet(
+      {
+        id: 5,
+        name: 'Cooking Set',
+        slug: 'cooking-set',
+        category: 'cook',
+        spec_note: 'Nested stove & pot',
+        description: 'Compact alpine kitchen',
+        items: [10, { id: 11, name: 'Gas Burner', brand: 'Soto', category: 'cook', weight_grams: 80 }, null]
+      },
+      [pot, burner]
+    )
+
+    expect(gearSet.id).toBe('5')
+    expect(gearSet.slug).toBe('cooking-set')
+    expect(gearSet.specNote).toBe('Nested stove & pot')
+    expect(gearSet.items).toHaveLength(2)
+    expect(typeof gearSet.items[0]).toBe('object')
+
+    const loadout = transformCmsLoadout(
+      {
+        id: 20,
+        slug: 'autumn-solo',
+        title: 'Autumn Solo',
+        season: 'autumn',
+        temp_range: '0°C',
+        items: [],
+        gear_sets: [
+          { gear_set: 5, status: 'packed', custom_note: 'Stow upright' },
+          { gear_set: null, status: 'packed' },
+          { gear_set: 'deleted-set-id', status: 'packed' }
+        ]
+      },
+      [pot, burner],
+      [gearSet]
+    )
+
+    expect(loadout.gearSets).toHaveLength(1)
+    expect((loadout.gearSets![0].gearSet as any).id).toBe('5')
+    expect(loadout.gearSets![0].customNote).toBe('Stow upright')
+  })
+
+  it('fetches gearSets in fetchGear() and populates grouped gearCategories and loadoutKits', async () => {
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('/nitf_gear_items')) {
+        return {
+          ok: true,
+          json: async () => ({
+            docs: [
+              { id: 1, name: 'Pot', brand: 'Toaks', category: 'cook', weight_grams: 110 },
+              { id: 2, name: 'Gas Burner', brand: 'Soto', category: 'cook', weight_grams: 80 },
+              { id: 3, name: 'Gas Stand', brand: 'Primus', category: 'cook', weight_grams: 40 }
+            ]
+          })
+        }
+      }
+      if (url.includes('/nitf_gear_sets')) {
+        return {
+          ok: true,
+          json: async () => ({
+            docs: [
+              {
+                id: 1,
+                name: 'Cooking Set',
+                slug: 'cooking-set',
+                category: 'cook',
+                items: [
+                  { id: 1, name: 'Pot', brand: 'Toaks', category: 'cook', weight_grams: 110 },
+                  { id: 2, name: 'Gas Burner', brand: 'Soto', category: 'cook', weight_grams: 80 },
+                  { id: 3, name: 'Gas Stand', brand: 'Primus', category: 'cook', weight_grams: 40 }
+                ]
+              }
+            ]
+          })
+        }
+      }
+      if (url.includes('/nitf_loadouts')) {
+        return {
+          ok: true,
+          json: async () => ({
+            docs: [
+              {
+                id: 7,
+                slug: 'taiga',
+                title: 'Taiga Kit',
+                season: 'autumn',
+                temp_range: '-2°C',
+                items: [],
+                gear_sets: [
+                  {
+                    gear_set: {
+                      id: 1,
+                      name: 'Cooking Set',
+                      slug: 'cooking-set',
+                      category: 'cook',
+                      items: [
+                        { id: 1, name: 'Pot', brand: 'Toaks', category: 'cook', weight_grams: 110 },
+                        { id: 2, name: 'Gas Burner', brand: 'Soto', category: 'cook', weight_grams: 80 },
+                        { id: 3, name: 'Gas Stand', brand: 'Primus', category: 'cook', weight_grams: 40 }
+                      ]
+                    },
+                    status: 'packed'
+                  }
+                ]
+              }
+            ]
+          })
+        }
+      }
+      return { ok: true, json: async () => ({ docs: [] }) }
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { gearSets, gearCategories, loadoutKits, error, fetchGear } = useNitfCms()
+    await fetchGear()
+
+    expect(error.value).toBeNull()
+    expect(gearSets.value).toHaveLength(1)
+    expect(gearCategories.value).toHaveLength(1)
+    expect(gearCategories.value[0].items).toHaveLength(1)
+    expect(gearCategories.value[0].items[0].id).toBe('set-1')
+    expect(gearCategories.value[0].items[0].members).toHaveLength(3)
+
+    expect(loadoutKits.value).toHaveLength(1)
+    expect(loadoutKits.value[0].totalItemsCount).toBe(3)
+    expect(loadoutKits.value[0].baseWeightKg).toBe(0.23)
+    expect(loadoutKits.value[0].categories[0].items).toHaveLength(1)
+    expect(loadoutKits.value[0].categories[0].items[0].id).toBe('set-1')
+  })
+
+  it('degrades gracefully when /nitf_gear_sets returns 404 without breaking gearItems or loadouts', async () => {
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('/nitf_gear_items')) {
+        return {
+          ok: true,
+          json: async () => ({
+            docs: [{ id: 1, name: 'Akto 1P', brand: 'Hilleberg', category: 'shelter', weight_grams: 1700 }]
+          })
+        }
+      }
+      if (url.includes('/nitf_gear_sets')) {
+        return { ok: false, status: 404, json: async () => ({}) }
+      }
+      if (url.includes('/nitf_loadouts')) {
+        return {
+          ok: true,
+          json: async () => ({
+            docs: [
+              {
+                id: 1,
+                slug: 'autumn',
+                title: 'Autumn',
+                season: 'autumn',
+                temp_range: '0°C',
+                items: [{ item: { id: 1, name: 'Akto 1P', brand: 'Hilleberg', category: 'shelter', weight_grams: 1700 }, status: 'packed' }]
+              }
+            ]
+          })
+        }
+      }
+      return { ok: true, json: async () => ({ docs: [] }) }
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { gearItems, gearSets, gearCategories, loadoutKits, error, fetchGear } = useNitfCms()
+    await fetchGear()
+
+    expect(error.value).toBeNull()
+    expect(gearSets.value).toEqual([])
+    expect(gearItems.value).toHaveLength(1)
+    expect(gearCategories.value[0].items[0].id).toBe('1')
+    expect(loadoutKits.value[0].totalItemsCount).toBe(1)
+  })
 })
 
