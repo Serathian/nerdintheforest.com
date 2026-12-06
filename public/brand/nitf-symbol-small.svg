@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title-sym-small">
+  <title id="title-sym-small">Nerd in the Forest — Small-Size / Favicon Cut (16–24 px)</title>
+  <!-- Boldened code angle brackets < > for 16px legibility -->
+  <path fill="#d9531e" d="
+    M 74 56
+    L 16 128
+    L 74 200
+    L 94 184
+    L 49 128
+    L 94 72
+    Z
+  "/>
+  <path fill="#d9531e" d="
+    M 182 56
+    L 240 128
+    L 182 200
+    L 162 184
+    L 207 128
+    L 162 72
+    Z
+  "/>
+  <!-- Simplified single-tier conifer spire with wider breathing room -->
+  <path fill="#1b2e24" d="
+    M 128 42
+    L 176 168
+    L 142 168
+    L 142 214
+    L 114 214
+    L 114 168
+    L 80 168
+    Z
+  "/>
+</svg>

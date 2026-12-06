@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 256" width="960" height="256" role="img" aria-labelledby="title-horiz">
+  <title id="title-horiz">Nerd in the Forest — Horizontal Lockup (Colour)</title>
+  <g id="symbol">
+    <path fill="#d9531e" d="M 72 64 L 24 128 L 72 192 L 88 180 L 49 128 L 88 76 Z"/>
+    <path fill="#d9531e" d="M 184 64 L 232 128 L 184 192 L 168 180 L 207 128 L 168 76 Z"/>
+    <path fill="#1b2e24" d="
+      M 128 40 L 168 109.3 L 146 109.3 L 180 168.2 L 138 168.2 L 138 214
+      L 118 214 L 118 168.2 L 76 168.2 L 110 109.3 L 88 109.3 Z
+    "/>
+  </g>
+  <g id="wordmark">
+    <text x="276" y="150" font-family="'Newsreader', Georgia, 'Times New Roman', serif" font-size="72" font-weight="500" letter-spacing="-1.2" fill="#1b2e24">Nerd in the Forest</text>
+  </g>
+</svg>
