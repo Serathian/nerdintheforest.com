@@ -28,7 +28,7 @@ export const mockGearItems: ModelGearItem[] = [
     id: 'hilleberg-akto',
     name: 'Akto 1P Tent',
     brand: 'Hilleberg',
-    category: 'shelter_sleep',
+    category: 'shelter',
     weightGrams: 1700,
     specNote: 'Kerlon 1200 • 4-Season Solo Tunnel',
     notes: 'Proven in gale-force winds on exposed Nordmarka crags. Bone dry inside.',
@@ -38,7 +38,7 @@ export const mockGearItems: ModelGearItem[] = [
     id: 'wm-antelope',
     name: 'Antelope MF Sleeping Bag',
     brand: 'Western Mountaineering',
-    category: 'shelter_sleep',
+    category: 'sleep',
     weightGrams: 1105,
     specNote: '850+ Fill Goose Down • -10°C Limit • Microfiber Shell',
     notes: 'Breathable microfiber shell sheds frost and gapahuk timber condensation effortlessly.'
@@ -47,7 +47,7 @@ export const mockGearItems: ModelGearItem[] = [
     id: 'tar-xtherm',
     name: 'NeoAir XTherm NXT Sleeping Pad',
     brand: 'Therm-a-Rest',
-    category: 'shelter_sleep',
+    category: 'sleep',
     weightGrams: 439,
     specNote: 'R-Value 7.3 • 7.6cm Thickness • WingLock Valve',
     notes: 'Impervious to ground frost when sleeping directly on granite bedrock shelves.'
@@ -56,7 +56,7 @@ export const mockGearItems: ModelGearItem[] = [
     id: 'trangia-27',
     name: 'Trangia 27-1 UL Hard Anodized',
     brand: 'Trangia',
-    category: 'cook_water',
+    category: 'cook',
     weightGrams: 690,
     specNote: 'Spirit Burner Kit • Simmer Ring • 2x 1.0L Pots',
     notes: 'Dead-reliable in freezing autumn rain using clean denatured bio-ethanol.'
@@ -65,7 +65,7 @@ export const mockGearItems: ModelGearItem[] = [
     id: 'katadyn-befree',
     name: 'Katadyn BeFree 1.0L Microfilter',
     brand: 'Katadyn',
-    category: 'cook_water',
+    category: 'water',
     weightGrams: 63,
     specNote: '0.1 Micron EZ-Clean Membrane • Collapsible TPU Bladder',
     notes: 'Rapid flow rate from cold glacial tarns and peat-filtered forest springs.'
@@ -74,7 +74,7 @@ export const mockGearItems: ModelGearItem[] = [
     id: 'lapland-kuksa',
     name: 'Hand-Carved Lapland Kuksa',
     brand: 'Kuksa Artisan',
-    category: 'cook_water',
+    category: 'cook',
     weightGrams: 110,
     specNote: 'Salt-cured Birch Burl • Braided Leather Lanyard • 180ml',
     notes: 'Traditional morning coffee and boiling brook water drinking vessel.'
@@ -110,7 +110,7 @@ export const mockGearItems: ModelGearItem[] = [
     id: 'petzl-actik',
     name: 'Petzl Actik Core Headlamp',
     brand: 'Petzl',
-    category: 'navigation_tools',
+    category: 'electronics',
     weightGrams: 75,
     specNote: '450 Lumens • Red Night Vision LED • USB Rechargeable',
     notes: 'Essential for pitch-black autumn trail navigation and timber camp chores.'
@@ -119,7 +119,7 @@ export const mockGearItems: ModelGearItem[] = [
     id: 'lundhags-vandra',
     name: 'Lundhags Vandra High Shell Boots',
     brand: 'Lundhags',
-    category: 'pack_apparel',
+    category: 'apparel',
     weightGrams: 1540,
     specNote: 'Unlined Full-Grain Leather • Certech Cellular Rubber Bottom',
     notes: 'Dries in 3 minutes after bog submersion; paired with dual wool sock system.'
@@ -128,7 +128,7 @@ export const mockGearItems: ModelGearItem[] = [
     id: 'fjallraven-singi',
     name: 'Fjällräven Singi 48 Rucksack',
     brand: 'Fjällräven',
-    category: 'pack_apparel',
+    category: 'pack',
     weightGrams: 2100,
     specNote: 'G-1000 HeavyDuty Eco • FSC Certified Birch Wood Frame',
     notes: 'Classic Scandinavian external rucksack hauling capacity.'
@@ -146,7 +146,7 @@ export const mockGearItems: ModelGearItem[] = [
     id: 'alpacka-classic',
     name: 'Alpacka Raft Classic Packraft',
     brand: 'Alpacka Raft',
-    category: 'pack_apparel',
+    category: 'pack',
     weightGrams: 2600,
     specNote: 'Urethane-Coated Nylon • Cargo Fly Zipper • Removable Seat',
     notes: 'Unlocks secluded island campsites and uncharted tarn fishing coves.'
@@ -155,7 +155,7 @@ export const mockGearItems: ModelGearItem[] = [
     id: 'aquabound-paddle',
     name: 'Aqua-Bound Manta Ray Carbon Paddle',
     brand: 'Aqua-Bound',
-    category: 'pack_apparel',
+    category: 'pack',
     weightGrams: 850,
     specNote: '4-Piece Breakdown • Carbon Shaft • Resilient Blades',
     notes: 'Packs flat against rucksack exterior for trail portages.'
@@ -446,10 +446,14 @@ export interface LoadoutKit {
 }
 
 export const CATEGORY_NAMES: Record<GearCategory, string> = {
-  shelter_sleep: 'SHELTER & SLEEP',
-  cook_water: 'COOK & WATER',
+  shelter: 'SHELTER',
+  sleep: 'SLEEP',
+  cook: 'COOK',
+  water: 'WATER',
+  pack: 'PACK',
+  apparel: 'APPAREL',
   navigation_tools: 'NAVIGATION & TOOLS',
-  pack_apparel: 'PACK & APPAREL',
+  electronics: 'ELECTRONICS',
   hygiene_repair: 'FIELD REPAIR & HYGIENE'
 }
 
@@ -614,7 +618,7 @@ export function convertLoadoutToKit(
 export function convertReviewToInsight(r: GearReview): GearInsight {
   const item = (typeof r.gearItem === 'object' && r.gearItem !== null
     ? r.gearItem
-    : { id: String(r.gearItem || ''), name: r.title, brand: 'Field Tested', category: 'shelter_sleep' as GearCategory, weightGrams: 0 }) as ModelGearItem
+    : { id: String(r.gearItem || ''), name: r.title, brand: 'Field Tested', category: 'shelter' as GearCategory, weightGrams: 0 }) as ModelGearItem
   const categoryUpper = (r.topic || 'durability').toUpperCase() as 'DURABILITY' | 'THERMAL' | 'MAINTENANCE' | 'PHILOSOPHY'
   const rawImage = typeof r.heroImage === 'string'
     ? r.heroImage
@@ -629,7 +633,7 @@ export function convertReviewToInsight(r: GearReview): GearInsight {
     }
   }
 
-  const gearCategoryLabel = (CATEGORY_NAMES[item.category] || item.category || 'SHELTER & SLEEP').toUpperCase()
+  const gearCategoryLabel = (CATEGORY_NAMES[item.category] || item.category || 'SHELTER').toUpperCase()
 
   return {
     id: r.id,

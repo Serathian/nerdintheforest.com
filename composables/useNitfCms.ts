@@ -377,7 +377,7 @@ export function transformCmsGearItem(doc: any): GearItem {
     id: String(doc.id || doc.slug || ''),
     name: doc.name || 'Backcountry Equipment',
     brand: doc.brand || 'Field Gear',
-    category: (doc.category || 'shelter_sleep') as GearCategory,
+    category: (doc.category || 'shelter') as GearCategory,
     weightGrams: Number(doc.weight_grams ?? doc.weightGrams ?? 0),
     specNote: doc.spec_note || doc.specNote || undefined,
     notes: doc.notes || undefined,

@@ -36,20 +36,32 @@ const selectedGearItemFilter = ref<string | null>(null)
 const highlightedGearItemId = ref<string | null>(null)
 const DEFAULT_GEAR_HERO_IMAGE = 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1000&q=80'
 
-const insightCategories = [
-  { id: 'ALL', label: 'All Gear' },
-  { id: 'SHELTER & SLEEP', label: 'Tents, Bags & Sleep' },
-  { id: 'COOK & WATER', label: 'Stoves, Cook & Water' },
+const GEAR_CATEGORY_FILTERS = [
+  { id: 'SHELTER', label: 'Tents & Shelters' },
+  { id: 'SLEEP', label: 'Bags, Quilts & Pads' },
+  { id: 'COOK', label: 'Stoves & Cookware' },
+  { id: 'WATER', label: 'Filters & Hydration' },
+  { id: 'PACK', label: 'Packs & Carry' },
+  { id: 'APPAREL', label: 'Apparel & Footwear' },
   { id: 'NAVIGATION & TOOLS', label: 'Tools & Navigation' },
-  { id: 'PACK & APPAREL', label: 'Packs & Apparel' },
+  { id: 'ELECTRONICS', label: 'Power & Electronics' },
   { id: 'FIELD REPAIR & HYGIENE', label: 'Repair & Hygiene' }
 ]
 
+const insightCategories = [
+  { id: 'ALL', label: 'All Gear' },
+  ...GEAR_CATEGORY_FILTERS
+]
+
 const CATEGORY_KEYWORDS: Record<string, string[]> = {
-  'SHELTER & SLEEP': ['tent', 'tents', 'shelter', 'bag', 'bags', 'sleeping', 'quilt', 'pad', 'mat', 'mattress', 'bivy', 'tarp', 'stake', 'peg'],
-  'COOK & WATER': ['stove', 'stoves', 'burner', 'cook', 'cooking', 'pot', 'kettle', 'water', 'filter', 'purifier', 'bottle', 'flask', 'fuel'],
-  'NAVIGATION & TOOLS': ['tool', 'tools', 'knife', 'knives', 'blade', 'saw', 'axe', 'compass', 'gps', 'navigation', 'map', 'headlamp', 'flashlight', 'light', 'lantern'],
-  'PACK & APPAREL': ['pack', 'packs', 'backpack', 'rucksack', 'bag', 'bags', 'drybag', 'jacket', 'shell', 'coat', 'pants', 'trousers', 'boots', 'gloves', 'hat', 'layer', 'wool', 'apparel', 'clothing'],
+  SHELTER: ['tent', 'tents', 'shelter', 'bivy', 'tarp', 'stake', 'peg', 'poles', 'footprint'],
+  SLEEP: ['bag', 'bags', 'sleeping', 'quilt', 'pad', 'mat', 'mattress', 'pillow', 'liner', 'down'],
+  COOK: ['stove', 'stoves', 'burner', 'cook', 'cooking', 'pot', 'kettle', 'fuel', 'mug', 'kuksa', 'spork'],
+  WATER: ['water', 'filter', 'purifier', 'bottle', 'flask', 'bladder', 'hydration', 'tablets'],
+  PACK: ['pack', 'packs', 'backpack', 'rucksack', 'drybag', 'stuff sack', 'packraft', 'paddle'],
+  APPAREL: ['jacket', 'shell', 'coat', 'pants', 'trousers', 'boots', 'gloves', 'hat', 'layer', 'wool', 'apparel', 'clothing', 'socks'],
+  'NAVIGATION & TOOLS': ['tool', 'tools', 'knife', 'knives', 'blade', 'saw', 'axe', 'compass', 'navigation', 'map'],
+  ELECTRONICS: ['electronics', 'headlamp', 'flashlight', 'light', 'lantern', 'gps', 'inreach', 'satellite', 'powerbank', 'battery', 'solar', 'cable', 'camera', 'watch'],
   'FIELD REPAIR & HYGIENE': ['repair', 'patch', 'tape', 'glue', 'seam', 'kit', 'first aid', 'medical', 'hygiene', 'trowel', 'soap', 'multi-tool']
 }
 
@@ -255,11 +267,7 @@ function getCategoryWeightFormatted(items: any[]): string {
 const lockerCategoryFilters = [
   { id: 'ALL', label: 'All Gear' },
   { id: 'PACKED', label: 'Packed' },
-  { id: 'SHELTER & SLEEP', label: 'Tents, Bags & Sleep' },
-  { id: 'COOK & WATER', label: 'Stoves, Cook & Water' },
-  { id: 'NAVIGATION & TOOLS', label: 'Tools & Navigation' },
-  { id: 'PACK & APPAREL', label: 'Packs & Apparel' },
-  { id: 'FIELD REPAIR & HYGIENE', label: 'Repair & Hygiene' }
+  ...GEAR_CATEGORY_FILTERS
 ]
 
 const filteredLockerCategories = computed(() => {
