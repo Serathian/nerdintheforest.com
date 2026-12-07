@@ -962,17 +962,7 @@ useHead({
 }
 
 @media (min-width: 640px) {
-  .dispatch-video-hero {
-  width: 100%;
-  background-color: #1b2e24;
-}
-
-.dispatch-video-hero :deep(.yt-frame-wrapper) {
-  border: 0;
-  border-radius: 0;
-}
-
-.dispatch-hero {
+  .dispatch-hero {
     height: 400px;
   }
 }

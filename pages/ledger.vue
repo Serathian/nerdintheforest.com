@@ -120,9 +120,15 @@ function getCategoryIcon(cat: string): string {
   return 'explore'
 }
 
+function parseSortTimestamp(raw?: string | null): number {
+  if (!raw) return 0
+  const ms = new Date(raw).getTime()
+  return Number.isNaN(ms) ? 0 : ms
+}
+
 const enrichedDispatches = computed(() => {
   return [...dispatches.value]
-    .sort((a, b) => new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime())
+    .sort((a, b) => parseSortTimestamp(b.publishedAt) - parseSortTimestamp(a.publishedAt))
     .map((d) => {
       const resolvedLocs = resolveDispatchLocations(d)
       const youtubeId = d.youtubeId || extractYouTubeId(d.youtubeUrl) || undefined
@@ -182,7 +188,7 @@ const ledgerEntries = computed(() => {
   const dispatchItems = filteredDispatches.value.map(d => ({
     kind: 'dispatch' as const,
     id: d.id,
-    sortTime: new Date(d.publishedAt || 0).getTime(),
+    sortTime: parseSortTimestamp(d.publishedAt),
     dispatch: d
   }))
 
@@ -191,7 +197,7 @@ const ledgerEntries = computed(() => {
     ? lockedDispatchTeasers.value.map(t => ({
         kind: 'locked' as const,
         id: t.id,
-        sortTime: new Date(t.publishedAt || 0).getTime(),
+        sortTime: parseSortTimestamp(t.publishedAt),
         teaser: t
       }))
     : []

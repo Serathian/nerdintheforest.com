@@ -4,6 +4,7 @@ import type { FilterState } from '~/components/organisms/FilterModal.vue'
 import { calculateMapFocusPadding, measureDrawerTop } from '~/utils/mapViewport'
 import { splitRouteWithRemainder } from '~/utils/geo'
 import { buildInspectedRoute, collectInspectedRouteFocusPoints } from '~/utils/dispatchInspection'
+import { filterFieldNotes } from '~/utils/fieldNoteFilters'
 import { useFieldPass } from '~/composables/useFieldPass'
 import { useNitfCms, captureSsrCookieHeader } from '~/composables/useNitfCms'
 
@@ -675,72 +676,16 @@ const activeFilterCount = computed(() => {
 
 // Filtered Field Notes
 const filteredFieldNotes = computed(() => {
-  return fieldNotes.value.filter((note) => {
-    // 1. Search Query
-    if (searchQuery.value.trim()) {
-      const q = searchQuery.value.toLowerCase().trim()
-      const matchesTitle = note.title.toLowerCase().includes(q)
-      const matchesDesc = (note.description || '').toLowerCase().includes(q)
-      const matchesTag = note.numberTag.toLowerCase().includes(q)
-      const matchesFeature = (note.footerFeature || '').toLowerCase().includes(q)
-      const matchesArea = (note.area || '').toLowerCase().includes(q) || (note.areaId || '').toLowerCase().includes(q)
-      if (!matchesTitle && !matchesDesc && !matchesTag && !matchesFeature && !matchesArea) {
-        return false
-      }
-    }
-
-    // 2. Area Filter
-    if (filters.value.area && filters.value.area !== 'ALL') {
-      const targetArea = filters.value.area.toLowerCase()
-      const noteAreaId = (note.areaId || '').toLowerCase()
-      const noteArea = (note.area || '').toLowerCase()
-      if (noteAreaId !== targetArea && noteArea !== targetArea) {
-        return false
-      }
-    }
-
-    // 3. Category Filter (either quick category or modal filter)
-    const effectiveCategory = filters.value.category !== 'ALL' ? filters.value.category : activeCategory.value
-    if (effectiveCategory !== 'ALL') {
-      const noteCat = note.category || ''
-      const tagUpper = note.numberTag.toUpperCase()
-      const match = noteCat.toUpperCase().includes(effectiveCategory) || tagUpper.includes(effectiveCategory)
-      if (!match) return false
-    }
-
-    // 4. Visit Status
-    if (filters.value.visitStatus === 'VISITED' && (note.visitedCount ?? 0) <= 0) {
-      return false
-    }
-    if (filters.value.visitStatus === 'UNVISITED' && (note.visitedCount ?? 0) > 0) {
-      return false
-    }
-
-    // 5. Max Distance
-    if (filters.value.maxDistanceKm > 0) {
-      const dist = note.distanceKm ?? 1.5
-      if (dist > filters.value.maxDistanceKm) {
-        return false
-      }
-    }
-
-    // 6. Amenities
-    if (filters.value.amenities.length > 0) {
-      const noteAmenityLabels = note.amenities.map(a => a.label.toLowerCase())
-      for (const required of filters.value.amenities) {
-        const has = noteAmenityLabels.some(l => l.includes(required.toLowerCase()))
-        if (!has) return false
-      }
-    }
-
-    // 7. Quiet Places Only (Field Pass)
-    if (filters.value.quietOnly && hasFieldPass.value) {
-      if (!(note.isFieldPass || note.accessTier === 'field_pass')) {
-        return false
-      }
-    }
-
-    return true
+  const effectiveCategory = filters.value.category !== 'ALL' ? filters.value.category : activeCategory.value
+  return filterFieldNotes(fieldNotes.value, {
+    searchQuery: searchQuery.value,
+    area: filters.value.area,
+    category: effectiveCategory,
+    visitStatus: filters.value.visitStatus,
+    maxDistanceKm: filters.value.maxDistanceKm,
+    amenities: filters.value.amenities,
+    quietOnly: filters.value.quietOnly,
+    hasFieldPass: hasFieldPass.value
   })
 })
 

@@ -2,6 +2,7 @@
 import { ref, watch, computed } from 'vue'
 import { useNitfCms } from '~/composables/useNitfCms'
 import { useFieldPass } from '~/composables/useFieldPass'
+import { filterFieldNotes } from '~/utils/fieldNoteFilters'
 
 export interface FilterState {
   category: string // 'ALL' | 'SHELTER' | 'HEARTH' | 'SPRINGHEAD' | 'VIEWPOINT'
@@ -64,64 +65,15 @@ const { hasFieldPass, openAuthModal } = useFieldPass()
 
 const liveMatchingCount = computed(() => {
   if (!fieldNotes.value.length) return props.matchingCount
-  return fieldNotes.value.filter((note) => {
-    if (props.searchQuery.trim()) {
-      const q = props.searchQuery.toLowerCase().trim()
-      const matchesTitle = note.title.toLowerCase().includes(q)
-      const matchesDesc = (note.description || '').toLowerCase().includes(q)
-      const matchesTag = note.numberTag.toLowerCase().includes(q)
-      const matchesFeature = (note.footerFeature || '').toLowerCase().includes(q)
-      const matchesArea = (note.area || '').toLowerCase().includes(q) || (note.areaId || '').toLowerCase().includes(q)
-      if (!matchesTitle && !matchesDesc && !matchesTag && !matchesFeature && !matchesArea) {
-        return false
-      }
-    }
-
-    if (localArea.value && localArea.value !== 'ALL') {
-      const targetArea = localArea.value.toLowerCase()
-      const noteAreaId = (note.areaId || '').toLowerCase()
-      const noteArea = (note.area || '').toLowerCase()
-      if (noteAreaId !== targetArea && noteArea !== targetArea) {
-        return false
-      }
-    }
-
-    if (localCategory.value !== 'ALL') {
-      const noteCat = note.category || ''
-      const tagUpper = note.numberTag.toUpperCase()
-      const match = noteCat.toUpperCase().includes(localCategory.value) || tagUpper.includes(localCategory.value)
-      if (!match) return false
-    }
-
-    if (localVisitStatus.value === 'VISITED' && (note.visitedCount ?? 0) <= 0) {
-      return false
-    }
-    if (localVisitStatus.value === 'UNVISITED' && (note.visitedCount ?? 0) > 0) {
-      return false
-    }
-
-    if (localMaxDistance.value > 0) {
-      const dist = note.distanceKm ?? 1.5
-      if (dist > localMaxDistance.value) {
-        return false
-      }
-    }
-
-    if (localAmenities.value.length > 0) {
-      const noteAmenityLabels = note.amenities.map(a => a.label.toLowerCase())
-      for (const required of localAmenities.value) {
-        const has = noteAmenityLabels.some(l => l.includes(required.toLowerCase()))
-        if (!has) return false
-      }
-    }
-
-    if (localQuietOnly.value && hasFieldPass.value) {
-      if (!(note.isFieldPass || note.accessTier === 'field_pass')) {
-        return false
-      }
-    }
-
-    return true
+  return filterFieldNotes(fieldNotes.value, {
+    searchQuery: props.searchQuery,
+    area: localArea.value,
+    category: localCategory.value,
+    visitStatus: localVisitStatus.value,
+    maxDistanceKm: localMaxDistance.value,
+    amenities: localAmenities.value,
+    quietOnly: localQuietOnly.value,
+    hasFieldPass: hasFieldPass.value
   }).length
 })
 

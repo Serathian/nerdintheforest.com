@@ -28,8 +28,12 @@ const { openAuthModal } = useFieldPass()
 
 function parseSortTimestamp(raw?: string | null): number {
   if (!raw) return 0
+  if (raw.toUpperCase().includes('UNVISITED')) return 0
   const cleaned = raw.includes('//') ? raw.split('//')[0].trim() : raw.trim()
-  const ms = new Date(cleaned).getTime()
+  if (!cleaned) return 0
+  // Append UTC when parsing date-only strings like "OCT 15, 2026" to keep SSR and client sort order identical
+  const hasExplicitTz = /(?:Z|[+-]\d{2}:?\d{2}|GMT|UTC)$/i.test(cleaned)
+  const ms = new Date(hasExplicitTz ? cleaned : `${cleaned} UTC`).getTime()
   return Number.isNaN(ms) ? 0 : ms
 }
 
@@ -82,11 +86,7 @@ function unlockQuietPlace(teaser: LockedLocationTeaser) {
           v-else
           class="locked-recent-card"
           data-testid="locked-location-teaser"
-          role="button"
-          tabindex="0"
           @click="unlockQuietPlace(entry.teaser)"
-          @keydown.enter.prevent="unlockQuietPlace(entry.teaser)"
-          @keydown.space.prevent="unlockQuietPlace(entry.teaser)"
         >
           <!-- Unblurred Top Row: Quiet Lock Badge + Public Area Tag -->
           <div class="locked-card-meta-row font-mono">

@@ -897,13 +897,21 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
         isServer ? getCapturedCookieArg() : undefined
       )
       if (data && Array.isArray(data.docs)) {
-        lockedDispatchTeasers.value = data.docs.map((doc, idx) => ({
-          id: typeof doc.id === 'string' && doc.id.trim() ? doc.id.trim() : `locked-dispatch-${idx + 1}`,
-          locked: true as const,
-          areaName: typeof doc.areaName === 'string' && doc.areaName.trim() ? doc.areaName.trim() : null,
-          heroImageUrl: typeof doc.heroImageUrl === 'string' && doc.heroImageUrl.trim() ? doc.heroImageUrl.trim() : null,
-          publishedAt: typeof doc.publishedAt === 'string' && doc.publishedAt.trim() ? doc.publishedAt.trim() : null
-        }))
+        lockedDispatchTeasers.value = data.docs.map((doc, idx) => {
+          const rawHero = typeof doc.heroImageUrl === 'string' && doc.heroImageUrl.trim()
+            ? doc.heroImageUrl.trim()
+            : null
+          const heroImageUrl = rawHero && rawHero.startsWith('/api/nitf_media/')
+            ? `/api/cms${rawHero.slice('/api'.length)}`
+            : rawHero
+          return {
+            id: typeof doc.id === 'string' && doc.id.trim() ? doc.id.trim() : `locked-dispatch-${idx + 1}`,
+            locked: true as const,
+            areaName: typeof doc.areaName === 'string' && doc.areaName.trim() ? doc.areaName.trim() : null,
+            heroImageUrl,
+            publishedAt: typeof doc.publishedAt === 'string' && doc.publishedAt.trim() ? doc.publishedAt.trim() : null
+          }
+        })
         return { docs: lockedDispatchTeasers.value }
       }
     } catch {

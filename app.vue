@@ -78,20 +78,24 @@ watch(
         v-if="showHeaderPassPill"
         type="button"
         :class="['notch-pass-tab font-mono', { active: hasFieldPass }]"
-        :aria-label="hasFieldPass ? (showMapQuietPins ? `Field Pass Active — ${mapQuietPinsCount} quiet pins on map` : 'Field Pass Active') : 'Field Pass'"
-        :title="showMapQuietPins ? 'Pins ringed in burnished brass with a checkmark mark quiet Field Pass locations' : undefined"
+        :aria-label="hasFieldPass ? 'Field Pass Active' : 'Field Pass'"
         @click="openAuthModal({ returnTo: route.fullPath })"
       >
         <span class="material-symbols-outlined global-pass-icon" aria-hidden="true">
           {{ hasFieldPass ? 'verified' : 'lock' }}
         </span>
         <span>{{ hasFieldPass ? 'PASS ACTIVE' : 'FIELD PASS' }}</span>
-        <template v-if="showMapQuietPins">
-          <span class="global-pass-divider" aria-hidden="true" />
-          <span class="global-pass-quiet-count">
-            {{ mapQuietPinsCount }} QUIET {{ mapQuietPinsCount === 1 ? 'PIN' : 'PINS' }}
-          </span>
-        </template>
+        <ClientOnly>
+          <template v-if="showMapQuietPins">
+            <span class="global-pass-divider" aria-hidden="true" />
+            <span
+              class="global-pass-quiet-count"
+              title="Pins ringed in burnished brass with a checkmark mark quiet Field Pass locations"
+            >
+              {{ mapQuietPinsCount }} QUIET {{ mapQuietPinsCount === 1 ? 'PIN' : 'PINS' }}
+            </span>
+          </template>
+        </ClientOnly>
       </button>
     </div>
 
@@ -168,14 +172,6 @@ watch(
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--color-primary);
-  line-height: 1;
-}
-
-.notch-sep {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: rgba(115, 120, 116, 0.5);
-  font-weight: 400;
   line-height: 1;
 }
 
