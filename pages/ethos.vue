@@ -88,7 +88,7 @@ const telemetry = computed(() =>
             Most weekdays I’m building software and staring at screens. Heading into the Nordic forest is how I reset: less noise, fresh air, and quiet nights outside without a schedule.
           </p>
           <p class="ethos-intro">
-            Nerd in the Forest is where those two sides meet—a map-first field log of trails, public shelters, and nights spent wild camping, backed by GPX tracks and practical gear notes.
+            Nerd in the Forest is where those two sides meet—a map-first field log of trails, public shelters, quiet places, and nights spent wild camping, backed by GPX paths and practical gear notes.
           </p>
         </div>
       </header>
@@ -120,6 +120,8 @@ const telemetry = computed(() =>
           <NuxtLink to="/ledger" class="explore-link">Field Ledger</NuxtLink>
           <span class="explore-sep" aria-hidden="true">·</span>
           <NuxtLink to="/gear" class="explore-link">Gear Locker</NuxtLink>
+          <span class="explore-sep" aria-hidden="true">·</span>
+          <NuxtLink to="/field-pass" class="explore-link">Field Pass</NuxtLink>
         </div>
 
         <p v-if="telemetry.isOffline" class="telemetry-offline font-mono">
@@ -165,6 +167,48 @@ const telemetry = computed(() =>
               </div>
             </div>
           </article>
+        </div>
+      </section>
+
+      <!-- Field Pass Philosophy & Stewardship -->
+      <section class="field-pass-section" aria-labelledby="ethos-field-pass-heading">
+        <div class="fp-ethos-card">
+          <div class="fp-ethos-kicker font-mono">
+            <span class="material-symbols-outlined fp-ethos-icon" aria-hidden="true">verified</span>
+            <span>THE FIELD PASS // KEEPING QUIET PLACES QUIET</span>
+          </div>
+
+          <h2 id="ethos-field-pass-heading" class="fp-ethos-title font-serif">
+            Why Some Places Sit Behind the Field Pass
+          </h2>
+
+          <p class="fp-ethos-copy font-serif">
+            Public shelters, open dispatches, the Gear Locker, and all Field Loadouts stay 100% free. At the same time, some places I visit are special precisely because they see less foot traffic—and blasting them onto the open internet is the fastest way to ruin their tranquility.
+          </p>
+
+          <p class="fp-ethos-copy font-serif">
+            A Field Pass subscription (monthly, annual, or lifetime) supports independent, ad-free Nordic field mapping while sharing those quieter places with people who care enough to treat them with respect.
+          </p>
+
+          <div class="rules-list fp-rules-list">
+            <div class="rule-item fp-rule-item">
+              <span class="rule-tag fp-rule-tag font-mono">QUIET PLACES</span>
+              <span class="rule-text font-serif">Lower-traffic shelters and rest spots kept off the open map to maintain their calm.</span>
+            </div>
+            <div class="rule-item fp-rule-item">
+              <span class="rule-tag fp-rule-tag font-mono">IN-DEPTH NOTES</span>
+              <span class="rule-text font-serif">Full dossiers, shelter details, and linked quiet dispatches from trips on the ground.</span>
+            </div>
+            <div class="rule-item fp-rule-item">
+              <span class="rule-tag fp-rule-tag font-mono">DIRECT .GPX</span>
+              <span class="rule-text font-serif">Downloadable <code>.gpx</code> paths so you can load the route and get hiking without the hassle.</span>
+            </div>
+          </div>
+
+          <NuxtLink to="/field-pass" class="fp-ethos-cta font-mono">
+            <span>LEARN ABOUT FIELD PASS</span>
+            <span class="material-symbols-outlined" style="font-size: 14px;" aria-hidden="true">arrow_forward</span>
+          </NuxtLink>
         </div>
       </section>
 
@@ -465,6 +509,87 @@ const telemetry = computed(() =>
 }
 
 /* Footer */
+/* Field Pass Stewardship Section */
+.field-pass-section {
+  margin-top: 24px;
+  margin-bottom: 24px;
+}
+
+.fp-ethos-card {
+  background-color: #fffaf0;
+  border: 1px solid rgba(212, 163, 56, 0.65);
+  border-top: 3px solid #d4a338;
+  border-radius: 8px;
+  padding: 18px 16px;
+  box-shadow: 0 4px 16px rgba(140, 102, 20, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fp-ethos-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #8a5e08;
+}
+
+.fp-ethos-icon {
+  font-size: 14px;
+  color: #b88522;
+}
+
+.fp-ethos-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--color-primary);
+}
+
+.fp-ethos-copy {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--color-on-surface-variant);
+}
+
+.fp-rules-list {
+  margin-top: 2px;
+}
+
+.fp-rule-tag {
+  background-color: rgba(212, 163, 56, 0.16);
+  border-color: rgba(212, 163, 56, 0.45);
+  color: #7c5409;
+}
+
+.fp-ethos-cta {
+  align-self: flex-start;
+  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  background-color: var(--color-primary);
+  border: 1px solid rgba(212, 163, 56, 0.8);
+  color: #faf4e8;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+.fp-ethos-cta:hover {
+  background-color: #264032;
+  transform: translateY(-1px);
+}
+
 .ethos-footer {
   display: flex;
   align-items: center;

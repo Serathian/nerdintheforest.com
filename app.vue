@@ -60,16 +60,14 @@ watch(
           <span class="notch-title inspection-label">DISPATCH INSPECTION</span>
         </div>
         <NuxtLink v-else to="/" class="brand-notch font-mono" aria-label="Nerd in the Forest — Adventure Atlas">
-          <BrandLogo variant="symbol-small" :decorative="true" class="notch-symbol" />
           <span class="notch-title">Nerd in the Forest</span>
-          <span class="notch-sep">//</span>
+          <BrandLogo variant="symbol-small" :decorative="true" class="notch-symbol" />
           <span class="notch-subtitle">Adventure Atlas</span>
         </NuxtLink>
         <template #fallback>
           <NuxtLink to="/" class="brand-notch font-mono" aria-label="Nerd in the Forest — Adventure Atlas">
-            <BrandLogo variant="symbol-small" :decorative="true" class="notch-symbol" />
             <span class="notch-title">Nerd in the Forest</span>
-            <span class="notch-sep">//</span>
+            <BrandLogo variant="symbol-small" :decorative="true" class="notch-symbol" />
             <span class="notch-subtitle">Adventure Atlas</span>
           </NuxtLink>
         </template>
