@@ -88,6 +88,8 @@ const currentLocation = computed<Location | null>(() => {
   return asyncLocation.value || locations.value.find(l => l.slug === slug.value || l.id === slug.value) || null
 })
 
+const isFieldPassLocation = computed(() => currentLocation.value?.accessTier === 'field_pass')
+
 const isGateLocked = computed<boolean>(() => {
   if (currentLocation.value) return false
   return Boolean(asyncLocationPayload.value?.gateLocked)
@@ -281,17 +283,25 @@ useHead({
     </header>
 
     <!-- Main Content Container -->
-    <main v-if="currentLocation" class="location-body">
+    <main v-if="currentLocation" :class="['location-body', { 'field-pass-dossier-body': isFieldPassLocation }]">
       <!-- Hero Topographic Banner -->
-      <section class="hero-section">
+      <section :class="['hero-section', { 'field-pass-dossier': isFieldPassLocation }]">
         <div class="hero-media-wrapper">
           <img :src="coverImageUrl" :alt="currentLocation.name" class="hero-image" />
           <div class="hero-overlay" />
+          <div v-if="isFieldPassLocation" class="quiet-corner-seal font-mono">
+            <span class="material-symbols-outlined text-[13px]" aria-hidden="true">verified</span>
+            <span>QUIET ACCESS // FIELD PASS</span>
+          </div>
         </div>
 
         <!-- Hero Header Card -->
         <div class="hero-content-card">
           <div class="tag-row font-mono">
+            <span v-if="isFieldPassLocation" class="field-pass-edition-tag">
+              <span class="material-symbols-outlined text-[13px]" aria-hidden="true">verified</span>
+              <span>FIELD PASS // QUIET DOSSIER</span>
+            </span>
             <span class="area-tag">
               <span class="material-symbols-outlined text-[13px]">public</span>
               {{ areaName.toUpperCase() }}
@@ -775,6 +785,55 @@ useHead({
   flex-direction: column;
   justify-content: center;
   flex: 1;
+}
+
+.hero-section.field-pass-dossier {
+  border-color: rgba(212, 163, 56, 0.72);
+  border-top: 4px solid #d4a338;
+  box-shadow: 0 10px 30px rgba(140, 102, 20, 0.14);
+}
+
+.hero-section.field-pass-dossier .hero-content-card {
+  background: linear-gradient(135deg, #fffdf6 0%, #f8efd7 100%);
+}
+
+.quiet-corner-seal {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 9999px;
+  background-color: rgba(27, 46, 36, 0.92);
+  border: 1.5px solid #d4a338;
+  color: #f5d27a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  box-shadow: 0 4px 14px rgba(6, 25, 16, 0.35);
+}
+
+.field-pass-edition-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 3px;
+  background-color: #1b2e24;
+  color: #f5d27a;
+  border: 1px solid #d4a338;
+  letter-spacing: 0.06em;
+}
+
+.field-pass-dossier-body .dossier-panel {
+  border-color: rgba(212, 163, 56, 0.45);
+  border-top: 2.5px solid #d4a338;
+  background-color: #fffdf8;
 }
 
 .tag-row {

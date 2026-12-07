@@ -221,6 +221,7 @@ export function transformCmsDispatch(doc: any): Dispatch {
           elevationGain: l.elevation_gain != null ? Number(l.elevation_gain) : undefined,
           elevationLoss: l.elevation_loss != null ? Number(l.elevation_loss) : undefined,
           category: l.category,
+          accessTier: (l.access_tier || l.accessTier) === 'field_pass' ? 'field_pass' : 'public',
           summary: l.summary || ''
         }
       }
@@ -238,6 +239,7 @@ export function transformCmsDispatch(doc: any): Dispatch {
           longitude: doc.location.longitude != null ? Number(doc.location.longitude) : undefined,
           elevation: doc.location.elevation != null ? Number(doc.location.elevation) : undefined,
           category: doc.location.category,
+          accessTier: (doc.location.access_tier || doc.location.accessTier) === 'field_pass' ? 'field_pass' : 'public',
           summary: doc.location.summary || ''
         }
       : String(doc.location)
@@ -367,6 +369,8 @@ export function transformLocationToFieldNote(
     elevationLoss: loc.elevationLoss,
     distanceKm: 1.5,
     category: categoryUpper,
+    accessTier: loc.accessTier || 'public',
+    isFieldPass: loc.accessTier === 'field_pass',
     slug: loc.slug,
     date: latestDispatch ? latestDispatch.publishedAt : 'OCT 03, 2026 // UNVISITED',
     readTime: latestDispatch ? calculateReadTime(latestDispatch.content) : 'NO LOG',
@@ -383,7 +387,14 @@ export function transformLocationToFieldNote(
       excerpt: d.excerpt,
       weather: d.weather,
       heroImage: typeof d.heroImage === 'object' ? d.heroImage?.url : d.heroImage,
-      content: Array.isArray(d.content) ? d.content : [d.content]
+      content: Array.isArray(d.content) ? d.content : [d.content],
+      hasGpxFile: d.hasGpxFile,
+      isFieldPass:
+        loc.accessTier === 'field_pass' ||
+        (Array.isArray(d.locations) &&
+          d.locations.some(
+            (l: any) => typeof l === 'object' && l !== null && (l.accessTier === 'field_pass' || l.access_tier === 'field_pass')
+          ))
     })),
     trailhead: loc.trailhead && typeof loc.trailhead === 'object' ? {
       name: loc.trailhead.name,
@@ -818,7 +829,8 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
         lng: loc.longitude,
         type: (loc.category || 'SHELTER').toUpperCase(),
         areaId: areaKey,
-        area: areaName
+        area: areaName,
+        isFieldPass: loc.accessTier === 'field_pass'
       }
     })
   }

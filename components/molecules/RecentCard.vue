@@ -15,6 +15,7 @@ interface Props {
   visitedCount?: number
   amenities: Amenity[]
   active?: boolean
+  isFieldPass?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -22,7 +23,8 @@ const props = withDefaults(defineProps<Props>(), {
   timeAgo: '',
   date: '',
   visitedCount: 0,
-  active: false
+  active: false,
+  isFieldPass: false
 })
 
 const emit = defineEmits<{
@@ -60,7 +62,7 @@ const formattedUpdated = computed(() => {
 
 <template>
   <article
-    :class="['recent-card', { active }]"
+    :class="['recent-card', { active, 'field-pass-card': isFieldPass }]"
     role="button"
     tabindex="0"
     @click="emit('click', id)"
@@ -69,10 +71,16 @@ const formattedUpdated = computed(() => {
   >
     <!-- Top Row: Area & Visited Count -->
     <div class="card-meta-row font-mono">
-      <span v-if="area" class="card-area-badge" :title="area">
-        <span class="material-symbols-outlined area-icon">public</span>
-        <span class="area-text">{{ area }}</span>
-      </span>
+      <div class="card-meta-badges">
+        <span v-if="isFieldPass" class="card-fp-badge" title="Unlocked Field Pass quiet location">
+          <span class="material-symbols-outlined fp-icon" aria-hidden="true">verified</span>
+          <span>QUIET</span>
+        </span>
+        <span v-if="area" class="card-area-badge" :title="area">
+          <span class="material-symbols-outlined area-icon">public</span>
+          <span class="area-text">{{ area }}</span>
+        </span>
+      </div>
 
       <span
         v-if="visitedCount > 0"
@@ -163,12 +171,45 @@ const formattedUpdated = computed(() => {
   background-color: #fef9ed;
 }
 
+.recent-card.field-pass-card {
+  background-color: #fffaf0;
+  border-color: rgba(212, 163, 56, 0.65);
+  border-top: 3px solid #d4a338;
+}
+
 /* TOP ROW: AREA & VISITED STATUS */
 .card-meta-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.card-meta-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.card-fp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background-color: #1b2e24;
+  color: #f5d27a;
+  border: 1px solid #d4a338;
+  flex-shrink: 0;
+}
+
+.fp-icon {
+  font-size: 10px;
 }
 
 .card-area-badge {

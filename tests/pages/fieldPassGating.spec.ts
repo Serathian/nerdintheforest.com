@@ -792,6 +792,8 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
 
       const unlockedHtml = await renderSfcToHtml(LocationPage)
       expect(unlockedHtml).toContain('Pirkanmaa Quiet Ridge Bivouac')
+      expect(unlockedHtml).toContain('FIELD PASS // QUIET DOSSIER')
+      expect(unlockedHtml).toContain('field-pass-dossier')
       expect(unlockedHtml).not.toContain('UNLOCK WITH FIELD PASS')
       expect(cmsRequests.length).toBeGreaterThanOrEqual(4)
       for (const req of cmsRequests) {
@@ -865,7 +867,17 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
         content: 'Full quiet ridge bivouac field log.',
         has_gpx_file: true,
         gpx_file: { id: 90, url: '/api/nitf_media/file/quiet-ridge.gpx', filename: 'quiet-ridge.gpx' },
-        locations: []
+        locations: [
+          {
+            id: 91,
+            slug: 'pirkanmaa-quiet-ridge',
+            name: 'Pirkanmaa Quiet Ridge Bivouac',
+            access_tier: 'field_pass',
+            category: 'shelter',
+            latitude: 61.7142,
+            longitude: 23.9415
+          }
+        ]
       }
 
       vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string, init?: { headers?: Record<string, string> }) => {
@@ -897,6 +909,8 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
       const unlockedHtml = await renderSfcToHtml(DispatchPage)
       expect(unlockedHtml).toContain('Quiet Ridge Bivouac Log')
       expect(unlockedHtml).toContain('Full quiet ridge bivouac field log.')
+      expect(unlockedHtml).toContain('FIELD PASS EDITION // SUBSCRIBER QUIET ROUTE REPORT')
+      expect(unlockedHtml).toContain('field-pass-edition')
       expect(unlockedHtml).not.toContain('UNLOCK WITH FIELD PASS')
       expect(cmsRequests.length).toBeGreaterThanOrEqual(4)
       for (const req of cmsRequests) {

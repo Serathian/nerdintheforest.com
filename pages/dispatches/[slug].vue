@@ -133,6 +133,7 @@ const linkedLocations = computed<Location[]>(() => {
         latitude: locRef.latitude ?? 61.4,
         longitude: locRef.longitude ?? 23.9,
         elevation: locRef.elevation,
+        accessTier: (locRef as any).accessTier || ((locRef as any).access_tier === 'field_pass' ? 'field_pass' : 'public'),
         summary: locRef.summary || '',
         amenities: []
       })
@@ -140,6 +141,16 @@ const linkedLocations = computed<Location[]>(() => {
   }
 
   return result
+})
+
+const isFieldPassDispatch = computed(() => {
+  if (linkedLocations.value.some(l => l.accessTier === 'field_pass')) return true
+  const rawLocs = currentDispatch.value?.locations
+  return Array.isArray(rawLocs)
+    ? rawLocs.some(
+        (l: any) => typeof l === 'object' && l !== null && (l.accessTier === 'field_pass' || l.access_tier === 'field_pass')
+      )
+    : false
 })
 
 interface DispatchLegItem {
@@ -423,7 +434,7 @@ useHead({
 
     <!-- Main Content Stream -->
     <main v-if="currentDispatch" class="dispatch-body">
-      <article class="dispatch-article">
+      <article :class="['dispatch-article', { 'field-pass-edition': isFieldPassDispatch }]">
         <!-- Video Player (when YouTube URL is present) or Hero Image Banner -->
         <div v-if="isVideoDispatch" class="dispatch-video-hero">
           <YouTubeEmbed
@@ -440,10 +451,19 @@ useHead({
             class="hero-img"
           />
           <div class="hero-overlay" />
+          <div v-if="isFieldPassDispatch" class="dispatch-quiet-seal font-mono">
+            <span class="material-symbols-outlined text-[13px]" aria-hidden="true">verified</span>
+            <span>QUIET EXPEDITION // FIELD PASS</span>
+          </div>
         </div>
 
         <!-- Article Header -->
-        <header class="article-header">
+        <header :class="['article-header', { 'field-pass-header': isFieldPassDispatch }]">
+          <div v-if="isFieldPassDispatch" class="field-pass-edition-strip font-mono">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">verified</span>
+            <span>FIELD PASS EDITION // SUBSCRIBER QUIET ROUTE REPORT</span>
+          </div>
+
           <!-- Article Publication Metadata (Publish Date & Read Time) -->
           <div class="article-meta-bar font-mono">
             <span class="meta-item">
@@ -552,7 +572,7 @@ useHead({
                   <!-- Waypoint Chip -->
                   <NuxtLink
                     :to="`/locations/${loc.slug || loc.id}`"
-                    class="timeline-step-chip font-mono"
+                    :class="['timeline-step-chip font-mono', { 'is-quiet-stop': loc.accessTier === 'field_pass' }]"
                     :title="`Open ${loc.name} survey dossier`"
                   >
                     <div class="step-chip-top">
@@ -560,6 +580,13 @@ useHead({
                         <span class="step-order-badge">{{ idx + 1 }}</span>
                         <span class="material-symbols-outlined step-cat-icon">
                           {{ getCategoryIcon(loc.category) }}
+                        </span>
+                        <span
+                          v-if="loc.accessTier === 'field_pass'"
+                          class="material-symbols-outlined step-quiet-icon"
+                          title="Quiet Field Pass waypoint"
+                        >
+                          verified
                         </span>
                       </div>
                       <span v-if="loc.elevation" class="step-elev" title="Elevation">
@@ -902,11 +929,36 @@ useHead({
   border-radius: 0;
 }
 
+.dispatch-article.field-pass-edition {
+  border-color: rgba(212, 163, 56, 0.72);
+  border-top: 4px solid #d4a338;
+  box-shadow: 0 12px 34px rgba(140, 102, 20, 0.14);
+}
+
 .dispatch-hero {
   position: relative;
   width: 100%;
   height: 320px;
   background-color: #1b2e24;
+}
+
+.dispatch-quiet-seal {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 9999px;
+  background-color: rgba(27, 46, 36, 0.92);
+  border: 1.5px solid #d4a338;
+  color: #f5d27a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  box-shadow: 0 4px 14px rgba(6, 25, 16, 0.35);
 }
 
 @media (min-width: 640px) {
@@ -940,6 +992,36 @@ useHead({
 /* ARTICLE HEADER */
 .article-header {
   padding: 28px 24px 12px;
+}
+
+.article-header.field-pass-header {
+  background: linear-gradient(180deg, rgba(212, 163, 56, 0.11) 0%, transparent 100%);
+}
+
+.field-pass-edition-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  margin-bottom: 12px;
+  border-radius: 4px;
+  background-color: #1b2e24;
+  border: 1px solid #d4a338;
+  color: #f5d27a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+}
+
+.timeline-step-chip.is-quiet-stop {
+  border-color: rgba(212, 163, 56, 0.72);
+  background-color: #fff9eb;
+}
+
+.step-quiet-icon {
+  font-size: 12px;
+  color: #b4831a;
+  flex-shrink: 0;
 }
 
 @media (min-width: 640px) {

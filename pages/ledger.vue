@@ -55,7 +55,7 @@ const defaultHeroImages = [
   'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1200&q=80'
 ]
 
-function resolveDispatchLocations(dispatch: Dispatch): Array<{ id: string; slug: string; name: string; category: string; areaName: string; elevation?: number }> {
+function resolveDispatchLocations(dispatch: Dispatch): Array<{ id: string; slug: string; name: string; category: string; areaName: string; elevation?: number; accessTier: 'public' | 'field_pass' }> {
   if (!Array.isArray(dispatch.locations)) return []
   return dispatch.locations.map((locRef: any) => {
     const refId = typeof locRef === 'object' && locRef !== null ? (locRef.slug || locRef.id) : String(locRef)
@@ -69,6 +69,11 @@ function resolveDispatchLocations(dispatch: Dispatch): Array<{ id: string; slug:
     const areaObj = areas.value.find(a => a.slug === areaKey || a.id === areaKey)
     const areaName = areaObj?.name || (typeof rawArea === 'string' && rawArea ? rawArea : (areas.value[0]?.name || 'Pirkanmaa'))
     const elevation = found?.elevation ?? (typeof locRef === 'object' && locRef !== null ? locRef.elevation : undefined)
+    const accessTier: 'public' | 'field_pass' =
+      found?.accessTier === 'field_pass' ||
+      (typeof locRef === 'object' && locRef !== null && (locRef.accessTier === 'field_pass' || locRef.access_tier === 'field_pass'))
+        ? 'field_pass'
+        : 'public'
 
     return {
       id: found?.id || refId,
@@ -76,7 +81,8 @@ function resolveDispatchLocations(dispatch: Dispatch): Array<{ id: string; slug:
       name,
       category,
       areaName,
-      elevation
+      elevation,
+      accessTier
     }
   })
 }
@@ -103,6 +109,7 @@ const enrichedDispatches = computed(() => {
       const dateLabel = formatDispatchDateRange(d.startDate, d.endDate, d.publishedAt)
       const readTime = calculateReadTime(d.content?.length ? d.content : d.excerpt)
       const loadoutTitle = typeof d.loadout === 'object' && d.loadout !== null ? d.loadout.title : undefined
+      const isFieldPass = resolvedLocs.some(loc => loc.accessTier === 'field_pass')
 
       return {
         ...d,
@@ -113,7 +120,8 @@ const enrichedDispatches = computed(() => {
         primaryArea,
         dateLabel,
         readTime,
-        loadoutTitle
+        loadoutTitle,
+        isFieldPass
       }
     })
 })
@@ -219,7 +227,7 @@ function openDispatch(dispatch: { slug: string; id: string }) {
         <article
           v-for="(dispatch, idx) in filteredDispatches"
           :key="dispatch.id"
-          :class="['ledger-card', { 'ledger-card--video': dispatch.isVideo }]"
+          :class="['ledger-card', { 'ledger-card--video': dispatch.isVideo, 'field-pass-card': dispatch.isFieldPass }]"
           @click="openDispatch(dispatch)"
         >
           <!-- Card Thumbnail Hero -->
@@ -234,6 +242,10 @@ function openDispatch(dispatch: { slug: string; id: string }) {
             </div>
             <div v-if="dispatch.isVideo" class="hero-play-emblem" aria-hidden="true">
               <span class="material-symbols-outlined" style="font-size: 24px;">play_arrow</span>
+            </div>
+            <div v-if="dispatch.isFieldPass" class="hero-field-pass-seal font-mono">
+              <span class="material-symbols-outlined seal-icon" aria-hidden="true">verified</span>
+              <span>FIELD PASS // QUIET</span>
             </div>
           </div>
 
@@ -262,7 +274,7 @@ function openDispatch(dispatch: { slug: string; id: string }) {
               <span
                 v-for="loc in dispatch.resolvedLocs.slice(0, 4)"
                 :key="loc.id"
-                class="tag-pill font-mono"
+                :class="['tag-pill font-mono', { 'quiet-pill': loc.accessTier === 'field_pass' }]"
               >
                 <span class="material-symbols-outlined tag-icon">{{ getCategoryIcon(loc.category) }}</span>
                 {{ loc.name }}
@@ -440,6 +452,39 @@ function openDispatch(dispatch: { slug: string; id: string }) {
   transform: translateY(-2px);
   border-color: var(--color-secondary);
   box-shadow: 0 8px 24px rgba(27, 46, 36, 0.14);
+}
+
+.ledger-card.field-pass-card {
+  background-color: #fffbf0;
+  border-color: rgba(212, 163, 56, 0.62);
+  border-top: 3px solid #d4a338;
+  box-shadow: 0 6px 20px rgba(140, 102, 20, 0.12);
+}
+
+.hero-field-pass-seal {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background-color: rgba(27, 46, 36, 0.92);
+  border: 1px solid #d4a338;
+  color: #f5d27a;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.hero-field-pass-seal .seal-icon {
+  font-size: 12px;
+}
+
+.tag-pill.quiet-pill {
+  background-color: rgba(212, 163, 56, 0.16);
+  border-color: rgba(212, 163, 56, 0.55);
 }
 
 .card-hero-wrap {

@@ -740,6 +740,11 @@ const filteredWaypoints = computed(() => {
   )
 })
 
+const quietWaypointsCount = computed(() => {
+  if (!hasFieldPass.value) return 0
+  return filteredWaypoints.value.filter(wp => wp.isFieldPass).length
+})
+
 // Selected Note Details
 const selectedNote = computed(() => {
   return fieldNotes.value.find(n => n.id === selectedNoteId.value || n.slug === selectedNoteId.value) || fieldNotes.value[0] || null
@@ -1015,6 +1020,18 @@ function showNotification(msg: string) {
       <MapControls :active-layer="activeLayer" :is-locating="isLocating" @zoom-in="handleZoomIn"
         @zoom-out="handleZoomOut" @locate="handleLocate" @toggle-layer="handleToggleLayer" />
 
+      <!-- Unlocked Field Pass Map Legend Key (identifies gold-halo quiet pins) -->
+      <div
+        v-if="hasFieldPass && quietWaypointsCount > 0 && !inspectedRoute"
+        class="quiet-map-key font-mono"
+        title="Pins ringed in burnished brass mark quiet Field Pass locations"
+      >
+        <span class="key-brass-seal" aria-hidden="true">
+          <span class="key-brass-star" />
+        </span>
+        <span>{{ quietWaypointsCount }} QUIET {{ quietWaypointsCount === 1 ? 'PIN' : 'PINS' }}</span>
+      </div>
+
       <!-- Live Toast Notification Banner -->
       <Transition name="fade">
         <div v-if="notificationMessage" class="toast-notification font-mono">
@@ -1090,6 +1107,49 @@ function showNotification(msg: string) {
   right: 0;
   overflow: hidden;
   background-color: #e8e2d4;
+}
+
+/* UNLOCKED QUIET PIN MAP LEGEND KEY */
+.quiet-map-key {
+  position: absolute;
+  top: 48px;
+  left: 12px;
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 9999px;
+  background-color: rgba(27, 46, 36, 0.9);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.5px solid #d4a338;
+  box-shadow: 0 3px 12px rgba(6, 25, 16, 0.28);
+  color: #f5d27a;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  pointer-events: auto;
+}
+
+.key-brass-seal {
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  background-color: #d4a338;
+  border: 1px solid #fef9ed;
+  box-shadow: 0 0 0 2px rgba(212, 163, 56, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.key-brass-star {
+  width: 5px;
+  height: 5px;
+  background-color: #1b2e24;
+  transform: rotate(45deg);
 }
 
 /* TOAST NOTIFICATION */

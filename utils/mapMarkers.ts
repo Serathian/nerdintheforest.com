@@ -22,6 +22,9 @@ export interface MarkerStyle {
 
 const PARCHMENT = '#fef9ed'
 const BEACON = '#d9531e'
+const BRASS = '#d4a338'
+const BRASS_HALO = 'rgba(212, 163, 56, 0.36)'
+const PINE_INK = '#1b2e24'
 
 export const MARKER_IMAGE_PREFIX = 'nitf-marker-'
 
@@ -78,34 +81,38 @@ export function getMarkerStyle(type?: string): MarkerStyle {
   return MARKER_STYLES[(type || '').toLowerCase()] ?? FALLBACK_STYLE
 }
 
-export function markerImageId(type: string, selected: boolean): string {
-  return `${MARKER_IMAGE_PREFIX}${type}${selected ? '-selected' : ''}`
+export function markerImageId(type: string, selected: boolean, isFieldPass = false): string {
+  return `${MARKER_IMAGE_PREFIX}${type}${isFieldPass ? '-fp' : ''}${selected ? '-selected' : ''}`
 }
 
 /** Parses an image id produced by `markerImageId`; returns null for foreign ids. */
-export function parseMarkerImageId(id: string): { type: string; selected: boolean } | null {
+export function parseMarkerImageId(id: string): { type: string; selected: boolean; isFieldPass: boolean } | null {
   if (!id.startsWith(MARKER_IMAGE_PREFIX)) return null
-  const rest = id.slice(MARKER_IMAGE_PREFIX.length)
+  let rest = id.slice(MARKER_IMAGE_PREFIX.length)
   const selected = rest.endsWith('-selected')
-  const type = selected ? rest.slice(0, -'-selected'.length) : rest
-  return { type, selected }
+  if (selected) rest = rest.slice(0, -'-selected'.length)
+  const isFieldPass = rest.endsWith('-fp')
+  if (isFieldPass) rest = rest.slice(0, -'-fp'.length)
+  return { type: rest, selected, isFieldPass }
 }
 
 /**
  * Draws a category marker. For 'pin' shapes the image's bottom-centre is the pin tip
  * (use `icon-anchor: 'bottom'`); 'sign' shapes are centred (use `icon-anchor: 'center'`).
+ * Field Pass locations receive a luminous burnished-brass halo, gilded outline, and corner crest seal.
  */
 export function createMarkerImage(
   type: string,
   selected: boolean,
-  pixelRatio = 2
+  pixelRatio = 2,
+  isFieldPass = false
 ): { width: number; height: number; data: Uint8ClampedArray } | null {
   if (typeof document === 'undefined') return null
 
   const style = getMarkerStyle(type)
   const isSign = style.shape === 'sign'
   const r = selected ? 17 : isSign ? 12 : 14 // head radius / sign half-size (logical px)
-  const pad = 5 // room for stroke + drop shadow
+  const pad = isFieldPass ? 8 : 5 // room for stroke, brass halo / crest badge, and drop shadow
   const cx = r + pad
   const cy = r + pad
   const tipY = cy + r * Math.SQRT2 // tangent point at 45° meets here
@@ -130,6 +137,16 @@ export function createMarkerImage(
     pin.closePath()
   }
 
+  // Luminous burnished-brass outer aura for unlocked Field Pass quiet markers
+  if (isFieldPass) {
+    ctx.save()
+    ctx.lineJoin = 'round'
+    ctx.strokeStyle = BRASS_HALO
+    ctx.lineWidth = selected ? 7.5 : 6.5
+    ctx.stroke(pin)
+    ctx.restore()
+  }
+
   // Body with soft drop shadow
   ctx.save()
   ctx.shadowColor = 'rgba(6, 25, 16, 0.4)'
@@ -139,11 +156,22 @@ export function createMarkerImage(
   ctx.fill(pin)
   ctx.restore()
 
-  // Outline — beacon orange when selected, parchment otherwise
+  // Outline — beacon orange when selected, burnished brass for quiet Field Pass pins, parchment otherwise
   ctx.lineJoin = 'round'
-  ctx.lineWidth = selected ? 3 : 2
-  ctx.strokeStyle = selected ? BEACON : PARCHMENT
+  ctx.lineWidth = selected ? 3 : isFieldPass ? 2.5 : 2
+  ctx.strokeStyle = selected ? BEACON : isFieldPass ? BRASS : PARCHMENT
   ctx.stroke(pin)
+
+  // Secondary inner brass rim when a Field Pass pin is selected so both beacon focus and quiet identity remain clear
+  if (isFieldPass && selected && !isSign) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.arc(cx, cy, r - 2.2, 0, Math.PI * 2)
+    ctx.strokeStyle = BRASS
+    ctx.lineWidth = 1.25
+    ctx.stroke()
+    ctx.restore()
+  }
 
   // Category glyph centred in the pin head
   const iconSize = r * 1.15
@@ -153,6 +181,38 @@ export function createMarkerImage(
   ctx.fillStyle = style.glyph
   ctx.fill(new Path2D(style.icon))
   ctx.restore()
+
+  // Top-right burnished brass crest badge with 4-point star seal on quiet Field Pass markers
+  if (isFieldPass) {
+    const bx = cx + r * 0.72
+    const by = cy - r * 0.72
+    const br = selected ? 6.2 : 5.4
+
+    ctx.save()
+    ctx.beginPath()
+    ctx.arc(bx, by, br, 0, Math.PI * 2)
+    ctx.fillStyle = BRASS
+    ctx.fill()
+    ctx.lineWidth = 1.4
+    ctx.strokeStyle = PINE_INK
+    ctx.stroke()
+
+    const sr = br * 0.62
+    const si = sr * 0.34
+    ctx.beginPath()
+    ctx.moveTo(bx, by - sr)
+    ctx.lineTo(bx + si, by - si)
+    ctx.lineTo(bx + sr, by)
+    ctx.lineTo(bx + si, by + si)
+    ctx.lineTo(bx, by + sr)
+    ctx.lineTo(bx - si, by + si)
+    ctx.lineTo(bx - sr, by)
+    ctx.lineTo(bx - si, by - si)
+    ctx.closePath()
+    ctx.fillStyle = PINE_INK
+    ctx.fill()
+    ctx.restore()
+  }
 
   const img = ctx.getImageData(0, 0, canvas.width, canvas.height)
   return { width: img.width, height: img.height, data: img.data }

@@ -542,10 +542,12 @@ describe('useNitfCms Composable & Data Transformers', () => {
     // Chained async calls: fetchWaypoints() awaits fetchAreas() before fetching /nitf_locations
     const wpResult = await fetchWaypoints()
     expect(wpResult.docs).toHaveLength(1)
+    expect(wpResult.docs[0].isFieldPass).toBe(true)
 
     // Subsequent post-await fetchLocationBySlug() -> awaits fetchPosts()
     const loc = await fetchLocationBySlug('pirkanmaa-quiet-ridge')
     expect(loc?.slug).toBe('pirkanmaa-quiet-ridge')
+    expect(loc?.accessTier).toBe('field_pass')
 
     // Subsequent post-await fetchDispatchBySlug()
     const dispatch = await fetchDispatchBySlug('quiet-ridge-bivouac')

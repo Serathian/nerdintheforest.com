@@ -25,6 +25,7 @@ export interface LinkedDispatch {
   heroImage?: string
   content?: string[]
   hasGpxFile?: boolean
+  isFieldPass?: boolean
 }
 
 export interface FieldNote {
@@ -51,6 +52,7 @@ export interface FieldNote {
   distanceKm?: number
   category?: 'SHELTER' | 'HEARTH' | 'SPRINGHEAD' | 'SUMMIT' | 'VIEWPOINT' | 'TRAILHEAD' | string
   accessTier?: 'public' | 'field_pass'
+  isFieldPass?: boolean
   slug?: string
   date?: string
   readTime?: string

@@ -55,7 +55,7 @@ function copyShareUrl() {
 
       <!-- Scrollable Editorial Story -->
       <main class="reader-content-scroll">
-        <article class="reader-article">
+        <article :class="['reader-article', { 'field-pass-edition': note.isFieldPass || note.accessTier === 'field_pass' }]">
           <!-- Hero Image Banner -->
           <div class="reader-hero">
             <img
@@ -64,6 +64,10 @@ function copyShareUrl() {
               class="reader-hero-img"
             />
             <div class="reader-hero-overlay" />
+            <div v-if="note.isFieldPass || note.accessTier === 'field_pass'" class="reader-fp-seal font-mono">
+              <span class="material-symbols-outlined text-[12px]" aria-hidden="true">verified</span>
+              <span>FIELD PASS // QUIET EDITION</span>
+            </div>
             <div v-if="note.area || note.elevation" class="reader-hero-stamp font-mono">
               <span v-if="note.area">{{ note.area }}</span>
               <span v-if="note.area && note.elevation">•</span>
@@ -255,6 +259,28 @@ function copyShareUrl() {
   max-width: 680px;
   margin: 0 auto;
   padding-bottom: 80px;
+}
+
+.reader-article.field-pass-edition {
+  border-top: 3.5px solid #d4a338;
+  background-color: #fffdf8;
+}
+
+.reader-fp-seal {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background-color: rgba(27, 46, 36, 0.92);
+  border: 1px solid #d4a338;
+  color: #f5d27a;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
 }
 
 /* HERO BANNER */

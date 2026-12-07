@@ -34,6 +34,7 @@ const emit = defineEmits<{
         :date="note.date"
         :visited-count="note.visitedCount"
         :amenities="note.amenities"
+        :is-field-pass="Boolean(note.isFieldPass || note.accessTier === 'field_pass')"
         :active="note.id === selectedId"
         @click="emit('select-location', note.id)"
       />
