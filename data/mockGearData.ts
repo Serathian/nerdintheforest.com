@@ -9,7 +9,7 @@ import type {
   LoadoutSeason,
   LoadoutItemStatus
 } from '../types/models'
-import { calculateReadTime, formatWeight, calculateLoadoutStats } from '../utils/formatters'
+import { calculateReadTime, formatWeight, calculateLoadoutStats, doesExtraItemApplyToSeason, getMatchingSeasonalGearEntries } from '../utils/formatters'
 
 // Re-export model types
 export type {
@@ -434,6 +434,7 @@ export interface GearSetMemberView {
   insightIds?: string[]
   loadouts?: GearItemLoadoutRef[]
   isExtraItem?: boolean
+  seasons?: LoadoutSeason[]
   productUrl?: string
   affiliateUrl?: string
   merchantName?: string
@@ -465,6 +466,8 @@ export interface LoadoutCategoryItem {
   members?: GearSetMemberView[]
   totalSetItemsCount?: number
   hasMixedStatus?: boolean
+  hasSeasonalItems?: boolean
+  activeSeasonVariant?: LoadoutSeason
 }
 
 export interface LoadoutCategory {
@@ -534,30 +537,71 @@ function getSetMemberId(ref: ModelGearItem | string | null | undefined): string 
   return str || null
 }
 
-function getDeduplicatedSetDefinitionIds(set: GearSet): string[] {
-  const seen = new Set<string>()
-  const ids: string[] = []
-  for (const ref of set.items || []) {
-    const id = getSetMemberId(ref)
-    if (id && !seen.has(id)) {
-      seen.add(id)
-      ids.push(id)
-    }
-  }
-  return ids
+interface ScopedSetMemberEntry {
+  id: string
+  ref: ModelGearItem | string
+  seasons?: LoadoutSeason[]
+  note?: string
 }
 
-function getValidExtraItems(set: GearSet) {
+function getScopedSetMemberEntries(set: GearSet, season?: LoadoutSeason): ScopedSetMemberEntry[] {
+  const byId = new Map<string, ScopedSetMemberEntry>()
+  const coreIds = new Set<string>()
+  const orderedIds: string[] = []
+
+  for (const ref of set.items || []) {
+    const id = getSetMemberId(ref)
+    if (!id || coreIds.has(id)) continue
+    coreIds.add(id)
+    orderedIds.push(id)
+    byId.set(id, { id, ref })
+  }
+
+  for (const seasonalEntry of getMatchingSeasonalGearEntries(set, season)) {
+    const id = getSetMemberId(seasonalEntry.item)
+    if (!id || coreIds.has(id)) continue
+
+    const existing = byId.get(id)
+    if (existing) {
+      const mergedSeasons = [...(existing.seasons || [])]
+      for (const s of seasonalEntry.seasons) {
+        if (!mergedSeasons.includes(s)) mergedSeasons.push(s)
+      }
+      existing.seasons = mergedSeasons
+      if (!existing.note && seasonalEntry.note) {
+        existing.note = seasonalEntry.note
+      }
+      continue
+    }
+
+    orderedIds.push(id)
+    byId.set(id, {
+      id,
+      ref: seasonalEntry.item,
+      seasons: [...seasonalEntry.seasons],
+      note: seasonalEntry.note
+    })
+  }
+
+  return orderedIds.map(id => byId.get(id)!)
+}
+
+function getDeduplicatedSetDefinitionIds(set: GearSet, season?: LoadoutSeason): string[] {
+  return getScopedSetMemberEntries(set, season).map(e => e.id)
+}
+
+function getValidExtraItems(set: GearSet, season?: LoadoutSeason) {
   return (set.extraItems || []).filter(
-    e => e && typeof e.name === 'string' && e.name.trim().length > 0
+    e => e && typeof e.name === 'string' && e.name.trim().length > 0 && doesExtraItemApplyToSeason(e, season)
   )
 }
 
 function buildExtraMemberViews(
   set: GearSet,
-  status: GearSetMemberView['status']
+  status: GearSetMemberView['status'],
+  season?: LoadoutSeason
 ): GearSetMemberView[] {
-  return getValidExtraItems(set).map((extra, idx) => {
+  return getValidExtraItems(set, season).map((extra, idx) => {
     const grams = Number(extra.weightGrams) || 0
     return {
       id: `extra-${set.id}-${extra.id || idx}`,
@@ -568,7 +612,8 @@ function buildExtraMemberViews(
       weightGrams: grams,
       note: extra.note || '',
       category: 'ACCESSORY',
-      isExtraItem: true
+      isExtraItem: true,
+      ...(Array.isArray(extra.seasons) && extra.seasons.length > 0 ? { seasons: extra.seasons } : {})
     }
   })
 }
@@ -596,8 +641,9 @@ export function getMatchingLoadoutsForItem(
       if (!setEntry || !setEntry.gearSet) return false
       const resolvedSet = resolveGearSetRef(setEntry.gearSet, gearSets)
       if (!resolvedSet) return false
-      return (resolvedSet.items || []).some(memberRef => {
-        if (!memberRef) return false
+      const effectiveSeason = setEntry.seasonVariant || loadout.season
+      return getScopedSetMemberEntries(resolvedSet, effectiveSeason).some(entry => {
+        const memberRef = entry.ref
         if (typeof memberRef === 'object') {
           const m = memberRef as ModelGearItem
           return String(m.id) === itemIdStr || (!!itemNameLower && m.name?.toLowerCase() === itemNameLower)
@@ -638,41 +684,55 @@ export function convertGearItemsToCategories(
     itemsById.set(String(item.id), item)
   })
 
-  // Resolve and deduplicate set members; omit empty sets
-  const resolvedSets: Array<{ set: GearSet; members: ModelGearItem[] }> = []
+  // Resolve and deduplicate set members (core + all seasonal entries); omit empty sets
+  const resolvedSets: Array<{
+    set: GearSet
+    members: ModelGearItem[]
+    metaByItemId: Map<string, { seasons?: LoadoutSeason[]; note?: string }>
+  }> = []
   const groupedItemIds = new Set<string>()
 
   gearSets.forEach(set => {
     if (!set) return
-    const seenMemberIds = new Set<string>()
     const resolvedMembers: ModelGearItem[] = []
+    const metaByItemId = new Map<string, { seasons?: LoadoutSeason[]; note?: string }>()
 
-    for (const ref of set.items || []) {
-      if (!ref) continue
+    for (const scoped of getScopedSetMemberEntries(set)) {
       let resolved: ModelGearItem | undefined
-      if (typeof ref === 'object') {
-        resolved = itemsById.get(String(ref.id)) || (ref as ModelGearItem)
+      if (typeof scoped.ref === 'object') {
+        resolved = itemsById.get(String(scoped.ref.id)) || (scoped.ref as ModelGearItem)
       } else {
-        resolved = itemsById.get(String(ref))
+        resolved = itemsById.get(String(scoped.ref))
       }
       if (!resolved) continue
       const memberId = String(resolved.id)
-      if (seenMemberIds.has(memberId)) continue
-      seenMemberIds.add(memberId)
       resolvedMembers.push(resolved)
+      metaByItemId.set(memberId, {
+        seasons: scoped.seasons,
+        note: scoped.note
+      })
     }
 
     if (resolvedMembers.length === 0 && getValidExtraItems(set).length === 0) return
 
     resolvedMembers.forEach(m => groupedItemIds.add(String(m.id)))
-    resolvedSets.push({ set, members: resolvedMembers })
+    resolvedSets.push({ set, members: resolvedMembers, metaByItemId })
   })
 
-  const buildSetCategoryItem = (set: GearSet, members: ModelGearItem[]): LoadoutCategoryItem => {
+  const buildSetCategoryItem = (
+    set: GearSet,
+    members: ModelGearItem[],
+    metaByItemId: Map<string, { seasons?: LoadoutSeason[]; note?: string }>
+  ): LoadoutCategoryItem => {
     const catName = CATEGORY_NAMES[set.category] || 'MISC'
     const trackedMemberViews: GearSetMemberView[] = members.map(member => {
       const matchingReviews = getMatchingReviewsForItem(member, reviews)
       const matchingLoadouts = getMatchingLoadoutsForItem(member, loadouts, gearSets)
+      const seasonalMeta = metaByItemId.get(String(member.id))
+      const seasonalNote = seasonalMeta?.note
+      const combinedNote = seasonalNote
+        ? (member.notes ? `${seasonalNote} — ${member.notes}` : seasonalNote)
+        : (member.notes || '')
       return {
         id: String(member.id),
         name: member.name,
@@ -681,12 +741,13 @@ export function convertGearItemsToCategories(
         status: matchingLoadouts.length > 0 ? 'PACKED' : '',
         weight: formatWeight(member.weightGrams),
         weightGrams: member.weightGrams,
-        note: member.notes || '',
+        note: combinedNote,
         category: CATEGORY_NAMES[member.category] || 'MISC',
         categoryKey: member.category,
         insightId: matchingReviews[0]?.id,
         insightIds: matchingReviews.map(r => r.id),
         loadouts: matchingLoadouts,
+        ...(seasonalMeta?.seasons && seasonalMeta.seasons.length > 0 ? { seasons: seasonalMeta.seasons } : {}),
         ...pickGearLinkFields(member)
       }
     })
@@ -715,12 +776,14 @@ export function convertGearItemsToCategories(
     const extraMemberViews = buildExtraMemberViews(set, setLoadouts.length > 0 ? 'PACKED' : '')
     const memberViews = [...trackedMemberViews, ...extraMemberViews]
     const totalWeightGrams = memberViews.reduce((sum, m) => sum + (Number(m.weightGrams) || 0), 0)
+    const hasSeasonalItems = memberViews.some(m => Array.isArray(m.seasons) && m.seasons.length > 0)
 
     return {
       id: `set-${set.id}`,
       setId: String(set.id),
       setSlug: set.slug,
       isSet: true,
+      hasSeasonalItems,
       name: set.name,
       spec: set.specNote || `${memberViews.length}-piece kit • ${memberViews.map(m => m.name).join(', ')}`,
       status: setLoadouts.length > 0 ? 'PACKED' : '',
@@ -750,11 +813,11 @@ export function convertGearItemsToCategories(
   items.forEach(item => {
     const itemId = String(item.id)
     if (groupedItemIds.has(itemId)) {
-      resolvedSets.forEach(({ set, members }) => {
+      resolvedSets.forEach(({ set, members, metaByItemId }) => {
         if (emittedSetIds.has(String(set.id))) return
         if (set.category === item.category && members.some(m => String(m.id) === itemId)) {
           emittedSetIds.add(String(set.id))
-          pushToCategory(CATEGORY_NAMES[set.category] || 'MISC', buildSetCategoryItem(set, members))
+          pushToCategory(CATEGORY_NAMES[set.category] || 'MISC', buildSetCategoryItem(set, members, metaByItemId))
         }
       })
       return
@@ -782,10 +845,10 @@ export function convertGearItemsToCategories(
   })
 
   // Emit any remaining non-empty sets (e.g. cross-category sets whose set.category had no items or embedded items only)
-  resolvedSets.forEach(({ set, members }) => {
+  resolvedSets.forEach(({ set, members, metaByItemId }) => {
     if (emittedSetIds.has(String(set.id))) return
     emittedSetIds.add(String(set.id))
-    pushToCategory(CATEGORY_NAMES[set.category] || 'MISC', buildSetCategoryItem(set, members))
+    pushToCategory(CATEGORY_NAMES[set.category] || 'MISC', buildSetCategoryItem(set, members, metaByItemId))
   })
 
   return Array.from(catMap.entries()).map(([name, catItems]) => ({ name, items: catItems }))
@@ -817,9 +880,11 @@ export function convertLoadoutToKit(
     status: LoadoutItemStatus
     customNote?: string
     explicitSetId?: string
+    seasons?: LoadoutSeason[]
   }
   const carriedByItemId = new Map<string, CarriedItemEntry>()
   const explicitSetStatusById = new Map<string, LoadoutItemStatus>()
+  const explicitSetSeasonById = new Map<string, LoadoutSeason>()
 
   for (const setEntry of loadout.gearSets || []) {
     if (!setEntry || !setEntry.gearSet) continue
@@ -828,17 +893,20 @@ export function convertLoadoutToKit(
     registerSet(resolvedSet)
 
     const setId = String(resolvedSet.id)
+    const effectiveSeason = setEntry.seasonVariant || loadout.season
     explicitSetStatusById.set(setId, (setEntry.status || 'packed') as LoadoutItemStatus)
-    for (const memberRef of resolvedSet.items || []) {
-      if (!memberRef || typeof memberRef !== 'object') continue
-      const item = memberRef as ModelGearItem
+    explicitSetSeasonById.set(setId, effectiveSeason)
+    for (const scoped of getScopedSetMemberEntries(resolvedSet, effectiveSeason)) {
+      if (!scoped.ref || typeof scoped.ref !== 'object') continue
+      const item = scoped.ref as ModelGearItem
       const itemId = String(item.id)
       if (!carriedByItemId.has(itemId)) {
         carriedByItemId.set(itemId, {
           item,
           status: (setEntry.status || 'packed') as LoadoutItemStatus,
-          customNote: setEntry.customNote,
-          explicitSetId: setId
+          customNote: setEntry.customNote || scoped.note,
+          explicitSetId: setId,
+          ...(scoped.seasons ? { seasons: scoped.seasons } : {})
         })
       }
     }
@@ -853,13 +921,15 @@ export function convertLoadoutToKit(
       item,
       status: (entry.status || 'packed') as LoadoutItemStatus,
       customNote: entry.customNote !== undefined ? entry.customNote : existing?.customNote,
-      explicitSetId: existing?.explicitSetId
+      explicitSetId: existing?.explicitSetId,
+      ...(existing?.seasons ? { seasons: existing.seasons } : {})
     })
   }
 
-  // Precompute set membership metadata for deterministic multi-set resolution
+  // Precompute set membership metadata for deterministic multi-set resolution (scoped to effective set season)
   const setMeta = orderedSets.map(set => {
-    const defIds = getDeduplicatedSetDefinitionIds(set)
+    const effectiveSeason = explicitSetSeasonById.get(String(set.id)) || loadout.season
+    const defIds = getDeduplicatedSetDefinitionIds(set, effectiveSeason)
     const defIdSet = new Set(defIds)
     let carriedCount = 0
     carriedByItemId.forEach((_, itemId) => {
@@ -911,10 +981,11 @@ export function convertLoadoutToKit(
     }
   })
 
-  // Ensure explicitly attached sets that contain only extraItems still render
+  // Ensure explicitly attached sets that contain only seasonal/extraItems for this season still render
   explicitSetStatusById.forEach((_, setId) => {
     const resolvedSet = availableSetsById.get(setId)
-    if (resolvedSet && getValidExtraItems(resolvedSet).length > 0 && !carriedMembersBySetId.has(setId)) {
+    const effectiveSeason = explicitSetSeasonById.get(setId) || loadout.season
+    if (resolvedSet && getValidExtraItems(resolvedSet, effectiveSeason).length > 0 && !carriedMembersBySetId.has(setId)) {
       carriedMembersBySetId.set(setId, new Map())
     }
   })
@@ -935,7 +1006,10 @@ export function convertLoadoutToKit(
     emittedSetIds.add(setId)
 
     const resolvedSet = availableSetsById.get(setId)!
-    const defIds = getDeduplicatedSetDefinitionIds(resolvedSet)
+    const effectiveSeason = explicitSetSeasonById.get(setId) || loadout.season
+    const scopedEntries = getScopedSetMemberEntries(resolvedSet, effectiveSeason)
+    const defIds = scopedEntries.map(e => e.id)
+    const seasonalById = new Map(scopedEntries.map(e => [e.id, e]))
     const carriedMap = carriedMembersBySetId.get(setId) || new Map<string, CarriedItemEntry>()
 
     const trackedMemberViews: GearSetMemberView[] = []
@@ -944,6 +1018,8 @@ export function convertLoadoutToKit(
       if (!mEntry) return
       const mItem = mEntry.item
       const matchingReviews = getMatchingReviewsForItem(mItem, reviews)
+      const seasonalInfo = seasonalById.get(defId)
+      const seasons = mEntry.seasons || seasonalInfo?.seasons
       trackedMemberViews.push({
         id: String(mItem.id),
         name: mItem.name,
@@ -952,11 +1028,12 @@ export function convertLoadoutToKit(
         status: (mEntry.status || 'packed').toUpperCase() as GearSetMemberView['status'],
         weight: formatWeight(mItem.weightGrams),
         weightGrams: mItem.weightGrams,
-        note: mEntry.customNote || mItem.notes || '',
+        note: mEntry.customNote || seasonalInfo?.note || mItem.notes || '',
         category: CATEGORY_NAMES[mItem.category] || 'MISC',
         categoryKey: mItem.category,
         insightId: matchingReviews[0]?.id,
         insightIds: matchingReviews.map(r => r.id),
+        ...(seasons && seasons.length > 0 ? { seasons } : {}),
         ...pickGearLinkFields(mItem)
       })
     })
@@ -979,6 +1056,7 @@ export function convertLoadoutToKit(
         categoryKey: mItem.category,
         insightId: matchingReviews[0]?.id,
         insightIds: matchingReviews.map(r => r.id),
+        ...(mEntry.seasons && mEntry.seasons.length > 0 ? { seasons: mEntry.seasons } : {}),
         ...pickGearLinkFields(mItem)
       })
     })
@@ -991,16 +1069,21 @@ export function convertLoadoutToKit(
       ? 'PACKED'
       : (trackedMemberViews[0]?.status || fallbackStatus)
 
-    const extraMemberViews = buildExtraMemberViews(resolvedSet, setStatus)
+    const extraMemberViews = buildExtraMemberViews(resolvedSet, setStatus, effectiveSeason)
     const memberViews = [...trackedMemberViews, ...extraMemberViews]
     const carriedWeightGrams = memberViews.reduce((sum, m) => sum + (Number(m.weightGrams) || 0), 0)
     const setCatName = CATEGORY_NAMES[resolvedSet.category] || 'MISC'
+    const hasSeasonalItems =
+      Boolean(resolvedSet.seasonalItems && resolvedSet.seasonalItems.length > 0) ||
+      Boolean(resolvedSet.extraItems?.some(e => Array.isArray(e.seasons) && e.seasons.length > 0))
 
     pushToCategory(setCatName, {
       id: `set-${resolvedSet.id}`,
       setId: String(resolvedSet.id),
       setSlug: resolvedSet.slug,
       isSet: true,
+      hasSeasonalItems,
+      ...(hasSeasonalItems ? { activeSeasonVariant: effectiveSeason } : {}),
       name: resolvedSet.name,
       spec: resolvedSet.specNote || `${memberViews.length}-piece kit • ${memberViews.map(m => m.name).join(', ')}`,
       status: setStatus,

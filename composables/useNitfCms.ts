@@ -20,6 +20,7 @@ import type {
   LocationCategory,
   GearItem,
   GearSet,
+  GearSetSeasonalItem,
   GearSetExtraItem,
   GearReview,
   Loadout,
@@ -397,21 +398,59 @@ export function transformCmsGearItem(doc: any): GearItem {
   }
 }
 
+const VALID_SEASONS = new Set<LoadoutSeason>(['spring', 'summer', 'autumn', 'winter'])
+
+function normalizeSeasonList(raw: unknown): LoadoutSeason[] {
+  if (!Array.isArray(raw)) return []
+  const out: LoadoutSeason[] = []
+  for (const val of raw) {
+    if (typeof val !== 'string') continue
+    const normalized = val.trim().toLowerCase() as LoadoutSeason
+    if (VALID_SEASONS.has(normalized) && !out.includes(normalized)) {
+      out.push(normalized)
+    }
+  }
+  return out
+}
+
 /**
  * Transforms a raw Payload CMS GearSet doc into the client GearSet interface
  */
 export function transformCmsGearSet(doc: any, knownItems: GearItem[] = []): GearSet {
+  const resolveGearItemRef = (el: any): GearItem | string | null => {
+    if (el == null || el === '') return null
+    if (typeof el === 'object') {
+      return transformCmsGearItem(el)
+    }
+    const rawId = String(el)
+    return knownItems.find(i => String(i.id) === rawId) || rawId
+  }
+
   const rawItems = Array.isArray(doc.items) ? doc.items : []
   const resolvedItems = rawItems
-    .map((el: any): GearItem | string | null => {
-      if (el == null || el === '') return null
-      if (typeof el === 'object') {
-        return transformCmsGearItem(el)
-      }
-      const rawId = String(el)
-      return knownItems.find(i => String(i.id) === rawId) || rawId
-    })
+    .map(resolveGearItemRef)
     .filter((item): item is GearItem | string => item !== null)
+
+  const rawSeasonalItems = Array.isArray(doc.seasonal_items)
+    ? doc.seasonal_items
+    : Array.isArray(doc.seasonalItems)
+      ? doc.seasonalItems
+      : []
+
+  const seasonalItems: GearSetSeasonalItem[] = rawSeasonalItems
+    .map((entry: any): GearSetSeasonalItem | null => {
+      if (!entry) return null
+      const seasons = normalizeSeasonList(entry.seasons)
+      const resolved = resolveGearItemRef(entry.item)
+      if (!resolved || seasons.length === 0) return null
+      return {
+        id: entry.id != null ? String(entry.id) : undefined,
+        seasons,
+        item: resolved,
+        note: typeof entry.note === 'string' && entry.note.trim() ? entry.note.trim() : undefined
+      }
+    })
+    .filter((entry): entry is GearSetSeasonalItem => entry !== null)
 
   const rawExtraItems = Array.isArray(doc.extra_items)
     ? doc.extra_items
@@ -426,11 +465,13 @@ export function transformCmsGearSet(doc: any, knownItems: GearItem[] = []): Gear
       const parsedWeight = rawWeight != null && rawWeight !== '' && !Number.isNaN(Number(rawWeight))
         ? Number(rawWeight)
         : undefined
+      const seasons = normalizeSeasonList(entry.seasons)
       return {
         id: entry.id != null ? String(entry.id) : undefined,
         name: entry.name.trim(),
         weightGrams: parsedWeight,
         note: typeof entry.note === 'string' && entry.note.trim() ? entry.note.trim() : undefined,
+        ...(seasons.length > 0 ? { seasons } : {})
       }
     })
 
@@ -443,6 +484,7 @@ export function transformCmsGearSet(doc: any, knownItems: GearItem[] = []): Gear
     description: doc.description || doc.notes || undefined,
     image: doc.image?.url || doc.image || undefined,
     items: resolvedItems,
+    ...(seasonalItems.length > 0 ? { seasonalItems } : {}),
     ...(extraItems.length > 0 ? { extraItems } : {})
   }
 }
@@ -535,8 +577,15 @@ export function transformCmsLoadout(
 
       if (!resolvedSet) return null
 
+      const rawVariant = entry.season_variant ?? entry.seasonVariant
+      const normalizedVariant =
+        typeof rawVariant === 'string' && VALID_SEASONS.has(rawVariant.trim().toLowerCase() as LoadoutSeason)
+          ? (rawVariant.trim().toLowerCase() as LoadoutSeason)
+          : undefined
+
       return {
         gearSet: resolvedSet,
+        ...(normalizedVariant ? { seasonVariant: normalizedVariant } : {}),
         status: (entry.status || 'packed') as LoadoutItemStatus,
         customNote: entry.custom_note || entry.customNote || undefined
       }

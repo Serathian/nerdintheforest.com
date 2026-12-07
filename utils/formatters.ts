@@ -1,4 +1,4 @@
-import type { Location, Dispatch, Loadout, LocationAmenity, GearItem, GearSet, LoadoutItemStatus } from '../types/models'
+import type { Location, Dispatch, Loadout, LocationAmenity, GearItem, GearSet, GearSetExtraItem, LoadoutSeason, LoadoutItemStatus } from '../types/models'
 
 /**
  * Derives visit status and count for a location from linked dispatches.
@@ -136,9 +136,22 @@ export function formatDispatchDateRange(startDate?: string, endDate?: string, fa
   return `${sMonth} ${sDay}, ${sYear} – ${eMonth} ${eDay}, ${eYear}`
 }
 
+export function doesExtraItemApplyToSeason(extra: GearSetExtraItem, season?: LoadoutSeason): boolean {
+  if (!season || !Array.isArray(extra.seasons) || extra.seasons.length === 0) return true
+  return extra.seasons.includes(season)
+}
+
+export function getMatchingSeasonalGearEntries(set: GearSet, season?: LoadoutSeason) {
+  return (set.seasonalItems || []).filter(entry => {
+    if (!entry || !entry.item || !Array.isArray(entry.seasons) || entry.seasons.length === 0) return false
+    return season ? entry.seasons.includes(season) : true
+  })
+}
+
 /**
  * Computes base weight (packed + essential) and total carried items for a loadout,
- * deduplicating items across `loadout.gearSets` and `loadout.items` by `gearItem.id`.
+ * deduplicating items across `loadout.gearSets` and `loadout.items` by `gearItem.id`,
+ * while resolving any seasonal conditional items inside attached sets for `loadout.season`.
  */
 export function calculateLoadoutStats(loadout: Loadout, gearSets: GearSet[] = []) {
   const carriedByItemId = new Map<string, { item: GearItem; status: LoadoutItemStatus }>()
@@ -155,21 +168,31 @@ export function calculateLoadoutStats(loadout: Loadout, gearSets: GearSet[] = []
     }
     if (!resolvedSet) continue
 
+    const entryStatus = (setEntry.status || 'packed') as LoadoutItemStatus
+    const effectiveSeason = setEntry.seasonVariant || loadout.season
+
     for (const memberRef of resolvedSet.items || []) {
       if (!memberRef || typeof memberRef !== 'object') continue
       const item = memberRef as GearItem
       const itemId = String(item.id)
       if (!carriedByItemId.has(itemId)) {
-        carriedByItemId.set(itemId, {
-          item,
-          status: (setEntry.status || 'packed') as LoadoutItemStatus
-        })
+        carriedByItemId.set(itemId, { item, status: entryStatus })
+      }
+    }
+
+    for (const seasonalEntry of getMatchingSeasonalGearEntries(resolvedSet, effectiveSeason)) {
+      if (typeof seasonalEntry.item !== 'object') continue
+      const item = seasonalEntry.item as GearItem
+      const itemId = String(item.id)
+      if (!carriedByItemId.has(itemId)) {
+        carriedByItemId.set(itemId, { item, status: entryStatus })
       }
     }
 
     const extraList = Array.isArray(resolvedSet.extraItems) ? resolvedSet.extraItems : []
     extraList.forEach((extra, idx) => {
       if (!extra || typeof extra.name !== 'string' || !extra.name.trim()) return
+      if (!doesExtraItemApplyToSeason(extra, effectiveSeason)) return
       const extraId = `extra-${resolvedSet!.id}-${extra.id || idx}`
       if (!carriedByItemId.has(extraId)) {
         carriedByItemId.set(extraId, {
@@ -180,7 +203,7 @@ export function calculateLoadoutStats(loadout: Loadout, gearSets: GearSet[] = []
             category: resolvedSet!.category,
             weightGrams: Number(extra.weightGrams) || 0,
           },
-          status: (setEntry.status || 'packed') as LoadoutItemStatus
+          status: entryStatus
         })
       }
     })

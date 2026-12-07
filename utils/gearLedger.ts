@@ -1,4 +1,5 @@
-import type { LoadoutCategory, LoadoutCategoryItem, LoadoutKit } from '../data/mockGearData'
+import type { GearSetMemberView, LoadoutCategory, LoadoutCategoryItem, LoadoutKit } from '../data/mockGearData'
+import { formatWeight } from './formatters'
 
 export const LOCKER_CATEGORY_KEYWORDS: Record<string, string[]> = {
   SHELTER: ['tent', 'tents', 'shelter', 'bivy', 'tarp', 'stake', 'peg', 'poles', 'footprint'],
@@ -58,6 +59,7 @@ export function filterLockerCategories(
           m.category,
           m.categoryKey,
           m.status,
+          ...(m.seasons || []),
           ...(m.category ? (LOCKER_CATEGORY_KEYWORDS[m.category] || []) : [])
         ])
 
@@ -175,6 +177,121 @@ export function getSetSectionLabel(item: LoadoutCategoryItem): string {
     return `PACKED FROM SET (${packedCount} OF ${totalCount})`
   }
   return `SET CONTENTS (${packedCount} ${packedCount === 1 ? 'ITEM' : 'ITEMS'})`
+}
+
+export const GEAR_SET_SEASON_FILTERS = [
+  { id: 'all', label: 'All Seasons' },
+  { id: 'spring', label: 'Spring' },
+  { id: 'summer', label: 'Summer' },
+  { id: 'autumn', label: 'Autumn' },
+  { id: 'winter', label: 'Winter' }
+] as const
+
+/**
+ * Returns core items belonging to a gear set regardless of season.
+ */
+export function getCoreSetMembers(item: LoadoutCategoryItem): GearSetMemberView[] {
+  return (item.members || []).filter(m => !Array.isArray(m.seasons) || m.seasons.length === 0)
+}
+
+/**
+ * Returns seasonal conditional members belonging to a gear set, filtered optionally to one active season.
+ */
+export function getSeasonalSetMembers(
+  item: LoadoutCategoryItem,
+  activeSeason: string = 'all'
+): GearSetMemberView[] {
+  const normalized = (activeSeason || 'all').toLowerCase()
+  return (item.members || []).filter(m => {
+    if (!Array.isArray(m.seasons) || m.seasons.length === 0) return false
+    if (normalized === 'all') return true
+    return m.seasons.some(s => s.toLowerCase() === normalized)
+  })
+}
+
+/**
+ * Calculates formatted set weight for either all seasonal variants or one active preview season.
+ */
+export function getSetConfiguredWeightFormatted(
+  item: LoadoutCategoryItem,
+  activeSeason: string = 'all'
+): string {
+  const normalized = (activeSeason || 'all').toLowerCase()
+  if (normalized === 'all') {
+    return item.weight
+  }
+  const activeMembers = [
+    ...getCoreSetMembers(item),
+    ...getSeasonalSetMembers(item, normalized)
+  ]
+  const totalGrams = activeMembers.reduce((sum, m) => sum + (Number(m.weightGrams) || 0), 0)
+  return formatWeight(totalGrams)
+}
+
+/**
+ * Formats a member season key into an uppercase display pill label.
+ */
+export function formatMemberSeasonLabel(season: string): string {
+  return (season || '').trim().toUpperCase()
+}
+
+export interface LockerSetSection {
+  id: string
+  label: string
+  icon: string
+  isSeasonal: boolean
+  members: GearSetMemberView[]
+}
+
+/**
+ * Groups set members into core (all-season) and seasonal-variation sections for Equipment Locker accordions.
+ */
+export function getLockerSetSections(
+  item: LoadoutCategoryItem,
+  activeSeason: string = 'all'
+): LockerSetSection[] {
+  if (!item?.isSet || !Array.isArray(item.members) || item.members.length === 0) {
+    return []
+  }
+  if (!item.hasSeasonalItems) {
+    return [
+      {
+        id: 'all',
+        label: getSetSectionLabel(item),
+        icon: 'layers',
+        isSeasonal: false,
+        members: item.members
+      }
+    ]
+  }
+
+  const normalized = (activeSeason || 'all').toLowerCase()
+  const core = getCoreSetMembers(item)
+  const seasonal = getSeasonalSetMembers(item, normalized)
+  const sections: LockerSetSection[] = []
+
+  if (core.length > 0) {
+    sections.push({
+      id: 'core',
+      label: `CORE KIT (ALL SEASONS • ${core.length})`,
+      icon: 'layers',
+      isSeasonal: false,
+      members: core
+    })
+  }
+
+  if (seasonal.length > 0) {
+    const seasonSuffix = normalized === 'all' ? 'ALL VARIATIONS' : normalized.toUpperCase()
+    sections.push({
+      id: 'seasonal',
+      label: `SEASONAL VARIATIONS (${seasonSuffix} • ${seasonal.length})`,
+      icon: 'calendar_month',
+      isSeasonal: true,
+      members: seasonal
+    })
+  }
+
+  return sections
 }
 
 /**

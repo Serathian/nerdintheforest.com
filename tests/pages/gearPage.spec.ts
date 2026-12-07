@@ -291,7 +291,7 @@ describe('Gear Page Accordion UI Contracts (pages/gear.vue)', () => {
     expect(gearVueSource).toContain('role="region"')
     expect(gearVueSource).toContain('class="set-members-list"')
     expect(gearVueSource).toContain('class="set-member-row"')
-    expect(gearVueSource).toContain('VIEW IN EQUIPMENT LOCKER')
+    expect(gearVueSource).not.toContain('VIEW IN EQUIPMENT LOCKER')
 
     // Ensure trigger button closes before review-quick-btn and expanded drawer (no nested <button>s)
     const triggerBlocks = gearVueSource

@@ -13,6 +13,10 @@ import {
   findParentSetForGearItem,
   getSetBadgeLabel,
   getSetSectionLabel,
+  GEAR_SET_SEASON_FILTERS,
+  getSetConfiguredWeightFormatted,
+  formatMemberSeasonLabel,
+  getLockerSetSections,
   formatLoadoutManifestMarkdown
 } from '~/utils/gearLedger'
 import { resolveGearOutboundLink } from '~/utils/formatters'
@@ -249,6 +253,15 @@ const gearSubMode = ref<GearSubMode>('locker')
 const selectedLockerCategory = ref('ALL')
 const lockerSearchQuery = ref('')
 const expandedItemLoadouts = ref<Record<string, boolean>>({})
+const selectedSetSeasons = ref<Record<string, string>>({})
+
+function getSetSeasonSelection(setRowId: string | number): string {
+  return selectedSetSeasons.value[String(setRowId)] || 'all'
+}
+
+function setSetSeasonSelection(setRowId: string | number, season: string) {
+  selectedSetSeasons.value[String(setRowId)] = season
+}
 
 function toggleItemLoadouts(itemId: string | number) {
   const key = String(itemId)
@@ -444,9 +457,6 @@ async function copyLoadoutManifest() {
     <div class="gear-container">
       <!-- Section Header -->
       <header class="gear-header">
-        <div class="header-pre font-mono">
-          <span>EQUIPMENT // TELEMETRY & FIELD LOGS</span>
-        </div>
         <h1 class="gear-title font-serif">Gear Ledger</h1>
         <p class="gear-intro font-serif">
           Surveyed backcountry equipment, seasonal kits, durability logs, and field reviews linked directly to every piece of gear carried.
@@ -743,9 +753,7 @@ async function copyLoadoutManifest() {
               </div>
 
               <div class="locker-summary-pill font-mono">
-                <strong>{{ totalLockerItemsCount }}</strong> ITEMS
-                <span class="pill-dot">•</span>
-                <strong>{{ lockerTotalWeightKg }}</strong> KG
+                <strong>{{ totalLockerItemsCount }}</strong> {{ totalLockerItemsCount === 1 ? 'ITEM' : 'ITEMS' }}
               </div>
             </div>
 
@@ -809,9 +817,17 @@ async function copyLoadoutManifest() {
                   ? (cmsError
                       ? 'Master locker inventory will sync when Basecamp CMS is online.'
                       : 'Master locker equipment items will appear here once published.')
-                  : 'Try clearing your locker search or switching to ALL CATEGORIES.'
+                  : 'Try clearing your locker search or switching to All Gear.'
               }}
             </p>
+            <button
+              v-if="gearItems.length > 0"
+              type="button"
+              class="reset-filter-btn font-mono"
+              @click="selectedLockerCategory = 'ALL'; lockerSearchQuery = ''"
+            >
+              RESET LOCKER FILTERS
+            </button>
           </div>
           <div v-else class="kits-list">
             <section
@@ -824,7 +840,6 @@ async function copyLoadoutManifest() {
                   <h3 class="category-title">{{ cat.name }}</h3>
                 </div>
                 <div class="category-header-right">
-                  <span class="category-weight-badge">{{ getCategoryWeightFormatted(cat.items) }}</span>
                   <span class="category-item-count">
                     {{ getCategoryUnderlyingItemCount(cat.items) }} {{ getCategoryUnderlyingItemCount(cat.items) === 1 ? 'ITEM' : 'ITEMS' }}
                   </span>
@@ -871,6 +886,13 @@ async function copyLoadoutManifest() {
                             {{ getSetBadgeLabel(item) }}
                           </span>
                           <span
+                            v-if="item.isSet && item.hasSeasonalItems"
+                            class="seasonal-set-badge font-mono"
+                            title="Contains seasonal conditional items"
+                          >
+                            SEASONAL
+                          </span>
+                          <span
                             v-if="item.loadouts && item.loadouts.length > 0"
                             class="status-chip font-mono packed"
                           >
@@ -882,7 +904,7 @@ async function copyLoadoutManifest() {
 
                       <div class="item-side">
                         <div class="item-weight font-mono">
-                          {{ item.weight }}
+                          {{ item.isSet && item.hasSeasonalItems ? getSetConfiguredWeightFormatted(item, getSetSeasonSelection(item.id)) : item.weight }}
                         </div>
 
                         <span
@@ -901,8 +923,8 @@ async function copyLoadoutManifest() {
                       title="Read field review"
                       @click="openReviewForItem(item)"
                     >
-                      <span class="material-symbols-outlined text-[13px]" aria-hidden="true">rate_review</span>
-                      <span>{{ getInsightsForItem(item).length > 1 ? `${getInsightsForItem(item).length} REVIEWS` : 'REVIEW' }}</span>
+                      <span class="material-symbols-outlined text-[13px]" aria-hidden="true">menu_book</span>
+                      <span>{{ getInsightsForItem(item).length > 1 ? `READ ${getInsightsForItem(item).length} REVIEWS` : 'READ REVIEW' }}</span>
                     </button>
                   </div>
 
@@ -919,66 +941,124 @@ async function copyLoadoutManifest() {
                     </p>
 
                     <template v-if="item.isSet && item.members?.length">
-                      <div class="set-drawer-section">
-                        <div class="set-drawer-label font-mono">
-                          <span class="material-symbols-outlined icon-xs text-secondary" aria-hidden="true">layers</span>
-                          <span>{{ getSetSectionLabel(item) }}</span>
-                        </div>
-                        <ul class="set-members-list" role="list">
-                          <li
-                            v-for="member in item.members"
-                            :id="`gear-item-${member.id}`"
-                            :key="member.id"
-                            :class="[
-                              'set-member-row',
-                              { 'gear-item-highlighted': highlightedGearItemId === String(member.id) }
-                            ]"
-                          >
-                            <div class="set-member-main">
-                              <div class="set-member-info">
-                                <div class="set-member-name-row">
-                                  <span class="set-member-name font-serif">{{ member.name }}</span>
-                                  <span v-if="member.category" class="set-member-cat font-mono">{{ member.category }}</span>
-                                </div>
-                                <div class="set-member-spec font-mono">{{ member.spec }}</div>
-                                <p v-if="member.note" class="set-member-note font-serif">{{ member.note }}</p>
-                              </div>
-                              <div class="set-member-weight font-mono">{{ member.weight }}</div>
-                            </div>
-
-                            <div
-                              v-if="getInsightsForItem(member).length > 0 || resolveGearOutboundLink(member)"
-                              class="set-member-actions"
+                      <template
+                        v-for="section in getLockerSetSections(item, getSetSeasonSelection(item.id))"
+                        :key="section.id"
+                      >
+                        <div v-if="item.hasSeasonalItems && section.isSeasonal" class="set-season-toolbar font-mono">
+                          <div class="set-season-toggle-group" role="group" aria-label="Filter seasonal items by season">
+                            <button
+                              v-for="s in GEAR_SET_SEASON_FILTERS"
+                              :key="s.id"
+                              type="button"
+                              :aria-pressed="getSetSeasonSelection(item.id) === s.id"
+                              :class="['set-season-btn', { active: getSetSeasonSelection(item.id) === s.id }]"
+                              @click="setSetSeasonSelection(item.id, s.id)"
                             >
-                              <button
-                                v-for="rev in getInsightsForItem(member)"
-                                :key="rev.id"
-                                type="button"
-                                class="linked-review-pill font-mono"
-                                @click="openInsight(rev)"
+                              {{ s.label }}
+                            </button>
+                          </div>
+                          <span class="set-season-weight-readout">
+                            KIT WEIGHT: <strong>{{ getSetConfiguredWeightFormatted(item, getSetSeasonSelection(item.id)) }}</strong>
+                          </span>
+                        </div>
+
+                        <div class="set-drawer-section">
+                          <div :class="['set-drawer-label font-mono', { 'is-seasonal-label': section.isSeasonal }]">
+                            <span class="material-symbols-outlined icon-xs text-secondary" aria-hidden="true">{{ section.icon }}</span>
+                            <span>{{ section.label }}</span>
+                          </div>
+                          <ul :class="['set-members-list', { 'is-seasonal-list': section.isSeasonal }]" role="list">
+                            <li
+                              v-for="member in section.members"
+                              :id="`gear-item-${member.id}`"
+                              :key="member.id"
+                              :class="[
+                                'set-member-row',
+                                {
+                                  'gear-item-highlighted': highlightedGearItemId === String(member.id),
+                                  'is-seasonal-member': section.isSeasonal
+                                }
+                              ]"
+                            >
+                              <div class="set-member-main">
+                                <div class="set-member-info">
+                                  <div class="set-member-name-row">
+                                    <span class="set-member-name font-serif">{{ member.name }}</span>
+                                    <span v-if="member.category" class="set-member-cat font-mono">{{ member.category }}</span>
+                                    <span
+                                      v-for="seasonKey in member.seasons || []"
+                                      :key="seasonKey"
+                                      :class="['season-member-pill font-mono', `season-${seasonKey}`]"
+                                    >
+                                      {{ formatMemberSeasonLabel(seasonKey) }}
+                                    </span>
+                                  </div>
+                                  <div class="set-member-spec font-mono">{{ member.spec }}</div>
+                                  <p v-if="member.note" class="set-member-note font-serif">{{ member.note }}</p>
+                                </div>
+                                <div class="set-member-weight font-mono">{{ member.weight }}</div>
+                              </div>
+
+                              <div
+                                v-if="getInsightsForItem(member).length > 0 || resolveGearOutboundLink(member)"
+                                class="set-member-actions"
                               >
-                                <span class="material-symbols-outlined icon-xs text-secondary" aria-hidden="true">rate_review</span>
-                                <span class="pill-topic">REVIEW</span>
-                                <span class="pill-sep">·</span>
-                                <span class="pill-title">{{ rev.title }}</span>
-                                <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_outward</span>
-                              </button>
-                              <a
-                                v-if="resolveGearOutboundLink(member)"
-                                :href="resolveGearOutboundLink(member)?.url"
-                                :rel="resolveGearOutboundLink(member)?.rel"
-                                target="_blank"
-                                class="affiliate-link-pill font-mono"
-                              >
-                                <span class="material-symbols-outlined icon-xs" aria-hidden="true">shopping_bag</span>
-                                <span>{{ resolveGearOutboundLink(member)?.label }}</span>
-                                <span v-if="resolveGearOutboundLink(member)?.isAffiliate" class="affiliate-tag">AFFILIATE</span>
-                                <span class="material-symbols-outlined icon-xs" aria-hidden="true">open_in_new</span>
-                              </a>
-                            </div>
-                          </li>
-                        </ul>
-                      </div>
+                                <button
+                                  v-for="rev in getInsightsForItem(member)"
+                                  :key="rev.id"
+                                  type="button"
+                                  class="linked-review-pill font-mono"
+                                  @click="openInsight(rev)"
+                                >
+                                  <span class="material-symbols-outlined icon-xs text-secondary" aria-hidden="true">rate_review</span>
+                                  <span class="pill-topic">REVIEW</span>
+                                  <span class="pill-sep">·</span>
+                                  <span class="pill-title">{{ rev.title }}</span>
+                                  <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_outward</span>
+                                </button>
+                                <a
+                                  v-if="resolveGearOutboundLink(member)"
+                                  :href="resolveGearOutboundLink(member)?.url"
+                                  :rel="resolveGearOutboundLink(member)?.rel"
+                                  target="_blank"
+                                  class="affiliate-link-pill font-mono"
+                                >
+                                  <span class="material-symbols-outlined icon-xs" aria-hidden="true">shopping_bag</span>
+                                  <span>{{ resolveGearOutboundLink(member)?.label }}</span>
+                                  <span v-if="resolveGearOutboundLink(member)?.isAffiliate" class="affiliate-tag">AFFILIATE</span>
+                                  <span class="material-symbols-outlined icon-xs" aria-hidden="true">open_in_new</span>
+                                </a>
+                              </div>
+                            </li>
+                          </ul>
+                        </div>
+                      </template>
+
+                      <template
+                        v-if="item.hasSeasonalItems && getSetSeasonSelection(item.id) !== 'all' && getLockerSetSections(item, getSetSeasonSelection(item.id)).every(s => !s.isSeasonal)"
+                      >
+                        <div class="set-season-toolbar font-mono">
+                          <div class="set-season-toggle-group" role="group" aria-label="Filter seasonal items by season">
+                            <button
+                              v-for="s in GEAR_SET_SEASON_FILTERS"
+                              :key="s.id"
+                              type="button"
+                              :aria-pressed="getSetSeasonSelection(item.id) === s.id"
+                              :class="['set-season-btn', { active: getSetSeasonSelection(item.id) === s.id }]"
+                              @click="setSetSeasonSelection(item.id, s.id)"
+                            >
+                              {{ s.label }}
+                            </button>
+                          </div>
+                          <span class="set-season-weight-readout">
+                            KIT WEIGHT: <strong>{{ getSetConfiguredWeightFormatted(item, getSetSeasonSelection(item.id)) }}</strong>
+                          </span>
+                        </div>
+                        <p class="set-season-empty-note font-mono">
+                          No seasonal additions for {{ formatMemberSeasonLabel(getSetSeasonSelection(item.id)) }} — core kit only.
+                        </p>
+                      </template>
 
                       <div v-if="item.loadouts && item.loadouts.length > 0" class="expanded-actions-row">
                         <span class="expanded-meta-label font-mono">PACKED IN:</span>
@@ -1029,18 +1109,6 @@ async function copyLoadoutManifest() {
                         <span class="pill-title">{{ rev.title }}</span>
                         <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_outward</span>
                       </button>
-                      <a
-                        v-if="resolveGearOutboundLink(item)"
-                        :href="resolveGearOutboundLink(item)?.url"
-                        :rel="resolveGearOutboundLink(item)?.rel"
-                        target="_blank"
-                        class="affiliate-link-pill font-mono"
-                      >
-                        <span class="material-symbols-outlined icon-xs" aria-hidden="true">shopping_bag</span>
-                        <span>{{ resolveGearOutboundLink(item)?.label }}</span>
-                        <span v-if="resolveGearOutboundLink(item)?.isAffiliate" class="affiliate-tag">AFFILIATE</span>
-                        <span class="material-symbols-outlined icon-xs" aria-hidden="true">open_in_new</span>
-                      </a>
                     </div>
                   </div>
                 </div>
@@ -1109,7 +1177,7 @@ async function copyLoadoutManifest() {
                   <div class="loadout-card-meta font-mono">
                     <strong>{{ kit.baseWeightKg.toFixed(2) }} KG</strong>
                     <span>•</span>
-                    <span>{{ getKitItemsCount(kit) }} ITEMS</span>
+                    <span>{{ getKitItemsCount(kit) }} {{ getKitItemsCount(kit) === 1 ? 'ITEM' : 'ITEMS' }}</span>
                   </div>
                 </button>
               </div>
@@ -1138,9 +1206,17 @@ async function copyLoadoutManifest() {
                     ? (cmsError
                         ? 'Expedition packing manifests will sync once CMS connectivity returns.'
                         : 'Seasonal packing manifests will appear here once published.')
-                    : 'Select ALL SEASONS to view available packing manifests.'
+                    : 'Select All Seasons to view available packing manifests.'
                 }}
               </p>
+              <button
+                v-if="loadoutKits.length > 0"
+                type="button"
+                class="reset-filter-btn font-mono"
+                @click="selectLoadoutSeason('ALL')"
+              >
+                SHOW ALL SEASONS
+              </button>
             </div>
           </div>
 
@@ -1150,10 +1226,10 @@ async function copyLoadoutManifest() {
               <div class="manifest-title-block">
                 <div class="manifest-kicker font-mono">
                   <span class="kicker-season-badge">{{ activeLoadout.season }}</span>
-                  <span class="kicker-sep">•</span>
-                  <span>{{ activeLoadout.subtitle }}</span>
+                  <span v-if="activeLoadout.tempRange" class="kicker-temp">{{ activeLoadout.tempRange }}</span>
                 </div>
                 <h2 class="manifest-title font-serif">{{ activeLoadout.title }}</h2>
+                <p v-if="activeLoadout.subtitle" class="manifest-subtitle font-serif">{{ activeLoadout.subtitle }}</p>
               </div>
               <button
                 class="copy-manifest-btn font-mono"
@@ -1218,7 +1294,6 @@ async function copyLoadoutManifest() {
                   <h3 class="category-title">{{ cat.name }}</h3>
                 </div>
                 <div class="category-header-right">
-                  <span class="category-weight-badge">{{ getCategoryWeightFormatted(cat.items) }}</span>
                   <span class="category-item-count">
                     {{ getCategoryUnderlyingItemCount(cat.items) }} {{ getCategoryUnderlyingItemCount(cat.items) === 1 ? 'ITEM' : 'ITEMS' }}
                   </span>
@@ -1263,6 +1338,13 @@ async function copyLoadoutManifest() {
                             {{ getSetBadgeLabel(item) }}
                           </span>
                           <span
+                            v-if="item.isSet && item.hasSeasonalItems"
+                            :class="['seasonal-set-badge font-mono', item.activeSeasonVariant ? `season-${item.activeSeasonVariant}` : '']"
+                            :title="item.activeSeasonVariant ? `Packing ${item.activeSeasonVariant} variant of this set` : 'Filtered automatically for loadout season'"
+                          >
+                            {{ item.activeSeasonVariant ? `${formatMemberSeasonLabel(item.activeSeasonVariant)} VARIANT` : 'SEASONAL' }}
+                          </span>
+                          <span
                             v-if="item.isSet && item.hasMixedStatus"
                             class="status-chip font-mono mixed"
                           >
@@ -1299,8 +1381,8 @@ async function copyLoadoutManifest() {
                       title="Read field review"
                       @click="openReviewForItem(item)"
                     >
-                      <span class="material-symbols-outlined text-[13px]" aria-hidden="true">rate_review</span>
-                      <span>REVIEW</span>
+                      <span class="material-symbols-outlined text-[13px]" aria-hidden="true">menu_book</span>
+                      <span>{{ getInsightsForItem(item).length > 1 ? `READ ${getInsightsForItem(item).length} REVIEWS` : 'READ REVIEW' }}</span>
                     </button>
                   </div>
 
@@ -1332,6 +1414,13 @@ async function copyLoadoutManifest() {
                               <div class="set-member-name-row">
                                 <span class="set-member-name font-serif">{{ member.name }}</span>
                                 <span
+                                  v-for="seasonKey in member.seasons || []"
+                                  :key="seasonKey"
+                                  :class="['season-member-pill font-mono', `season-${seasonKey}`]"
+                                >
+                                  {{ formatMemberSeasonLabel(seasonKey) }}
+                                </span>
+                                <span
                                   v-if="member.status && (member.status !== 'PACKED' || item.hasMixedStatus)"
                                   :class="['status-chip font-mono', member.status.toLowerCase()]"
                                 >
@@ -1344,18 +1433,7 @@ async function copyLoadoutManifest() {
                             <div class="set-member-weight font-mono">{{ member.weight }}</div>
                           </div>
 
-                          <div v-if="!member.isExtraItem || getInsightsForItem(member).length > 0" class="set-member-actions">
-                            <button
-                              v-if="!member.isExtraItem"
-                              type="button"
-                              class="linked-loadout-chip font-mono"
-                              title="Locate in Equipment Locker"
-                              @click="navigateToGearItem(member.id)"
-                            >
-                              <span class="material-symbols-outlined icon-xs" aria-hidden="true">inventory_2</span>
-                              <span>VIEW IN EQUIPMENT LOCKER</span>
-                            </button>
-
+                          <div v-if="getInsightsForItem(member).length > 0 || resolveGearOutboundLink(member)" class="set-member-actions">
                             <button
                               v-for="rev in getInsightsForItem(member)"
                               :key="rev.id"
@@ -1386,17 +1464,10 @@ async function copyLoadoutManifest() {
                       </ul>
                     </div>
 
-                    <div v-else class="expanded-actions-row">
-                      <button
-                        type="button"
-                        class="linked-loadout-chip font-mono"
-                        title="Locate in Equipment Locker"
-                        @click="navigateToGearItem(item.id)"
-                      >
-                        <span class="material-symbols-outlined icon-xs" aria-hidden="true">inventory_2</span>
-                        <span>VIEW IN EQUIPMENT LOCKER</span>
-                      </button>
-
+                    <div
+                      v-else-if="getInsightsForItem(item).length > 0 || resolveGearOutboundLink(item)"
+                      class="expanded-actions-row"
+                    >
                       <a
                         v-if="resolveGearOutboundLink(item)"
                         :href="resolveGearOutboundLink(item)?.url"
@@ -1423,18 +1494,6 @@ async function copyLoadoutManifest() {
                         <span class="pill-title">{{ rev.title }}</span>
                         <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_outward</span>
                       </button>
-                      <a
-                        v-if="resolveGearOutboundLink(item)"
-                        :href="resolveGearOutboundLink(item)?.url"
-                        :rel="resolveGearOutboundLink(item)?.rel"
-                        target="_blank"
-                        class="affiliate-link-pill font-mono"
-                      >
-                        <span class="material-symbols-outlined icon-xs" aria-hidden="true">shopping_bag</span>
-                        <span>{{ resolveGearOutboundLink(item)?.label }}</span>
-                        <span v-if="resolveGearOutboundLink(item)?.isAffiliate" class="affiliate-tag">AFFILIATE</span>
-                        <span class="material-symbols-outlined icon-xs" aria-hidden="true">open_in_new</span>
-                      </a>
                     </div>
                   </div>
                 </div>
@@ -1475,17 +1534,6 @@ async function copyLoadoutManifest() {
 
 .gear-header {
   margin-bottom: 20px;
-}
-
-.header-pre {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  color: var(--color-secondary);
-  font-weight: 700;
-  margin-bottom: 6px;
 }
 
 .gear-title {
@@ -2429,8 +2477,10 @@ async function copyLoadoutManifest() {
   letter-spacing: 0.08em;
 }
 
-.kicker-sep {
-  opacity: 0.5;
+.kicker-temp {
+  color: #c6d1c9;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .manifest-title {
@@ -2439,6 +2489,13 @@ async function copyLoadoutManifest() {
   color: #ffffff;
   line-height: 1.2;
   margin: 0;
+}
+
+.manifest-subtitle {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #d6dfd8;
+  margin: 2px 0 0;
 }
 
 .copy-manifest-btn {
@@ -2645,17 +2702,19 @@ async function copyLoadoutManifest() {
 }
 
 .gear-item-row.is-set {
-  box-shadow: inset 3px 0 0 rgba(27, 46, 36, 0.25);
+  background-color: #fdfbf6;
 }
 
 .gear-item-row.is-expanded {
-  background-color: #fcf9f2;
-  box-shadow: inset 3.5px 0 0 #d9531e;
+  background-color: #faf5e8;
+  border-top: 1px solid rgba(217, 83, 30, 0.24);
+  border-bottom-color: rgba(217, 83, 30, 0.24);
 }
 
 .gear-item-row.gear-item-highlighted {
-  background-color: rgba(217, 83, 30, 0.12);
-  box-shadow: inset 4px 0 0 #d9531e;
+  background-color: rgba(217, 83, 30, 0.1);
+  border-top: 1px solid rgba(217, 83, 30, 0.45);
+  border-bottom-color: rgba(217, 83, 30, 0.45);
 }
 
 .gear-row-main {
@@ -2802,12 +2861,12 @@ async function copyLoadoutManifest() {
 
 /* PROGRESSIVE DISCLOSURE DRAWER INSIDE EXPANDED ROW */
 .item-expanded-drawer {
-  margin-top: 10px;
-  padding-top: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
   border-top: 1px dashed rgba(27, 46, 36, 0.18);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   cursor: default;
 }
 
@@ -2871,6 +2930,196 @@ async function copyLoadoutManifest() {
 }
 
 /* GEAR SET EXPANDED MEMBER LIST */
+.seasonal-set-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background-color: rgba(212, 163, 56, 0.16);
+  color: #7c580e;
+  border: 1px solid rgba(212, 163, 56, 0.55);
+}
+
+.seasonal-set-badge.season-spring {
+  background-color: #dcfce7;
+  color: #166534;
+  border-color: rgba(22, 101, 52, 0.35);
+}
+
+.seasonal-set-badge.season-summer {
+  background-color: #fef3c7;
+  color: #92400e;
+  border-color: rgba(146, 64, 14, 0.35);
+}
+
+.seasonal-set-badge.season-autumn {
+  background-color: #ffedd5;
+  color: #9a3412;
+  border-color: rgba(154, 52, 18, 0.35);
+}
+
+.seasonal-set-badge.season-winter {
+  background-color: #dbeafe;
+  color: #1e3a5f;
+  border-color: rgba(30, 58, 95, 0.35);
+}
+
+.set-season-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background-color: #f4eee1;
+  border: 1px solid rgba(27, 46, 36, 0.16);
+}
+
+.set-season-toggle-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  max-width: 100%;
+  padding-bottom: 1px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.set-season-toggle-group::-webkit-scrollbar {
+  display: none;
+}
+
+.set-season-btn {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  border: 1px solid rgba(27, 46, 36, 0.22);
+  background-color: #ffffff;
+  color: #2f3e35;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.set-season-btn:hover:not(.active) {
+  border-color: #d9531e;
+  color: #d9531e;
+}
+
+.set-season-btn.active {
+  background-color: #1b2e24;
+  border-color: #1b2e24;
+  color: #ffffff;
+}
+
+.set-season-btn:focus-visible,
+.gear-submode-btn:focus-visible,
+.season-pill-btn:focus-visible,
+.loadout-browser-card:focus-visible,
+.copy-manifest-btn:focus-visible,
+.linked-loadout-chip:focus-visible,
+.linked-review-pill:focus-visible,
+.affiliate-link-pill:focus-visible,
+.review-quick-btn:focus-visible,
+.insight-filter-chip:focus-visible,
+.primary-ledger-tab:focus-visible,
+.reset-filter-btn:focus-visible {
+  outline: 2px solid #d9531e;
+  outline-offset: 2px;
+}
+
+.set-season-weight-readout {
+  font-size: 9.5px;
+  color: #46534b;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.item-weight,
+.set-member-weight,
+.locker-summary-pill,
+.manifest-stat-item .stat-value,
+.loadout-card-meta,
+.category-weight-badge,
+.category-item-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.set-season-weight-readout strong {
+  color: #111f18;
+}
+
+.set-season-empty-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 5px;
+  background-color: #f4eee1;
+  border: 1px dashed rgba(27, 46, 36, 0.22);
+  color: #46534b;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+}
+
+.set-members-list.is-seasonal-list {
+  background-color: #fffbf2;
+  border-color: rgba(212, 163, 56, 0.42);
+}
+
+.set-member-row.is-seasonal-member {
+  background-color: rgba(212, 163, 56, 0.05);
+}
+
+.season-member-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1.5px 6px;
+  border-radius: 3px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid rgba(27, 46, 36, 0.2);
+  background-color: #ebe4d5;
+  color: #1b2e24;
+}
+
+.season-member-pill.season-spring {
+  background-color: #dcfce7;
+  color: #166534;
+  border-color: rgba(22, 101, 52, 0.35);
+}
+
+.season-member-pill.season-summer {
+  background-color: #fef3c7;
+  color: #92400e;
+  border-color: rgba(146, 64, 14, 0.35);
+}
+
+.season-member-pill.season-autumn {
+  background-color: #ffedd5;
+  color: #9a3412;
+  border-color: rgba(154, 52, 18, 0.35);
+}
+
+.season-member-pill.season-winter {
+  background-color: #dbeafe;
+  color: #1e3a5f;
+  border-color: rgba(30, 58, 95, 0.35);
+}
+
 .set-drawer-section {
   display: flex;
   flex-direction: column;
@@ -2912,8 +3161,7 @@ async function copyLoadoutManifest() {
 }
 
 .set-member-row.gear-item-highlighted {
-  background-color: rgba(217, 83, 30, 0.14);
-  box-shadow: inset 3px 0 0 #d9531e;
+  background-color: rgba(217, 83, 30, 0.12);
 }
 
 .set-member-main {

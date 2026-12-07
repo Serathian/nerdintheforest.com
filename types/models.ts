@@ -161,11 +161,21 @@ export interface GearItem {
   reviews?: Relation<GearReview>[] // One item can have several linked reviews
 }
 
+export type LoadoutSeason = 'spring' | 'summer' | 'autumn' | 'winter'
+
+export interface GearSetSeasonalItem {
+  id?: string
+  seasons: LoadoutSeason[]
+  item: Relation<GearItem>
+  note?: string
+}
+
 export interface GearSetExtraItem {
   id?: string
   name: string
   weightGrams?: number
   note?: string
+  seasons?: LoadoutSeason[]
 }
 
 export interface GearSet {
@@ -177,6 +187,7 @@ export interface GearSet {
   description?: string
   image?: CmsMedia | string
   items: Relation<GearItem>[]
+  seasonalItems?: GearSetSeasonalItem[]
   extraItems?: GearSetExtraItem[]
 }
 
@@ -209,8 +220,6 @@ export interface GearReview {
 // 6. LOADOUT (nitf_loadouts)
 // =============================================================================
 
-export type LoadoutSeason = 'spring' | 'summer' | 'autumn' | 'winter'
-
 export type LoadoutItemStatus =
   | 'packed'     // carried in rucksack (counts toward base weight)
   | 'essential'  // vital safety/nav gear (counts toward base weight)
@@ -225,6 +234,7 @@ export interface LoadoutItemEntry {
 
 export interface LoadoutGearSetEntry {
   gearSet: Relation<GearSet>
+  seasonVariant?: LoadoutSeason
   status: LoadoutItemStatus
   customNote?: string
 }
