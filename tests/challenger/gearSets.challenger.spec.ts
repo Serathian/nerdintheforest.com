@@ -471,6 +471,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     const renderFn = new Function('Vue', templateResult.code)(vueRuntime) as any
 
     const expanded = ref<Record<string, boolean>>({})
+    const selectedSetSeasons = ref<Record<string, string>>({})
     const activeMainTab = ref<'insights' | 'loadouts'>('loadouts')
     const gearSubMode = ref<'locker' | 'loadouts'>('locker')
 
@@ -480,7 +481,11 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
       computeLockerSummary: compSummary,
       getCategoryUnderlyingItemCount,
       getSetBadgeLabel: badgeLabel,
-      getSetSectionLabel: sectionLabel
+      getSetSectionLabel: sectionLabel,
+      GEAR_SET_SEASON_FILTERS,
+      getSetConfiguredWeightFormatted,
+      formatMemberSeasonLabel,
+      getLockerSetSections
     } = await import('../../utils/gearLedger')
     const { resolveGearOutboundLink } = await import('../../utils/formatters')
 
@@ -556,6 +561,14 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
             expanded.value[k] = !expanded.value[k]
           },
           isItemLoadoutsExpanded: (id: string | number) => Boolean(expanded.value[String(id)]),
+          getSetSeasonSelection: (id: string | number) => selectedSetSeasons.value[String(id)] || 'all',
+          setSetSeasonSelection: (id: string | number, season: string) => {
+            selectedSetSeasons.value[String(id)] = season
+          },
+          GEAR_SET_SEASON_FILTERS,
+          getSetConfiguredWeightFormatted,
+          formatMemberSeasonLabel,
+          getLockerSetSections,
           getCategoryWeightFormatted: (items: any[]) => `${items.reduce((s, i) => s + i.weightGrams, 0)} G`,
           lockerCategoryFilters: [],
           filteredLockerCategories,
@@ -620,8 +633,217 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     const expandedLoadoutHtml = await renderToString(createSSRApp(TestGearHarness))
     expect(expandedLoadoutHtml).toContain('aria-expanded="true"')
     expect(expandedLoadoutHtml).toContain('PACKED FROM SET (2 OF 3)')
-    expect(expandedLoadoutHtml).toContain('VIEW IN EQUIPMENT LOCKER')
+    expect(expandedLoadoutHtml).not.toContain('VIEW IN EQUIPMENT LOCKER')
     expect(expandedLoadoutHtml).toContain('Essential piezo')
     expect(expandedLoadoutHtml).toContain('ESSENTIAL')
+  })
+
+  it('renders seasonal hammock set variations with season switcher and season-scoped loadouts', async () => {
+    const { createSSRApp, defineComponent, h, ref } = await import('vue')
+    const { renderToString } = await import('vue/server-renderer')
+
+    const gearVuePath = resolve(__dirname, '../../pages/gear.vue')
+    const source = readFileSync(gearVuePath, 'utf-8')
+    const { descriptor, errors } = parse(source, { filename: 'gear.vue' })
+    expect(errors).toEqual([])
+    const templateResult = compileTemplate({
+      source: descriptor.template!.content,
+      filename: 'gear.vue',
+      id: 'gear-seasonal-ssr-test',
+      compilerOptions: {
+        mode: 'function',
+        prefixIdentifiers: true
+      }
+    })
+    expect(templateResult.errors).toEqual([])
+    const vueRuntime = await import('vue')
+    const renderFn = new Function('Vue', templateResult.code)(vueRuntime) as any
+
+    const hammock: GearItem = { id: 'h1', name: 'Blackbird Hammock', brand: 'Warbonnet', category: 'shelter', weightGrams: 620 }
+    const tarp: GearItem = { id: 'h2', name: 'SuperLight Tarp', brand: 'DD', category: 'shelter', weightGrams: 460 }
+    const underquilt: GearItem = { id: 'h3', name: 'Revolt Underquilt', brand: 'EE', category: 'sleep', weightGrams: 540 }
+    const foamPad: GearItem = { id: 'h4', name: 'Z Lite Foam Pad', brand: 'Therm-a-Rest', category: 'sleep', weightGrams: 410 }
+
+    const hammockSet: GearSet = {
+      id: 'hammock',
+      slug: 'hammock-setup',
+      name: 'Hammock Setup',
+      category: 'shelter',
+      specNote: 'Modular tree shelter with seasonal underside insulation',
+      items: [hammock, tarp],
+      seasonalItems: [
+        { seasons: ['spring', 'autumn', 'winter'], item: underquilt, note: 'Cold-weather down quilt' },
+        { seasons: ['summer'], item: foamPad, note: 'Summer bottom pad' }
+      ]
+    }
+
+    const summerLoadout: Loadout = {
+      id: 'summer-hammock',
+      slug: 'summer-hammock',
+      title: 'Summer Lake Hang',
+      season: 'summer',
+      tempRange: '12°C',
+      items: [],
+      gearSets: [{ gearSet: hammockSet, status: 'packed' }]
+    }
+
+    const autumnLoadout: Loadout = {
+      id: 'autumn-hammock',
+      slug: 'autumn-hammock',
+      title: 'Autumn Ridge Hang',
+      season: 'autumn',
+      tempRange: '1°C',
+      items: [],
+      gearSets: [{ gearSet: hammockSet, status: 'packed' }]
+    }
+
+    const categories = convertGearItemsToCategories(
+      [hammock, tarp, underquilt, foamPad],
+      [],
+      [summerLoadout, autumnLoadout],
+      [hammockSet]
+    )
+    const summerKit = convertLoadoutToKit(summerLoadout, [], [], [hammockSet])
+    const autumnKit = convertLoadoutToKit(autumnLoadout, [], [], [hammockSet])
+
+    const expanded = ref<Record<string, boolean>>({ 'set-hammock': true })
+    const selectedSetSeasons = ref<Record<string, string>>({})
+    const gearSubMode = ref<'locker' | 'loadouts'>('locker')
+    const activeLoadout = ref(summerKit)
+
+    const {
+      LOCKER_CATEGORY_KEYWORDS,
+      filterLockerCategories: filterCats,
+      computeLockerSummary: compSummary,
+      getCategoryUnderlyingItemCount,
+      getSetBadgeLabel: badgeLabel,
+      getSetSectionLabel: sectionLabel,
+      GEAR_SET_SEASON_FILTERS,
+      getSetConfiguredWeightFormatted,
+      formatMemberSeasonLabel,
+      getLockerSetSections
+    } = await import('../../utils/gearLedger')
+    const { resolveGearOutboundLink } = await import('../../utils/formatters')
+
+    const SeasonalGearHarness = defineComponent({
+      components: {
+        NuxtLink: defineComponent({
+          props: ['to'],
+          setup: (_p, { slots }) => () => h('a', slots.default?.())
+        }),
+        InsightReader: defineComponent({ setup: () => () => null })
+      },
+      setup() {
+        const filteredLockerCategories = ref(filterCats(categories, 'ALL', ''))
+        const lockerSummary = compSummary(filteredLockerCategories.value)
+        return {
+          activeMainTab: ref('loadouts'),
+          gearSubMode,
+          gearInsights: ref([]),
+          gearItems: ref([hammock, tarp, underquilt, foamPad]),
+          loadoutKits: ref([summerKit, autumnKit]),
+          gearCategories: ref(categories),
+          cmsError: ref(null),
+          resolveGearOutboundLink,
+          selectedInsightCategory: ref('ALL'),
+          insightSearchQuery: ref(''),
+          selectedGearItemFilter: ref(null),
+          selectedGearItemFilterName: ref(null),
+          highlightedGearItemId: ref(null),
+          DEFAULT_GEAR_HERO_IMAGE: '',
+          insightCategories: [],
+          CATEGORY_KEYWORDS: LOCKER_CATEGORY_KEYWORDS,
+          filteredInsights: ref([]),
+          resetInsightFilters: () => {},
+          insightFilterRowRef: ref(null),
+          lockerFilterRowRef: ref(null),
+          loadoutCardsRowRef: ref(null),
+          insightScrollPos: ref('start'),
+          lockerScrollPos: ref('start'),
+          loadoutScrollPos: ref('start'),
+          updateScrollPos: () => {},
+          nudgeHorizontalScroll: () => {},
+          selectedInsight: ref(null),
+          isInsightReaderOpen: ref(false),
+          openInsight: () => {},
+          closeInsight: () => {},
+          getRelatedInsights: () => [],
+          getInsightsForItem: () => [],
+          openReviewForItem: () => {},
+          selectedLockerCategory: ref('ALL'),
+          lockerSearchQuery: ref(''),
+          expandedItemLoadouts: expanded,
+          toggleItemLoadouts: (id: string | number) => {
+            const k = String(id)
+            expanded.value[k] = !expanded.value[k]
+          },
+          isItemLoadoutsExpanded: (id: string | number) => Boolean(expanded.value[String(id)]),
+          getSetSeasonSelection: (id: string | number) => selectedSetSeasons.value[String(id)] || 'all',
+          setSetSeasonSelection: (id: string | number, season: string) => {
+            selectedSetSeasons.value[String(id)] = season
+          },
+          GEAR_SET_SEASON_FILTERS,
+          getSetConfiguredWeightFormatted,
+          formatMemberSeasonLabel,
+          getLockerSetSections,
+          getCategoryWeightFormatted: () => '2.03 KG',
+          lockerCategoryFilters: [],
+          filteredLockerCategories,
+          totalLockerItemsCount: ref(lockerSummary.itemCount),
+          lockerTotalWeightKg: ref(lockerSummary.totalWeightKg),
+          navigateToGearItem: () => {},
+          loadoutSeasonFilters: [],
+          selectedLoadoutSeason: ref('ALL'),
+          selectedLoadoutId: ref(summerKit.id),
+          getLoadoutCountBySeason: () => 1,
+          filteredLoadoutKits: ref([summerKit, autumnKit]),
+          selectLoadoutSeason: () => {},
+          selectLoadoutById: () => {},
+          activeLoadout,
+          getKitItemsCount: (k: any) => k.totalItemsCount,
+          totalPackedItems: ref(3),
+          copyNotification: ref(false),
+          copyLoadoutManifest: () => {},
+          getCategoryUnderlyingItemCount,
+          getSetBadgeLabel: badgeLabel,
+          getSetSectionLabel: sectionLabel
+        }
+      },
+      render: renderFn
+    })
+
+    // 1. Locker default ('all'): displays both Core Kit and Seasonal Variations with seasonal pills
+    const allSeasonsHtml = await renderToString(createSSRApp(SeasonalGearHarness))
+    expect(allSeasonsHtml).toContain('Hammock Setup')
+    expect(allSeasonsHtml).toContain('SEASONAL')
+    expect(allSeasonsHtml).toContain('CORE KIT (ALL SEASONS • 2)')
+    expect(allSeasonsHtml).toContain('SEASONAL VARIATIONS (ALL VARIATIONS • 2)')
+    expect(allSeasonsHtml).toContain('Revolt Underquilt')
+    expect(allSeasonsHtml).toContain('Z Lite Foam Pad')
+    expect(allSeasonsHtml).toContain('SPRING')
+    expect(allSeasonsHtml).toContain('AUTUMN')
+    expect(allSeasonsHtml).toContain('WINTER')
+    expect(allSeasonsHtml).toContain('SUMMER')
+
+    // 2. Locker seasonal toggle ('summer'): shows Foam Pad (1.49kg), hides Underquilt
+    selectedSetSeasons.value['set-hammock'] = 'summer'
+    const summerPreviewHtml = await renderToString(createSSRApp(SeasonalGearHarness))
+    expect(summerPreviewHtml).toContain('SEASONAL VARIATIONS (SUMMER • 1)')
+    expect(summerPreviewHtml).toContain('Z Lite Foam Pad')
+    expect(summerPreviewHtml).not.toContain('Revolt Underquilt')
+    expect(summerPreviewHtml).toContain('1.5 kg')
+
+    // 3. Field Loadouts auto-scope Hammock Setup to the active loadout's season
+    gearSubMode.value = 'loadouts'
+    expanded.value[`kit-${summerKit.id}-set-hammock`] = true
+    const summerKitHtml = await renderToString(createSSRApp(SeasonalGearHarness))
+    expect(summerKitHtml).toContain('Z Lite Foam Pad')
+    expect(summerKitHtml).not.toContain('Revolt Underquilt')
+
+    activeLoadout.value = autumnKit
+    expanded.value[`kit-${autumnKit.id}-set-hammock`] = true
+    const autumnKitHtml = await renderToString(createSSRApp(SeasonalGearHarness))
+    expect(autumnKitHtml).toContain('Revolt Underquilt')
+    expect(autumnKitHtml).not.toContain('Z Lite Foam Pad')
   })
 })

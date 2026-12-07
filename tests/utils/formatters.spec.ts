@@ -212,4 +212,66 @@ describe('utils/formatters Specification', () => {
       isAffiliate: false,
     })
   })
+
+  it('scopes calculateLoadoutStats weights and counts for seasonal gear set variations', () => {
+    const hammock = { id: 'hammock', name: 'Hammock', brand: 'Warbonnet', category: 'shelter' as const, weightGrams: 600 }
+    const tarp = { id: 'tarp', name: 'Tarp', brand: 'DD', category: 'shelter' as const, weightGrams: 400 }
+    const underquilt = { id: 'uq', name: 'Underquilt', brand: 'EE', category: 'sleep' as const, weightGrams: 550 }
+    const foamPad = { id: 'pad', name: 'Foam Pad', brand: 'Therm-a-Rest', category: 'sleep' as const, weightGrams: 350 }
+
+    const hammockSet = {
+      id: 'set-hammock',
+      slug: 'hammock-setup',
+      name: 'Hammock Setup',
+      category: 'shelter' as const,
+      items: [hammock, tarp],
+      seasonalItems: [
+        { seasons: ['spring', 'autumn', 'winter'] as ('spring' | 'summer' | 'autumn' | 'winter')[], item: underquilt },
+        { seasons: ['summer'] as ('spring' | 'summer' | 'autumn' | 'winter')[], item: foamPad }
+      ],
+      extraItems: [
+        { id: 'ex-core', name: 'Tree Straps', weightGrams: 50 },
+        { id: 'ex-winter', name: 'Frost Cover', weightGrams: 100, seasons: ['winter'] as ('spring' | 'summer' | 'autumn' | 'winter')[] }
+      ]
+    }
+
+    const summerStats = calculateLoadoutStats({
+      id: 'summer',
+      slug: 'summer',
+      title: 'Summer',
+      season: 'summer',
+      tempRange: '15°C',
+      gearSets: [{ gearSet: hammockSet, status: 'packed' }],
+      items: []
+    }, [hammockSet])
+    // 600 + 400 + 350 + 50 = 1400g = 1.40kg (4 items; excludes underquilt & frost cover)
+    expect(summerStats.itemCount).toBe(4)
+    expect(summerStats.baseWeightKg).toBe('1.40')
+
+    const winterStats = calculateLoadoutStats({
+      id: 'winter',
+      slug: 'winter',
+      title: 'Winter',
+      season: 'winter',
+      tempRange: '-10°C',
+      gearSets: [{ gearSet: hammockSet, status: 'packed' }],
+      items: []
+    }, [hammockSet])
+    // 600 + 400 + 550 + 50 + 100 = 1700g = 1.70kg (5 items; excludes foam pad)
+    expect(winterStats.itemCount).toBe(5)
+    expect(winterStats.baseWeightKg).toBe('1.70')
+
+    // Explicit seasonVariant override on a summer loadout using autumn variant (600 + 400 + 550 + 50 = 1600g)
+    const overrideStats = calculateLoadoutStats({
+      id: 'summer-override',
+      slug: 'summer-override',
+      title: 'Chilly Summer',
+      season: 'summer',
+      tempRange: '4°C',
+      gearSets: [{ gearSet: hammockSet, seasonVariant: 'autumn', status: 'packed' }],
+      items: []
+    }, [hammockSet])
+    expect(overrideStats.itemCount).toBe(4)
+    expect(overrideStats.baseWeightKg).toBe('1.60')
+  })
 })

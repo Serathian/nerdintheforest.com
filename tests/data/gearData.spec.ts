@@ -443,5 +443,102 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
     expect(kit.totalItemsCount).toBe(4)
     expect(kit.baseWeightKg).toBe(0.13)
   })
+
+  it('keeps core hammock + tarp fixed while swapping underquilt vs summer foam pad by loadout season', () => {
+    const hammock: GearItem = { id: 'hammock', name: 'Blackbird Hammock', brand: 'Warbonnet', category: 'shelter', weightGrams: 620 }
+    const tarp: GearItem = { id: 'tarp', name: 'SuperLight Tarp', brand: 'DD', category: 'shelter', weightGrams: 460 }
+    const underquilt: GearItem = { id: 'underquilt', name: 'Revolt Underquilt', brand: 'EE', category: 'sleep', weightGrams: 540 }
+    const foamPad: GearItem = { id: 'foam-pad', name: 'Z Lite Foam Pad', brand: 'Therm-a-Rest', category: 'sleep', weightGrams: 410 }
+
+    const hammockSet: GearSet = {
+      id: 'hammock-set',
+      slug: 'hammock-setup',
+      name: 'Hammock Setup',
+      category: 'shelter',
+      items: [hammock, tarp],
+      seasonalItems: [
+        { seasons: ['spring', 'autumn', 'winter'], item: underquilt, note: 'Warm underside down' },
+        { seasons: ['summer'], item: foamPad, note: 'Minimal summer pad' }
+      ],
+      extraItems: [
+        { id: 'straps', name: 'Tree Straps', weightGrams: 48 },
+        { id: 'bug-spray', name: 'Headnet Mesh', weightGrams: 22, seasons: ['summer'] }
+      ]
+    }
+
+    const summerLoadout: Loadout = {
+      id: 'summer-hang',
+      slug: 'summer-hang',
+      title: 'Summer Lake',
+      season: 'summer',
+      tempRange: '15°C',
+      items: [],
+      gearSets: [{ gearSet: hammockSet, status: 'packed' }]
+    }
+
+    const winterLoadout: Loadout = {
+      id: 'winter-hang',
+      slug: 'winter-hang',
+      title: 'Winter Ridge',
+      season: 'winter',
+      tempRange: '-12°C',
+      items: [],
+      gearSets: [{ gearSet: hammockSet, status: 'packed' }]
+    }
+
+    // Locker shows all 5 unique members grouped once under Hammock Setup with seasonal metadata
+    const lockerCats = convertGearItemsToCategories(
+      [hammock, tarp, underquilt, foamPad],
+      [],
+      [summerLoadout, winterLoadout],
+      [hammockSet]
+    )
+    expect(lockerCats).toHaveLength(1) // Sleep items are suppressed from standalone SLEEP row
+    const lockerRow = lockerCats[0].items[0]
+    expect(lockerRow.isSet).toBe(true)
+    expect(lockerRow.hasSeasonalItems).toBe(true)
+    expect(lockerRow.members?.map(m => m.name)).toEqual([
+      'Blackbird Hammock',
+      'SuperLight Tarp',
+      'Revolt Underquilt',
+      'Z Lite Foam Pad',
+      'Tree Straps',
+      'Headnet Mesh'
+    ])
+    expect(lockerRow.members?.find(m => m.id === 'underquilt')?.seasons).toEqual(['spring', 'autumn', 'winter'])
+    expect(lockerRow.members?.find(m => m.id === 'foam-pad')?.seasons).toEqual(['summer'])
+
+    // getMatchingLoadoutsForItem scopes to matching seasonal loadouts only
+    expect(getMatchingLoadoutsForItem(foamPad, [summerLoadout, winterLoadout], [hammockSet]).map(l => l.slug)).toEqual(['summer-hang'])
+    expect(getMatchingLoadoutsForItem(underquilt, [summerLoadout, winterLoadout], [hammockSet]).map(l => l.slug)).toEqual(['winter-hang'])
+
+    // Field Loadouts dynamically select summer vs winter seasonal variants
+    const summerKit = convertLoadoutToKit(summerLoadout, [], [], [hammockSet])
+    const summerSetRow = summerKit.categories[0].items[0]
+    expect(summerSetRow.members?.map(m => m.name)).toEqual(['Blackbird Hammock', 'SuperLight Tarp', 'Z Lite Foam Pad', 'Tree Straps', 'Headnet Mesh'])
+    expect(summerSetRow.weightGrams).toBe(620 + 460 + 410 + 48 + 22)
+
+    const winterKit = convertLoadoutToKit(winterLoadout, [], [], [hammockSet])
+    const winterSetRow = winterKit.categories[0].items[0]
+    expect(winterSetRow.members?.map(m => m.name)).toEqual(['Blackbird Hammock', 'SuperLight Tarp', 'Revolt Underquilt', 'Tree Straps'])
+    expect(winterSetRow.weightGrams).toBe(620 + 460 + 540 + 48)
+    expect(winterSetRow.activeSeasonVariant).toBe('winter')
+
+    // Explicit seasonVariant override: chilly summer loadout choosing autumn variant packs Underquilt
+    const chillySummerOverride: Loadout = {
+      id: 'chilly-summer',
+      slug: 'chilly-summer',
+      title: 'Highland Summer Frost Hang',
+      season: 'summer',
+      tempRange: '3°C to 15°C',
+      items: [],
+      gearSets: [{ gearSet: hammockSet, seasonVariant: 'autumn', status: 'packed' }]
+    }
+    const overrideKit = convertLoadoutToKit(chillySummerOverride, [], [], [hammockSet])
+    const overrideSetRow = overrideKit.categories[0].items[0]
+    expect(overrideSetRow.activeSeasonVariant).toBe('autumn')
+    expect(overrideSetRow.members?.map(m => m.name)).toEqual(['Blackbird Hammock', 'SuperLight Tarp', 'Revolt Underquilt', 'Tree Straps'])
+    expect(overrideSetRow.weightGrams).toBe(620 + 460 + 540 + 48)
+  })
 })
 

@@ -397,5 +397,40 @@ describe('useNitfCms Composable & Data Transformers', () => {
     expect(item.merchantName).toBe('REI')
     expect(item.isAffiliate).toBe(true)
   })
+
+  it('transforms seasonal_items and extra_items seasons on GearSet docs', async () => {
+    const { transformCmsGearItem, transformCmsGearSet } = await import('../../composables/useNitfCms')
+
+    const hammock = transformCmsGearItem({ id: 20, name: 'Hammock', brand: 'Warbonnet', category: 'shelter', weight_grams: 620 })
+    const quilt = transformCmsGearItem({ id: 21, name: 'Underquilt', brand: 'EE', category: 'sleep', weight_grams: 540 })
+
+    const set = transformCmsGearSet(
+      {
+        id: 8,
+        name: 'Hammock Setup',
+        slug: 'hammock-setup',
+        category: 'shelter',
+        items: [20],
+        seasonal_items: [
+          { id: 's-1', seasons: ['spring', 'AUTUMN', 'winter'], item: 21, note: 'Cool-weather underside quilt' },
+          { id: 's-bad', seasons: [], item: 21 }
+        ],
+        extra_items: [
+          { id: 'e-1', name: 'Tree Straps', weight_grams: 48 },
+          { id: 'e-2', name: 'Frost Skirt', weight_grams: 65, seasons: ['winter'] }
+        ]
+      },
+      [hammock, quilt]
+    )
+
+    expect(set.seasonalItems).toHaveLength(1)
+    expect(set.seasonalItems![0].seasons).toEqual(['spring', 'autumn', 'winter'])
+    expect((set.seasonalItems![0].item as any).name).toBe('Underquilt')
+    expect(set.seasonalItems![0].note).toBe('Cool-weather underside quilt')
+    expect(set.extraItems).toEqual([
+      { id: 'e-1', name: 'Tree Straps', weightGrams: 48, note: undefined },
+      { id: 'e-2', name: 'Frost Skirt', weightGrams: 65, note: undefined, seasons: ['winter'] }
+    ])
+  })
 })
 
