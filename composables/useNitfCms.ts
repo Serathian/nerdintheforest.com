@@ -37,6 +37,22 @@ import { normalizeTrailGeometry } from '../utils/dispatchInspection'
 export type TransformedFieldNote = MockFieldNote
 export type TransformedMapWaypoint = MockMapWaypoint
 
+export interface LockedDispatchTeaser {
+  id: string
+  locked: true
+  areaName: string | null
+  heroImageUrl: string | null
+  publishedAt: string | null
+}
+
+export interface LockedLocationTeaser {
+  id: string
+  locked: true
+  areaName: string | null
+  areaSlug: string | null
+  updatedAt: string | null
+}
+
 /**
  * Extracts plain-text paragraphs from Payload Lexical richText JSON, string arrays, or strings
  */
@@ -752,6 +768,8 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
   const mapWaypoints = sharedRef<TransformedMapWaypoint[]>('nitf-map-waypoints', () => [])
   const locations = sharedRef<Location[]>('nitf-locations', () => [])
   const dispatches = sharedRef<Dispatch[]>('nitf-dispatches', () => [])
+  const lockedDispatchTeasers = sharedRef<LockedDispatchTeaser[]>('nitf-locked-dispatch-teasers', () => [])
+  const lockedLocationTeasers = sharedRef<LockedLocationTeaser[]>('nitf-locked-location-teasers', () => [])
   const areas = sharedRef<Area[]>('nitf-areas', () => [])
   const gearItems = sharedRef<GearItem[]>('nitf-gear-items', () => [])
   const gearSets = sharedRef<GearSet[]>('nitf-gear-sets', () => [])
@@ -867,6 +885,56 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
       isLoading.value = false
     }
     return { docs: dispatches.value }
+  }
+
+  async function fetchLockedDispatchTeasers(): Promise<{ docs: LockedDispatchTeaser[] }> {
+    try {
+      const isServer = typeof window === 'undefined'
+      const base = isServer ? getResolvedApiBase() : '/api'
+      const data = await fetchFromCms<{ docs?: Array<Record<string, unknown>> }>(
+        '/field-pass/dispatch-teasers',
+        base,
+        isServer ? getCapturedCookieArg() : undefined
+      )
+      if (data && Array.isArray(data.docs)) {
+        lockedDispatchTeasers.value = data.docs.map((doc, idx) => ({
+          id: typeof doc.id === 'string' && doc.id.trim() ? doc.id.trim() : `locked-dispatch-${idx + 1}`,
+          locked: true as const,
+          areaName: typeof doc.areaName === 'string' && doc.areaName.trim() ? doc.areaName.trim() : null,
+          heroImageUrl: typeof doc.heroImageUrl === 'string' && doc.heroImageUrl.trim() ? doc.heroImageUrl.trim() : null,
+          publishedAt: typeof doc.publishedAt === 'string' && doc.publishedAt.trim() ? doc.publishedAt.trim() : null
+        }))
+        return { docs: lockedDispatchTeasers.value }
+      }
+    } catch {
+      // Non-critical teaser feed; fail closed with empty list
+    }
+    return { docs: lockedDispatchTeasers.value }
+  }
+
+  async function fetchLockedLocationTeasers(): Promise<{ docs: LockedLocationTeaser[] }> {
+    try {
+      const isServer = typeof window === 'undefined'
+      const base = isServer ? getResolvedApiBase() : '/api'
+      const data = await fetchFromCms<{ docs?: Array<Record<string, unknown>> }>(
+        '/field-pass/location-teasers',
+        base,
+        isServer ? getCapturedCookieArg() : undefined
+      )
+      if (data && Array.isArray(data.docs)) {
+        lockedLocationTeasers.value = data.docs.map((doc, idx) => ({
+          id: typeof doc.id === 'string' && doc.id.trim() ? doc.id.trim() : `locked-location-${idx + 1}`,
+          locked: true as const,
+          areaName: typeof doc.areaName === 'string' && doc.areaName.trim() ? doc.areaName.trim() : null,
+          areaSlug: typeof doc.areaSlug === 'string' && doc.areaSlug.trim() ? doc.areaSlug.trim() : null,
+          updatedAt: typeof doc.updatedAt === 'string' && doc.updatedAt.trim() ? doc.updatedAt.trim() : null
+        }))
+        return { docs: lockedLocationTeasers.value }
+      }
+    } catch {
+      // Non-critical teaser feed; fail closed with empty list
+    }
+    return { docs: lockedLocationTeasers.value }
   }
 
   async function fetchWaypoints(): Promise<{ docs: TransformedMapWaypoint[] }> {
@@ -1058,6 +1126,8 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
     mapWaypoints,
     locations,
     dispatches,
+    lockedDispatchTeasers,
+    lockedLocationTeasers,
     areas,
     gearItems,
     gearSets,
@@ -1071,6 +1141,8 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
     error,
     fetchAreas,
     fetchPosts,
+    fetchLockedDispatchTeasers,
+    fetchLockedLocationTeasers,
     fetchWaypoints,
     fetchLocationBySlug,
     fetchDispatchBySlug,

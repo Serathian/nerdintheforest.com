@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { calculateReadTime, formatDispatchDateRange, extractYouTubeId } from '~/utils/formatters'
-import type { Dispatch, Location } from '~/types/models'
+import type { Dispatch } from '~/types/models'
+import { useNitfCms, type LockedDispatchTeaser } from '~/composables/useNitfCms'
+import { useFieldPass } from '~/composables/useFieldPass'
 
 useHead({
   title: 'Field Ledger & Dispatches — Nerd in the Forest',
@@ -17,13 +19,25 @@ useHead({
 })
 
 const router = useRouter()
-const { dispatches, locations, areas, error: cmsError, fetchAreas, fetchWaypoints, fetchPosts } = useNitfCms()
+const {
+  dispatches,
+  lockedDispatchTeasers,
+  locations,
+  areas,
+  error: cmsError,
+  fetchAreas,
+  fetchWaypoints,
+  fetchPosts,
+  fetchLockedDispatchTeasers
+} = useNitfCms()
+const { hasFieldPass, openAuthModal } = useFieldPass()
 
 await useAsyncData('nitf-ledger-dispatches', async () => {
   await Promise.all([
     fetchAreas(),
     fetchWaypoints(),
-    fetchPosts()
+    fetchPosts(),
+    fetchLockedDispatchTeasers()
   ])
   return dispatches.value
 })
@@ -32,7 +46,17 @@ onMounted(async () => {
   await Promise.all([
     fetchAreas(),
     fetchWaypoints(),
-    fetchPosts()
+    fetchPosts(),
+    fetchLockedDispatchTeasers()
+  ])
+})
+
+watch(hasFieldPass, async () => {
+  await Promise.all([
+    fetchAreas(),
+    fetchWaypoints(),
+    fetchPosts(),
+    fetchLockedDispatchTeasers()
   ])
 })
 
@@ -154,12 +178,37 @@ const filteredDispatches = computed(() => {
   })
 })
 
-const primaryArchiveAreaLabel = computed(() => {
-  return (areas.value[0]?.name || 'NORDIC ARCHIVE').toUpperCase()
+const ledgerEntries = computed(() => {
+  const dispatchItems = filteredDispatches.value.map(d => ({
+    kind: 'dispatch' as const,
+    id: d.id,
+    sortTime: new Date(d.publishedAt || 0).getTime(),
+    dispatch: d
+  }))
+
+  const showLockedTeasers = !hasFieldPass.value && selectedCategory.value === 'ALL' && !searchQuery.value.trim()
+  const lockedItems = showLockedTeasers
+    ? lockedDispatchTeasers.value.map(t => ({
+        kind: 'locked' as const,
+        id: t.id,
+        sortTime: new Date(t.publishedAt || 0).getTime(),
+        teaser: t
+      }))
+    : []
+
+  return [...dispatchItems, ...lockedItems].sort((a, b) => b.sortTime - a.sortTime)
 })
 
 function openDispatch(dispatch: { slug: string; id: string }) {
   router.push(`/dispatches/${dispatch.slug || dispatch.id}`)
+}
+
+function unlockQuietDispatch(teaser: LockedDispatchTeaser) {
+  openAuthModal({
+    reason: 'quiet_dispatch',
+    areaName: teaser.areaName || undefined,
+    returnTo: '/ledger'
+  })
 }
 </script>
 
@@ -168,12 +217,9 @@ function openDispatch(dispatch: { slug: string; id: string }) {
     <div class="ledger-container">
       <!-- Section Header -->
       <header class="ledger-header">
-        <div class="header-pre font-mono">
-          <span>EXPEDITION ARCHIVE // {{ primaryArchiveAreaLabel }}</span>
-        </div>
         <h1 class="ledger-title font-serif">Field Ledger</h1>
         <p class="ledger-intro font-serif">
-          Chronological field dispatches, cabin observations, and Nordic route surveys written in the backcountry.
+          Notes from my trips out in the woods — the trails I walked, the shelters I stayed in, and what the conditions were like when I got there.
         </p>
 
         <!-- Search Bar -->
@@ -211,11 +257,11 @@ function openDispatch(dispatch: { slug: string; id: string }) {
 
       <!-- Entries Stream -->
       <main class="entries-stream">
-        <div v-if="filteredDispatches.length === 0" class="empty-state font-mono">
+        <div v-if="ledgerEntries.length === 0" class="empty-state font-mono">
           <span class="material-symbols-outlined" style="font-size: 28px; color: var(--color-outline);">travel_explore</span>
           <p>
             {{
-              dispatches.length === 0
+              dispatches.length === 0 && lockedDispatchTeasers.length === 0
                 ? (cmsError
                     ? 'Unable to load field dispatches while Basecamp CMS is unreachable.'
                     : 'No field dispatches published yet.')
@@ -224,88 +270,176 @@ function openDispatch(dispatch: { slug: string; id: string }) {
           </p>
         </div>
 
-        <article
-          v-for="(dispatch, idx) in filteredDispatches"
-          :key="dispatch.id"
-          :class="['ledger-card', { 'ledger-card--video': dispatch.isVideo, 'field-pass-card': dispatch.isFieldPass }]"
-          @click="openDispatch(dispatch)"
-        >
-          <!-- Card Thumbnail Hero -->
-          <div class="card-hero-wrap">
-            <img :src="dispatch.heroImage || defaultHeroImages[idx % defaultHeroImages.length]" :alt="dispatch.title" class="card-hero-img" loading="lazy" />
-            <div v-if="dispatch.primaryArea" class="hero-overlay-tag font-mono">
-              {{ dispatch.primaryArea }}
+        <template v-for="(entry, idx) in ledgerEntries" :key="entry.id">
+          <article
+            v-if="entry.kind === 'dispatch'"
+            :class="['ledger-card', { 'ledger-card--video': entry.dispatch.isVideo, 'field-pass-card': entry.dispatch.isFieldPass }]"
+            @click="openDispatch(entry.dispatch)"
+          >
+            <!-- Card Thumbnail Hero -->
+            <div class="card-hero-wrap">
+              <img :src="entry.dispatch.heroImage || defaultHeroImages[idx % defaultHeroImages.length]" :alt="entry.dispatch.title" class="card-hero-img" loading="lazy" />
+              <div v-if="entry.dispatch.primaryArea" class="hero-overlay-tag font-mono">
+                {{ entry.dispatch.primaryArea }}
+              </div>
+              <div v-if="entry.dispatch.isVideo" class="hero-video-badge font-mono">
+                <span class="material-symbols-outlined" style="font-size: 13px;">videocam</span>
+                <span>FIELD FILM</span>
+              </div>
+              <div v-if="entry.dispatch.isVideo" class="hero-play-emblem" aria-hidden="true">
+                <span class="material-symbols-outlined" style="font-size: 24px;">play_arrow</span>
+              </div>
+              <div v-if="entry.dispatch.isFieldPass" class="hero-field-pass-seal font-mono">
+                <span class="material-symbols-outlined seal-icon" aria-hidden="true">verified</span>
+                <span>FIELD PASS // QUIET</span>
+              </div>
             </div>
-            <div v-if="dispatch.isVideo" class="hero-video-badge font-mono">
-              <span class="material-symbols-outlined" style="font-size: 13px;">videocam</span>
-              <span>FIELD FILM</span>
-            </div>
-            <div v-if="dispatch.isVideo" class="hero-play-emblem" aria-hidden="true">
-              <span class="material-symbols-outlined" style="font-size: 24px;">play_arrow</span>
-            </div>
-            <div v-if="dispatch.isFieldPass" class="hero-field-pass-seal font-mono">
-              <span class="material-symbols-outlined seal-icon" aria-hidden="true">verified</span>
-              <span>FIELD PASS // QUIET</span>
-            </div>
-          </div>
 
-          <!-- Card Body -->
-          <div class="card-content">
-            <div class="meta-row font-mono">
-              <span v-if="dispatch.isVideo" class="meta-film-tag">VIDEO DOSSIER</span>
-              <span v-if="dispatch.isVideo" class="meta-sep">•</span>
-              <span class="meta-date">{{ dispatch.dateLabel }}</span>
-              <span class="meta-sep">•</span>
-              <span class="meta-read">{{ dispatch.readTime }}</span>
-              <template v-if="dispatch.weather">
+            <!-- Card Body -->
+            <div class="card-content">
+              <div class="meta-row font-mono">
+                <span v-if="entry.dispatch.isVideo" class="meta-film-tag">VIDEO DOSSIER</span>
+                <span v-if="entry.dispatch.isVideo" class="meta-sep">•</span>
+                <span class="meta-date">{{ entry.dispatch.dateLabel }}</span>
                 <span class="meta-sep">•</span>
-                <span class="meta-weather">{{ dispatch.weather }}</span>
-              </template>
+                <span class="meta-read">{{ entry.dispatch.readTime }}</span>
+                <template v-if="entry.dispatch.weather">
+                  <span class="meta-sep">•</span>
+                  <span class="meta-weather">{{ entry.dispatch.weather }}</span>
+                </template>
+              </div>
+
+              <h2 class="card-headline font-serif">{{ entry.dispatch.title }}</h2>
+
+              <p class="card-excerpt font-serif">
+                {{ entry.dispatch.excerpt }}
+              </p>
+
+              <!-- Visited Locations & Loadout Tags -->
+              <div class="card-tags-row">
+                <span
+                  v-for="loc in entry.dispatch.resolvedLocs.slice(0, 4)"
+                  :key="loc.id"
+                  :class="['tag-pill font-mono', { 'quiet-pill': loc.accessTier === 'field_pass' }]"
+                >
+                  <span class="material-symbols-outlined tag-icon">{{ getCategoryIcon(loc.category) }}</span>
+                  {{ loc.name }}
+                </span>
+                <span
+                  v-if="entry.dispatch.resolvedLocs.length > 4"
+                  class="tag-pill font-mono"
+                >
+                  +{{ entry.dispatch.resolvedLocs.length - 4 }} MORE
+                </span>
+                <span
+                  v-if="entry.dispatch.loadoutTitle"
+                  class="tag-pill font-mono"
+                >
+                  <span class="material-symbols-outlined tag-icon">backpack</span>
+                  {{ entry.dispatch.loadoutTitle }}
+                </span>
+              </div>
+
+              <!-- Footer Action -->
+              <div class="card-footer">
+                <span class="coord-tag font-mono">
+                  {{ entry.dispatch.resolvedLocs.length }} {{ entry.dispatch.resolvedLocs.length === 1 ? 'WAYPOINT' : 'WAYPOINTS' }}
+                </span>
+                <span class="read-action font-mono">
+                  {{ entry.dispatch.isVideo ? 'WATCH FILM' : 'READ DISPATCH' }}
+                  <span class="material-symbols-outlined" style="font-size: 14px;">{{ entry.dispatch.isVideo ? 'play_arrow' : 'arrow_forward' }}</span>
+                </span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Locked Quiet Dispatch Teaser Card (zero-leak blurred filler + unlock banner) -->
+          <article
+            v-else
+            class="ledger-card field-pass-card locked-teaser-card"
+            data-testid="locked-dispatch-teaser"
+            @click="unlockQuietDispatch(entry.teaser)"
+          >
+            <!-- Unblurred Hero Image + Visible Area Tag -->
+            <div class="card-hero-wrap">
+              <img
+                :src="entry.teaser.heroImageUrl || defaultHeroImages[idx % defaultHeroImages.length]"
+                :alt="`Quiet backcountry dispatch in ${entry.teaser.areaName || 'Finland'}`"
+                class="card-hero-img"
+                loading="lazy"
+              />
+              <div class="hero-overlay-tag font-mono">
+                {{ entry.teaser.areaName || areas[0]?.name || 'Pirkanmaa' }}
+              </div>
+              <div class="hero-field-pass-seal font-mono">
+                <span class="material-symbols-outlined seal-icon" aria-hidden="true">lock</span>
+                <span>FIELD PASS // QUIET</span>
+              </div>
             </div>
 
-            <h2 class="card-headline font-serif">{{ dispatch.title }}</h2>
+            <!-- Blurred Filler Body + Centered Unlock Banner -->
+            <div class="locked-body-stage">
+              <div class="card-content locked-filler-blur" aria-hidden="true">
+                <div class="meta-row font-mono">
+                  <span class="meta-date">FIELD LOG</span>
+                  <span class="meta-sep">•</span>
+                  <span class="meta-read">6 MIN READ</span>
+                  <span class="meta-sep">•</span>
+                  <span class="meta-weather">QUIET ARCHIVE</span>
+                </div>
 
-            <p class="card-excerpt font-serif">
-              {{ dispatch.excerpt }}
-            </p>
+                <h2 class="card-headline font-serif">
+                  Backcountry Ridge Bivouac &amp; Seasonal Shelter Survey
+                </h2>
 
-            <!-- Visited Locations & Loadout Tags -->
-            <div class="card-tags-row">
-              <span
-                v-for="loc in dispatch.resolvedLocs.slice(0, 4)"
-                :key="loc.id"
-                :class="['tag-pill font-mono', { 'quiet-pill': loc.accessTier === 'field_pass' }]"
-              >
-                <span class="material-symbols-outlined tag-icon">{{ getCategoryIcon(loc.category) }}</span>
-                {{ loc.name }}
-              </span>
-              <span
-                v-if="dispatch.resolvedLocs.length > 4"
-                class="tag-pill font-mono"
-              >
-                +{{ dispatch.resolvedLocs.length - 4 }} MORE
-              </span>
-              <span
-                v-if="dispatch.loadoutTitle"
-                class="tag-pill font-mono"
-              >
-                <span class="material-symbols-outlined tag-icon">backpack</span>
-                {{ dispatch.loadoutTitle }}
-              </span>
+                <p class="card-excerpt font-serif">
+                  Field notes documenting approach bearings, shelter condition, fresh water access, and overnight camp observations recorded for the quiet backcountry ledger.
+                </p>
+
+                <div class="card-tags-row">
+                  <span class="tag-pill quiet-pill font-mono">
+                    <span class="material-symbols-outlined tag-icon">cabin</span>
+                    QUIET WAYPOINT
+                  </span>
+                  <span class="tag-pill font-mono">
+                    <span class="material-symbols-outlined tag-icon">landscape</span>
+                    BACKCOUNTRY ROUTE
+                  </span>
+                  <span class="tag-pill font-mono">
+                    <span class="material-symbols-outlined tag-icon">backpack</span>
+                    SEASONAL LOADOUT
+                  </span>
+                </div>
+
+                <div class="card-footer">
+                  <span class="coord-tag font-mono">QUIET WAYPOINTS</span>
+                  <span class="read-action font-mono">READ DISPATCH</span>
+                </div>
+              </div>
+
+              <div class="locked-banner-overlay">
+                <div class="locked-banner-card">
+                  <div class="locked-banner-eyebrow font-mono">
+                    <span class="material-symbols-outlined locked-banner-icon" aria-hidden="true">lock</span>
+                    <span>QUIET EXPEDITION DISPATCH</span>
+                  </div>
+                  <p class="locked-banner-copy font-serif">
+                    Full route notes, waypoints, and telemetry for this
+                    {{ entry.teaser.areaName ? `${entry.teaser.areaName} ` : '' }}dispatch are reserved for Field Pass members.
+                  </p>
+                  <button
+                    type="button"
+                    class="locked-unlock-btn font-mono"
+                    @click.stop="unlockQuietDispatch(entry.teaser)"
+                  >
+                    <span class="material-symbols-outlined" style="font-size: 14px;" aria-hidden="true">vpn_key</span>
+                    <span>UNLOCK WITH FIELD PASS</span>
+                  </button>
+                </div>
+              </div>
             </div>
-
-            <!-- Footer Action -->
-            <div class="card-footer">
-              <span class="coord-tag font-mono">
-                {{ dispatch.resolvedLocs.length }} {{ dispatch.resolvedLocs.length === 1 ? 'WAYPOINT' : 'WAYPOINTS' }}
-              </span>
-              <span class="read-action font-mono">
-                {{ dispatch.isVideo ? 'WATCH FILM' : 'READ DISPATCH' }}
-                <span class="material-symbols-outlined" style="font-size: 14px;">{{ dispatch.isVideo ? 'play_arrow' : 'arrow_forward' }}</span>
-              </span>
-            </div>
-          </div>
-        </article>
+          </article>
+        </template>
       </main>
     </div>
   </div>
@@ -328,17 +462,6 @@ function openDispatch(dispatch: { slug: string; id: string }) {
 
 .ledger-header {
   margin-bottom: 24px;
-}
-
-.header-pre {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  color: var(--color-secondary);
-  font-weight: 700;
-  margin-bottom: 6px;
 }
 
 .ledger-title {
@@ -668,5 +791,97 @@ function openDispatch(dispatch: { slug: string; id: string }) {
   color: var(--color-secondary);
   font-weight: 700;
   letter-spacing: 0.06em;
+}
+
+/* Locked Quiet Dispatch Teaser Card */
+.locked-teaser-card {
+  position: relative;
+}
+
+.locked-body-stage {
+  position: relative;
+  overflow: hidden;
+}
+
+.locked-filler-blur {
+  filter: blur(5.5px);
+  -webkit-user-select: none;
+  user-select: none;
+  pointer-events: none;
+  opacity: 0.68;
+}
+
+.locked-banner-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: linear-gradient(
+    180deg,
+    rgba(248, 244, 232, 0.35) 0%,
+    rgba(248, 244, 232, 0.72) 50%,
+    rgba(248, 244, 232, 0.85) 100%
+  );
+}
+
+.locked-banner-card {
+  width: 100%;
+  max-width: 390px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: rgba(24, 42, 33, 0.94);
+  border: 1px solid rgba(212, 163, 56, 0.72);
+  box-shadow: 0 10px 26px rgba(17, 30, 23, 0.28);
+  color: #f8f4e8;
+}
+
+.locked-banner-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #f3d078;
+}
+
+.locked-banner-icon {
+  font-size: 13px;
+}
+
+.locked-banner-copy {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(248, 244, 232, 0.9);
+}
+
+.locked-unlock-btn {
+  margin-top: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(243, 208, 120, 0.85);
+  background: linear-gradient(135deg, #d4a338 0%, #b88522 100%);
+  color: #16241c;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.locked-unlock-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
 }
 </style>

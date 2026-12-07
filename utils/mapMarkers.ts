@@ -182,11 +182,11 @@ export function createMarkerImage(
   ctx.fill(new Path2D(style.icon))
   ctx.restore()
 
-  // Top-right burnished brass crest badge with 4-point star seal on quiet Field Pass markers
+  // Top-right burnished brass crest badge with checkmark seal matching the "Pass Active" verified icon
   if (isFieldPass) {
     const bx = cx + r * 0.72
     const by = cy - r * 0.72
-    const br = selected ? 6.2 : 5.4
+    const br = selected ? 6.4 : 5.6
 
     ctx.save()
     ctx.beginPath()
@@ -197,20 +197,15 @@ export function createMarkerImage(
     ctx.strokeStyle = PINE_INK
     ctx.stroke()
 
-    const sr = br * 0.62
-    const si = sr * 0.34
     ctx.beginPath()
-    ctx.moveTo(bx, by - sr)
-    ctx.lineTo(bx + si, by - si)
-    ctx.lineTo(bx + sr, by)
-    ctx.lineTo(bx + si, by + si)
-    ctx.lineTo(bx, by + sr)
-    ctx.lineTo(bx - si, by + si)
-    ctx.lineTo(bx - sr, by)
-    ctx.lineTo(bx - si, by - si)
-    ctx.closePath()
-    ctx.fillStyle = PINE_INK
-    ctx.fill()
+    ctx.moveTo(bx - br * 0.44, by + br * 0.04)
+    ctx.lineTo(bx - br * 0.12, by + br * 0.36)
+    ctx.lineTo(bx + br * 0.48, by - br * 0.32)
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = selected ? 1.85 : 1.65
+    ctx.strokeStyle = PINE_INK
+    ctx.stroke()
     ctx.restore()
   }
 

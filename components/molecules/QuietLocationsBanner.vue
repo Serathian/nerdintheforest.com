@@ -18,7 +18,7 @@ const emit = defineEmits<{
 const { hasFieldPass, openAuthModal } = useFieldPass()
 const { areas, totalLockedCount } = useNitfCms()
 
-const bannerInfo = computed<{ count: number; areaName?: string; message: string } | null>(() => {
+const bannerInfo = computed<{ count: number; areaName?: string; headline: string; subline: string } | null>(() => {
   if (hasFieldPass.value) return null
 
   const areaFilter = (props.selectedArea || 'ALL').trim()
@@ -36,7 +36,8 @@ const bannerInfo = computed<{ count: number; areaName?: string; message: string 
     return {
       count,
       areaName: matched.name,
-      message: `+${count} quiet ${noun} in ${matched.name} — Unlock with Field Pass`
+      headline: `+${count} quiet ${noun} in ${matched.name}`,
+      subline: 'Unlock with Field Pass'
     }
   }
 
@@ -47,10 +48,11 @@ const bannerInfo = computed<{ count: number; areaName?: string; message: string 
   const areaNoun = areaCount === 1 ? 'area' : 'areas'
   return {
     count: total,
-    message:
+    headline:
       areaCount > 0
-        ? `+${total} quiet ${locNoun} across ${areaCount} ${areaNoun} — Unlock with Field Pass`
-        : `+${total} quiet ${locNoun} — Unlock with Field Pass`
+        ? `+${total} quiet ${locNoun} across ${areaCount} ${areaNoun}`
+        : `+${total} quiet ${locNoun}`,
+    subline: 'Unlock with Field Pass'
   }
 })
 
@@ -74,7 +76,10 @@ function handleUnlock() {
   >
     <span class="banner-left">
       <span class="material-symbols-outlined banner-lock-icon" aria-hidden="true">lock</span>
-      <span class="banner-copy font-mono">{{ bannerInfo.message }}</span>
+      <span class="banner-copy font-mono">
+        <span class="banner-headline">{{ bannerInfo.headline }}</span>
+        <span class="banner-subline">{{ bannerInfo.subline }}</span>
+      </span>
     </span>
     <span class="banner-cta font-mono">UNLOCK</span>
   </button>
@@ -106,7 +111,7 @@ function handleUnlock() {
 .banner-left {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   min-width: 0;
   flex: 1 1 auto;
 }
@@ -118,11 +123,28 @@ function handleUnlock() {
 }
 
 .banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
   font-size: 10px;
-  font-weight: 600;
   line-height: 1.3;
   letter-spacing: 0.02em;
   color: var(--color-primary, #1b2e24);
+}
+
+.banner-headline {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.banner-subline {
+  font-size: 9.5px;
+  font-weight: 500;
+  color: var(--color-on-surface-variant, #424844);
+  white-space: nowrap;
 }
 
 .banner-cta {

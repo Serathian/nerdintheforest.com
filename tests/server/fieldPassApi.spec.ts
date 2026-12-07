@@ -23,6 +23,8 @@ import magicLinkVerifyHandler from '../../server/api/field-pass/magic-link/verif
 import sessionHandler from '../../server/api/field-pass/session.get'
 import logoutHandler from '../../server/api/field-pass/logout.post'
 import gateStatusHandler from '../../server/api/field-pass/gate-status.get'
+import dispatchTeasersHandler from '../../server/api/field-pass/dispatch-teasers.get'
+import locationTeasersHandler from '../../server/api/field-pass/location-teasers.get'
 import devOutboxHandler from '../../server/api/field-pass/dev/outbox.get'
 import dispatchGpxHandler from '../../server/api/dispatches/[slug]/gpx.get'
 
@@ -615,6 +617,104 @@ describe('Nitro Field Pass & CMS BFF Server Routes', () => {
       const [fileUrl, fileInit] = fetchMock.mock.calls[1]
       expect(fileUrl).toBe('https://cdn.example.com/tracks/s3-track.gpx')
       expect(((fileInit as RequestInit).headers as Record<string, string>)['x-field-pass-session']).toBeUndefined()
+    })
+  })
+
+  describe('Dispatch Teasers Proxy (dispatch-teasers.get)', () => {
+    it('forwards x-field-pass-session when cookie exists and returns Cache-Control: private, no-store', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            docs: [
+              {
+                id: 'locked-dispatch-1',
+                locked: true,
+                areaName: 'Pirkanmaa',
+                heroImageUrl: '/api/nitf_media/file/ridge.jpg',
+                publishedAt: '2026-10-15T00:00:00.000Z'
+              }
+            ]
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        )
+      )
+      vi.stubGlobal('fetch', fetchMock)
+
+      const anonEvent = makeEvent({
+        method: 'GET',
+        url: '/api/field-pass/dispatch-teasers'
+      })
+      const anonBody = await dispatchTeasersHandler(anonEvent)
+      expect(anonEvent.node.res.getHeader('cache-control')).toBe('private, no-store')
+      expect(anonBody.docs).toHaveLength(1)
+      expect(anonBody.docs[0]).toMatchObject({
+        id: 'locked-dispatch-1',
+        locked: true,
+        areaName: 'Pirkanmaa'
+      })
+      const [anonUrl, anonInit] = fetchMock.mock.calls[0]
+      expect(anonUrl).toBe('http://cms.internal:3000/api/field-pass/dispatch-teasers')
+      expect(((anonInit as RequestInit).headers as Record<string, string>)['x-field-pass-session']).toBeUndefined()
+
+      const authEvent = makeEvent({
+        method: 'GET',
+        url: '/api/field-pass/dispatch-teasers',
+        headers: { cookie: 'nitf_field_pass=v1.member.sig' }
+      })
+      await dispatchTeasersHandler(authEvent)
+      const [, authInit] = fetchMock.mock.calls[1]
+      expect((authInit as RequestInit).headers).toMatchObject({
+        'x-field-pass-session': 'v1.member.sig'
+      })
+    })
+  })
+
+  describe('Location Teasers Proxy (location-teasers.get)', () => {
+    it('forwards x-field-pass-session when cookie exists and sets Cache-Control: private, no-store', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            docs: [
+              {
+                id: 'locked-location-1',
+                locked: true,
+                areaName: 'Pirkanmaa',
+                areaSlug: 'pirkanmaa',
+                updatedAt: '2026-11-02T07:30:00.000Z'
+              }
+            ]
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        )
+      )
+      vi.stubGlobal('fetch', fetchMock)
+
+      const anonEvent = makeEvent({
+        method: 'GET',
+        url: '/api/field-pass/location-teasers'
+      })
+      const anonBody = await locationTeasersHandler(anonEvent)
+      expect(anonEvent.node.res.getHeader('cache-control')).toBe('private, no-store')
+      expect(anonBody.docs).toHaveLength(1)
+      expect(anonBody.docs[0]).toMatchObject({
+        id: 'locked-location-1',
+        locked: true,
+        areaName: 'Pirkanmaa',
+        areaSlug: 'pirkanmaa'
+      })
+      const [anonUrl] = fetchMock.mock.calls[0]
+      expect(anonUrl).toBe('http://cms.internal:3000/api/field-pass/location-teasers')
+
+      const authEvent = makeEvent({
+        method: 'GET',
+        url: '/api/field-pass/location-teasers',
+        headers: { cookie: 'nitf_field_pass=v1.member.sig' }
+      })
+      await locationTeasersHandler(authEvent)
+      const [, authInit] = fetchMock.mock.calls[1]
+      expect((authInit as RequestInit).headers).toMatchObject({
+        'x-field-pass-session': 'v1.member.sig'
+      })
     })
   })
 })

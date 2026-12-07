@@ -32,8 +32,8 @@ const heading = computed(() =>
 
 const description = computed(() =>
   props.kind === 'dispatch'
-    ? 'This expedition dispatch references one or more quiet Field Pass locations. Unlock with a one-time Field Pass to read the full story, inspect waypoints, and download the GPX track.'
-    : 'This quiet backcountry spot is kept off the open atlas to avoid crowding fragile places. Unlock with a one-time Field Pass to reveal exact coordinates, trailhead access, shelter capacity, and linked dispatches.'
+    ? 'This expedition dispatch references one or more quiet Field Pass locations. Unlock with a Field Pass subscription to read the full story, inspect waypoints, and download the GPX path.'
+    : 'This quiet place is kept off the open atlas out of respect for its tranquility. Unlock with a Field Pass subscription to reveal exact coordinates, trailhead access, shelter capacity, and linked dispatches.'
 )
 
 function handleUnlock() {

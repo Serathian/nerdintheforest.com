@@ -9,15 +9,19 @@ export interface FilterState {
   visitStatus: 'ALL' | 'VISITED' | 'UNVISITED'
   maxDistanceKm: number // 0 = any, 2, 5, 10
   amenities: string[]
+  quietOnly?: boolean
 }
 
 interface Props {
   isOpen: boolean
   activeFilters: FilterState
   matchingCount: number
+  searchQuery?: string
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  searchQuery: ''
+})
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -30,6 +34,7 @@ const localArea = ref(props.activeFilters.area || 'ALL')
 const localVisitStatus = ref(props.activeFilters.visitStatus)
 const localMaxDistance = ref(props.activeFilters.maxDistanceKm)
 const localAmenities = ref<string[]>([...props.activeFilters.amenities])
+const localQuietOnly = ref(Boolean(props.activeFilters.quietOnly))
 
 // Keep local state in sync when modal opens
 watch(
@@ -41,6 +46,7 @@ watch(
       localVisitStatus.value = props.activeFilters.visitStatus
       localMaxDistance.value = props.activeFilters.maxDistanceKm
       localAmenities.value = [...props.activeFilters.amenities]
+      localQuietOnly.value = Boolean(props.activeFilters.quietOnly)
     }
   }
 )
@@ -53,8 +59,71 @@ const categories = [
   { id: 'VIEWPOINT', label: 'Viewpoints', icon: 'visibility' }
 ]
 
-const { areas: cmsAreas } = useNitfCms()
-const { hasFieldPass } = useFieldPass()
+const { areas: cmsAreas, fieldNotes, totalLockedCount } = useNitfCms()
+const { hasFieldPass, openAuthModal } = useFieldPass()
+
+const liveMatchingCount = computed(() => {
+  if (!fieldNotes.value.length) return props.matchingCount
+  return fieldNotes.value.filter((note) => {
+    if (props.searchQuery.trim()) {
+      const q = props.searchQuery.toLowerCase().trim()
+      const matchesTitle = note.title.toLowerCase().includes(q)
+      const matchesDesc = (note.description || '').toLowerCase().includes(q)
+      const matchesTag = note.numberTag.toLowerCase().includes(q)
+      const matchesFeature = (note.footerFeature || '').toLowerCase().includes(q)
+      const matchesArea = (note.area || '').toLowerCase().includes(q) || (note.areaId || '').toLowerCase().includes(q)
+      if (!matchesTitle && !matchesDesc && !matchesTag && !matchesFeature && !matchesArea) {
+        return false
+      }
+    }
+
+    if (localArea.value && localArea.value !== 'ALL') {
+      const targetArea = localArea.value.toLowerCase()
+      const noteAreaId = (note.areaId || '').toLowerCase()
+      const noteArea = (note.area || '').toLowerCase()
+      if (noteAreaId !== targetArea && noteArea !== targetArea) {
+        return false
+      }
+    }
+
+    if (localCategory.value !== 'ALL') {
+      const noteCat = note.category || ''
+      const tagUpper = note.numberTag.toUpperCase()
+      const match = noteCat.toUpperCase().includes(localCategory.value) || tagUpper.includes(localCategory.value)
+      if (!match) return false
+    }
+
+    if (localVisitStatus.value === 'VISITED' && (note.visitedCount ?? 0) <= 0) {
+      return false
+    }
+    if (localVisitStatus.value === 'UNVISITED' && (note.visitedCount ?? 0) > 0) {
+      return false
+    }
+
+    if (localMaxDistance.value > 0) {
+      const dist = note.distanceKm ?? 1.5
+      if (dist > localMaxDistance.value) {
+        return false
+      }
+    }
+
+    if (localAmenities.value.length > 0) {
+      const noteAmenityLabels = note.amenities.map(a => a.label.toLowerCase())
+      for (const required of localAmenities.value) {
+        const has = noteAmenityLabels.some(l => l.includes(required.toLowerCase()))
+        if (!has) return false
+      }
+    }
+
+    if (localQuietOnly.value && hasFieldPass.value) {
+      if (!(note.isFieldPass || note.accessTier === 'field_pass')) {
+        return false
+      }
+    }
+
+    return true
+  }).length
+})
 
 const areas = computed(() => {
   return [
@@ -96,9 +165,22 @@ const hasActiveFilters = computed(() => {
     localArea.value !== 'ALL' ||
     localVisitStatus.value !== 'ALL' ||
     localMaxDistance.value !== 0 ||
-    localAmenities.value.length > 0
+    localAmenities.value.length > 0 ||
+    localQuietOnly.value
   )
 })
+
+function handleQuietFilterClick() {
+  if (!hasFieldPass.value) {
+    emit('close')
+    openAuthModal({
+      reason: 'quiet_locations',
+      returnTo: '/'
+    })
+    return
+  }
+  localQuietOnly.value = !localQuietOnly.value
+}
 
 function toggleAmenity(id: string) {
   const idx = localAmenities.value.indexOf(id)
@@ -115,6 +197,7 @@ function handleReset() {
   localVisitStatus.value = 'ALL'
   localMaxDistance.value = 0
   localAmenities.value = []
+  localQuietOnly.value = false
   emit('reset')
 }
 
@@ -124,7 +207,8 @@ function handleApply() {
     area: localArea.value,
     visitStatus: localVisitStatus.value,
     maxDistanceKm: localMaxDistance.value,
-    amenities: [...localAmenities.value]
+    amenities: [...localAmenities.value],
+    quietOnly: hasFieldPass.value ? localQuietOnly.value : false
   })
   emit('close')
 }
@@ -178,6 +262,56 @@ function handleApply() {
 
         <!-- Filter Controls Body -->
         <div class="sheet-body scrollbar-none">
+          <!-- 0. Quiet Places (Field Pass Filter / Subscription CTA) -->
+          <section class="filter-section">
+            <div class="section-header font-mono">
+              <span class="section-title">Quiet Places</span>
+              <span class="section-line" />
+            </div>
+
+            <button
+              type="button"
+              data-testid="quiet-places-filter-toggle"
+              :class="[
+                'quiet-filter-card',
+                {
+                  active: hasFieldPass && localQuietOnly,
+                  locked: !hasFieldPass
+                }
+              ]"
+              @click="handleQuietFilterClick"
+            >
+              <div class="quiet-filter-left">
+                <span :class="['quiet-filter-badge', { active: hasFieldPass }]">
+                  <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
+                    {{ hasFieldPass ? 'verified' : 'lock' }}
+                  </span>
+                </span>
+                <div class="quiet-filter-copy">
+                  <span class="quiet-filter-title font-mono">
+                    {{ hasFieldPass ? 'Quiet Places Only' : 'Filter by Quiet Places' }}
+                  </span>
+                  <span class="quiet-filter-sub font-serif">
+                    {{
+                      hasFieldPass
+                        ? 'Show only lower-traffic Field Pass places on the map'
+                        : totalLockedCount > 0
+                          ? `Unlock ${totalLockedCount} lower-traffic ${totalLockedCount === 1 ? 'place' : 'places'} with Field Pass`
+                          : 'Unlock lower-traffic places with a Field Pass subscription'
+                    }}
+                  </span>
+                </div>
+              </div>
+
+              <span v-if="hasFieldPass" :class="['quiet-filter-state font-mono', { on: localQuietOnly }]">
+                {{ localQuietOnly ? 'ON' : 'OFF' }}
+              </span>
+              <span v-else class="quiet-filter-cta font-mono">
+                UNLOCK
+              </span>
+            </button>
+          </section>
+
           <!-- 1. Quick Search / Category Pills -->
           <section class="filter-section">
             <div class="section-header font-mono">
@@ -353,7 +487,7 @@ function handleApply() {
             @click="handleApply"
           >
             <span class="material-symbols-outlined text-[16px] text-secondary">explore</span>
-            <span>APPLY // {{ matchingCount }} FOUND</span>
+            <span>APPLY // {{ liveMatchingCount }} FOUND</span>
           </button>
         </div>
       </div>
@@ -717,6 +851,135 @@ function handleApply() {
 
 .apply-btn:active {
   transform: scale(0.99);
+}
+
+/* Quiet Places Filter / Subscription CTA Card */
+.quiet-filter-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(212, 163, 56, 0.55);
+  background-color: #fffaf0;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.quiet-filter-card:hover {
+  border-color: #d4a338;
+  background-color: #fcf4df;
+}
+
+.quiet-filter-card.active {
+  background-color: #1b2e24;
+  border-color: #d4a338;
+  box-shadow: 0 3px 12px rgba(27, 46, 36, 0.22);
+}
+
+.quiet-filter-card.locked {
+  border-style: dashed;
+  background-color: rgba(238, 223, 197, 0.55);
+  border-color: rgba(217, 83, 30, 0.45);
+}
+
+.quiet-filter-card.locked:hover {
+  border-color: var(--color-secondary, #d9531e);
+  background-color: rgba(238, 223, 197, 0.85);
+}
+
+.quiet-filter-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.quiet-filter-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background-color: rgba(217, 83, 30, 0.12);
+  color: var(--color-secondary, #d9531e);
+}
+
+.quiet-filter-badge.active {
+  background-color: rgba(212, 163, 56, 0.22);
+  color: #b5841d;
+}
+
+.quiet-filter-card.active .quiet-filter-badge.active {
+  background-color: rgba(212, 163, 56, 0.24);
+  color: #f3d078;
+}
+
+.quiet-filter-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.quiet-filter-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-primary, #1b2e24);
+}
+
+.quiet-filter-card.active .quiet-filter-title {
+  color: #f5d27a;
+}
+
+.quiet-filter-sub {
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--color-on-surface-variant, #424844);
+}
+
+.quiet-filter-card.active .quiet-filter-sub {
+  color: rgba(250, 244, 232, 0.85);
+}
+
+.quiet-filter-state {
+  flex-shrink: 0;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  border: 1px solid rgba(27, 46, 36, 0.22);
+  color: var(--color-lichen-slate, #526056);
+  background-color: rgba(255, 255, 255, 0.7);
+}
+
+.quiet-filter-state.on {
+  background-color: #d4a338;
+  border-color: #f3d078;
+  color: #16241c;
+}
+
+.quiet-filter-cta {
+  flex-shrink: 0;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background-color: var(--color-primary, #1b2e24);
+  color: #faf4e8;
+}
+
+.quiet-filter-card.locked:hover .quiet-filter-cta {
+  background-color: var(--color-secondary, #d9531e);
 }
 
 /* Transitions */

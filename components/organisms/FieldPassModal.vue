@@ -42,18 +42,18 @@ const showEmailError = computed(() => {
 
 const contextHeadline = computed(() => {
   if (authModalContext.value?.areaName) {
-    return `Quiet spots in ${authModalContext.value.areaName}`
+    return `Quiet places in ${authModalContext.value.areaName}`
   }
   if (authModalContext.value?.reason === 'gpx_download') {
-    return 'Download expedition .GPX tracks'
+    return 'Download direct .GPX paths'
   }
   if (authModalContext.value?.reason === 'quiet_dispatch') {
-    return 'Read private field dispatches'
+    return 'Read quiet field dispatches'
   }
   if (authModalContext.value?.reason === 'quiet_location') {
-    return 'Unlock quiet backcountry coordinates'
+    return 'Unlock quiet, low-traffic places'
   }
-  return 'Unlock quiet locations & .GPX tracks'
+  return 'Unlock quiet places & .GPX paths'
 })
 
 function resetFeedback() {
@@ -200,7 +200,7 @@ async function handleLogout() {
         <div class="header-left">
           <span :class="['header-badge', { active: hasFieldPass }]">
             <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
-              {{ hasFieldPass ? 'verified' : 'key' }}
+              verified
             </span>
           </span>
           <span class="header-kicker">
@@ -225,7 +225,7 @@ async function handleLogout() {
             Field Pass Active
           </h1>
           <p class="dialog-lead font-serif">
-            Signed in as <strong>{{ member?.email || 'Field Pass Member' }}</strong>. Quiet backcountry locations, linked dispatches, and downloadable <code>.gpx</code> tracks are unlocked across the atlas.
+            Signed in as <strong>{{ member?.email || 'Field Pass Member' }}</strong>. Lower-traffic quiet places, in-depth dispatches, and direct <code>.gpx</code> paths are unlocked across the atlas.
           </p>
 
           <div class="member-status-box font-mono">
@@ -259,21 +259,21 @@ async function handleLogout() {
           </h1>
 
           <p class="dialog-lead font-serif">
-            A one-time Field Pass supports independent Nordic field mapping and unlocks quiet off-trail waypoints and downloadable <code>.gpx</code> expedition tracks.
+            A Field Pass subscription supports independent Nordic field mapping and gives you access to lower-traffic places kept quiet out of respect for their tranquility — along with in-depth field notes and direct <code>.gpx</code> paths.
           </p>
 
           <ul class="benefits-list font-mono">
             <li>
               <span class="material-symbols-outlined benefit-icon" aria-hidden="true">location_on</span>
-              <span>Quiet backcountry pins, exact coordinates &amp; trailhead access</span>
+              <span>Lower-traffic quiet places shared with respect to preserve their tranquility</span>
             </li>
             <li>
               <span class="material-symbols-outlined benefit-icon" aria-hidden="true">cabin</span>
-              <span>Shelter &amp; tent capacity notes + private dispatch stories</span>
+              <span>In-depth field details, shelter notes &amp; quiet expedition dispatches</span>
             </li>
             <li>
               <span class="material-symbols-outlined benefit-icon" aria-hidden="true">download</span>
-              <span>Direct <code>.gpx</code> route downloads on expedition dispatches</span>
+              <span>Direct <code>.gpx</code> paths so you can hit the trail without the hassle</span>
             </li>
           </ul>
 
@@ -281,7 +281,7 @@ async function handleLogout() {
             Public shelters, open dispatches, Gear Ledger &amp; Field Loadouts stay 100% free.
           </p>
 
-          <!-- One-Time Purchase (Polar) -->
+          <!-- Subscription / Membership Checkout (Polar) -->
           <div class="checkout-box">
             <button
               type="button"
@@ -290,7 +290,7 @@ async function handleLogout() {
               @click="handleCheckout"
             >
               <span class="material-symbols-outlined text-[16px]" aria-hidden="true">explore</span>
-              <span>{{ isLoading ? 'OPENING CHECKOUT...' : 'GET FIELD PASS — ONE-TIME' }}</span>
+              <span>{{ isLoading ? 'OPENING CHECKOUT...' : 'GET FIELD PASS' }}</span>
             </button>
           </div>
 

@@ -42,14 +42,15 @@ const filters = ref<FilterState>({
   area: 'ALL',
   visitStatus: 'ALL',
   maxDistanceKm: 0,
-  amenities: []
+  amenities: [],
+  quietOnly: false
 })
 
 // Capture SSR cookie header synchronously before any await (Nuxt 3 loses instance context after await).
 // Kept strictly in closure memory — never stored in useState.
 const ssrCookieHeader = typeof window === 'undefined' ? (captureSsrCookieHeader() ?? '') : undefined
 
-const { fieldNotes, mapWaypoints, locations, dispatches, error: cmsError, fetchAreas, fetchPosts, fetchWaypoints, fetchDispatchBySlug, fetchLocationBySlug } = useNitfCms()
+const { fieldNotes, mapWaypoints, locations, dispatches, lockedLocationTeasers, error: cmsError, fetchAreas, fetchPosts, fetchWaypoints, fetchLockedLocationTeasers, fetchDispatchBySlug, fetchLocationBySlug } = useNitfCms()
 const { hasFieldPass, openAuthModal } = useFieldPass()
 
 const lockedDeepLink = ref<{ type: 'dispatch' | 'location'; slug: string } | null>(null)
@@ -84,7 +85,8 @@ await useAsyncData('nitf-atlas-cms', async () => {
   await Promise.all([
     fetchAreas(),
     fetchWaypoints(),
-    fetchPosts()
+    fetchPosts(),
+    fetchLockedLocationTeasers()
   ])
   return true
 })
@@ -579,6 +581,7 @@ onMounted(async () => {
   try {
     await fetchPosts()
     await fetchWaypoints()
+    await fetchLockedLocationTeasers()
   } catch (e) {
     // Graceful fallback to default fieldNotes/mapWaypoints
   }
@@ -594,7 +597,7 @@ watch(hasFieldPass, async (unlocked, prev) => {
   if (unlocked === prev) return
   if (unlocked) {
     lockedDeepLink.value = null
-    await Promise.all([fetchAreas(), fetchWaypoints(), fetchPosts()])
+    await Promise.all([fetchAreas(), fetchWaypoints(), fetchPosts(), fetchLockedLocationTeasers()])
     if (activeDispatchSlug.value) {
       const fetched = await fetchDispatchBySlug(activeDispatchSlug.value)
       if (fetched) {
@@ -617,7 +620,8 @@ watch(hasFieldPass, async (unlocked, prev) => {
     selectedLegIndex.value = null
     isDossierOpen.value = false
     isReaderOpen.value = false
-    await Promise.all([fetchAreas(), fetchWaypoints(), fetchPosts()])
+    filters.value.quietOnly = false
+    await Promise.all([fetchAreas(), fetchWaypoints(), fetchPosts(), fetchLockedLocationTeasers()])
     if (activeDispatchSlug.value) {
       const stillFound = dispatches.value.find(
         d => d.slug === activeDispatchSlug.value || d.id === activeDispatchSlug.value
@@ -665,6 +669,7 @@ const activeFilterCount = computed(() => {
   if (filters.value.visitStatus !== 'ALL') count++
   if (filters.value.maxDistanceKm > 0) count++
   if (filters.value.amenities.length > 0) count += filters.value.amenities.length
+  if (filters.value.quietOnly) count++
   return count
 })
 
@@ -728,6 +733,13 @@ const filteredFieldNotes = computed(() => {
       }
     }
 
+    // 7. Quiet Places Only (Field Pass)
+    if (filters.value.quietOnly && hasFieldPass.value) {
+      if (!(note.isFieldPass || note.accessTier === 'field_pass')) {
+        return false
+      }
+    }
+
     return true
   })
 })
@@ -743,6 +755,35 @@ const filteredWaypoints = computed(() => {
 const quietWaypointsCount = computed(() => {
   if (!hasFieldPass.value) return 0
   return filteredWaypoints.value.filter(wp => wp.isFieldPass).length
+})
+
+const visibleLockedLocationTeasers = computed(() => {
+  if (hasFieldPass.value) return []
+  if (searchQuery.value.trim()) return []
+  if (filters.value.category !== 'ALL') return []
+  if (filters.value.visitStatus !== 'ALL') return []
+  if (filters.value.maxDistanceKm > 0) return []
+  if (filters.value.amenities.length > 0) return []
+  if (filters.value.area !== 'ALL') {
+    const target = filters.value.area.toLowerCase()
+    return lockedLocationTeasers.value.filter(
+      t => (t.areaSlug || '').toLowerCase() === target || (t.areaName || '').toLowerCase() === target
+    )
+  }
+  return lockedLocationTeasers.value
+})
+
+const mapQuietPinsCount = useState<number>('nitf-map-quiet-pins-count', () => 0)
+watch(
+  [hasFieldPass, quietWaypointsCount, inspectedRoute],
+  ([active, count, route]) => {
+    mapQuietPinsCount.value = active && !route ? count : 0
+  },
+  { immediate: true }
+)
+
+onUnmounted(() => {
+  mapQuietPinsCount.value = 0
 })
 
 // Selected Note Details
@@ -904,7 +945,8 @@ function handleResetFilters() {
     area: 'ALL',
     visitStatus: 'ALL',
     maxDistanceKm: 0,
-    amenities: []
+    amenities: [],
+    quietOnly: false
   }
   activeCategory.value = 'ALL'
   searchQuery.value = ''
@@ -1020,18 +1062,6 @@ function showNotification(msg: string) {
       <MapControls :active-layer="activeLayer" :is-locating="isLocating" @zoom-in="handleZoomIn"
         @zoom-out="handleZoomOut" @locate="handleLocate" @toggle-layer="handleToggleLayer" />
 
-      <!-- Unlocked Field Pass Map Legend Key (identifies gold-halo quiet pins) -->
-      <div
-        v-if="hasFieldPass && quietWaypointsCount > 0 && !inspectedRoute"
-        class="quiet-map-key font-mono"
-        title="Pins ringed in burnished brass mark quiet Field Pass locations"
-      >
-        <span class="key-brass-seal" aria-hidden="true">
-          <span class="key-brass-star" />
-        </span>
-        <span>{{ quietWaypointsCount }} QUIET {{ quietWaypointsCount === 1 ? 'PIN' : 'PINS' }}</span>
-      </div>
-
       <!-- Live Toast Notification Banner -->
       <Transition name="fade">
         <div v-if="notificationMessage" class="toast-notification font-mono">
@@ -1065,7 +1095,7 @@ function showNotification(msg: string) {
     </main>
 
     <!-- TWO-ZONE BOTTOM DRAWER (docked fixed at bottom: 64px) -->
-    <MobileDrawer ref="drawerRef" :field-notes="filteredFieldNotes" :has-any-locations="fieldNotes.length > 0" :cms-error="cmsError" :selected-id="selectedNoteId"
+    <MobileDrawer ref="drawerRef" :field-notes="filteredFieldNotes" :locked-teasers="visibleLockedLocationTeasers" :has-any-locations="fieldNotes.length > 0 || lockedLocationTeasers.length > 0" :cms-error="cmsError" :selected-id="selectedNoteId"
       :search-query="searchQuery" :active-category="activeCategory" :selected-area="filters.area" :active-filter-count="activeFilterCount"
       :active-dispatch="activeInspectedDispatch" :inspected-waypoints="inspectedWaypoints"
       :selected-leg-index="selectedLegIndex"
@@ -1087,6 +1117,7 @@ function showNotification(msg: string) {
 
     <!-- ACTIVE FILTER SHEET MODAL -->
     <FilterModal :is-open="isFilterOpen" :active-filters="filters" :matching-count="filteredFieldNotes.length"
+      :search-query="searchQuery"
       @close="isFilterOpen = false" @apply="handleApplyFilters" @reset="handleResetFilters" />
   </div>
 </template>
@@ -1107,49 +1138,6 @@ function showNotification(msg: string) {
   right: 0;
   overflow: hidden;
   background-color: #e8e2d4;
-}
-
-/* UNLOCKED QUIET PIN MAP LEGEND KEY */
-.quiet-map-key {
-  position: absolute;
-  top: 48px;
-  left: 12px;
-  z-index: 35;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 9999px;
-  background-color: rgba(27, 46, 36, 0.9);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1.5px solid #d4a338;
-  box-shadow: 0 3px 12px rgba(6, 25, 16, 0.28);
-  color: #f5d27a;
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  pointer-events: auto;
-}
-
-.key-brass-seal {
-  width: 11px;
-  height: 11px;
-  border-radius: 9999px;
-  background-color: #d4a338;
-  border: 1px solid #fef9ed;
-  box-shadow: 0 0 0 2px rgba(212, 163, 56, 0.35);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.key-brass-star {
-  width: 5px;
-  height: 5px;
-  background-color: #1b2e24;
-  transform: rotate(45deg);
 }
 
 /* TOAST NOTIFICATION */

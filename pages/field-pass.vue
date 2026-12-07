@@ -8,7 +8,7 @@ useHead({
   meta: [
     {
       name: 'description',
-      content: 'One-time Field Pass membership unlocking quiet backcountry locations and downloadable GPX expedition tracks.'
+      content: 'Field Pass subscription unlocking lower-traffic quiet places, in-depth field notes, and direct GPX paths.'
     }
   ]
 })
@@ -216,17 +216,17 @@ async function loadDevOutbox() {
       <header class="page-header">
         <div class="header-kicker font-mono">
           <span class="material-symbols-outlined kicker-icon" aria-hidden="true">
-            {{ hasFieldPass ? 'verified' : 'key' }}
+            verified
           </span>
           <span>NERD IN THE FOREST // FIELD PASS</span>
         </div>
 
         <h1 class="page-title font-serif">
-          {{ hasFieldPass ? 'Field Pass Active' : 'Quiet Corners & Expedition GPX Tracks' }}
+          {{ hasFieldPass ? 'Field Pass Active' : 'Quiet Places & Direct GPX Paths' }}
         </h1>
 
         <p class="page-subtitle font-serif">
-          A single, one-time Field Pass supports ad-free Nordic mapping while keeping off-trail bivouac spots out of mass search results.
+          A Field Pass subscription supports independent Nordic field mapping and gives you access to lower-traffic places kept quiet out of respect for their tranquility — along with in-depth field notes and direct <code>.gpx</code> paths.
         </p>
       </header>
 
@@ -292,14 +292,14 @@ async function loadDevOutbox() {
 
       <!-- Guest Purchase & Sign-In Grid -->
       <div v-else class="guest-grid">
-        <!-- Left: One-Time Checkout -->
+        <!-- Left: Field Pass Subscription Checkout -->
         <section class="panel-card" aria-labelledby="checkout-heading">
-          <span class="panel-kicker font-mono">01 // ONE-TIME PURCHASE</span>
+          <span class="panel-kicker font-mono">01 // FIELD PASS PLANS</span>
           <h2 id="checkout-heading" class="card-heading font-serif">
             Get Field Pass
           </h2>
           <p class="card-copy font-serif">
-            Pay once via Polar (no recurring subscription) to unlock quiet locations and expedition GPX files across the atlas.
+            Choose a monthly, annual, or lifetime plan via Polar to unlock lower-traffic quiet places, in-depth field notes, and direct GPX paths across the atlas.
           </p>
 
           <ul class="perk-list font-mono">

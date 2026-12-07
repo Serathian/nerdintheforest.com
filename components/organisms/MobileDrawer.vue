@@ -2,6 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import type { FieldNote, LinkedDispatch } from '../../types/fieldNotes'
 import type { Dispatch } from '~/types/models'
+import type { LockedLocationTeaser } from '~/composables/useNitfCms'
 import MobileDrawerContainer from '../molecules/MobileDrawerContainer.vue'
 import MobileSearchSection from '../molecules/MobileSearchSection.vue'
 import QuietLocationsBanner from '../molecules/QuietLocationsBanner.vue'
@@ -13,6 +14,7 @@ import { useTrailheadNav } from '~/composables/useTrailheadNav'
 
 interface Props {
   fieldNotes: FieldNote[]
+  lockedTeasers?: LockedLocationTeaser[]
   hasAnyLocations?: boolean
   cmsError?: string | null
   selectedId?: string
@@ -26,6 +28,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  lockedTeasers: () => [],
   hasAnyLocations: false,
   cmsError: null,
   selectedId: '',
@@ -192,7 +195,7 @@ function handleNavigate(note: FieldNote) {
       v-model:isOpen="isRecentLocationsOpen"
       tab-title="RECENTLY UPDATED"
       tab-icon="layers"
-      :tab-count="fieldNotes.length"
+      :tab-count="fieldNotes.length + props.lockedTeasers.length"
       drawer-height="388px"
     >
       <template #main>
@@ -208,6 +211,7 @@ function handleNavigate(note: FieldNote) {
       <template #drawer>
         <MobileRecentLocationsCarousel
           :field-notes="fieldNotes"
+          :locked-teasers="props.lockedTeasers"
           :has-any-locations="props.hasAnyLocations"
           :cms-error="props.cmsError"
           :selected-id="selectedId"

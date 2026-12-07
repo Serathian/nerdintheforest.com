@@ -285,9 +285,8 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
   })
 
   describe('Free Content Preservation', () => {
-    it('keeps ledger.vue, ethos.vue, gear.vue, mockGearData.ts, and MapCanvas.vue completely open without Field Pass gating', () => {
+    it('keeps ethos.vue, gear.vue, mockGearData.ts, and MapCanvas.vue completely open without Field Pass gating, and keeps ledger.vue open with zero-leak teaser cards', () => {
       for (const freeFile of [
-        'pages/ledger.vue',
         'pages/ethos.vue',
         'pages/gear.vue',
         'data/mockGearData.ts',
@@ -299,6 +298,13 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
         expect(src).not.toContain('hasFieldPass')
       }
 
+      // ledger.vue remains open (no full-page FieldPassGateCard) and renders zero-leak blurred teaser cards
+      const ledgerSrc = loadSource('pages/ledger.vue')
+      expect(ledgerSrc).not.toContain('FieldPassGateCard')
+      expect(ledgerSrc).toContain('locked-teaser-card')
+      expect(ledgerSrc).toContain('locked-filler-blur')
+      expect(ledgerSrc).toContain('UNLOCK WITH FIELD PASS')
+
       // Verify Field Loadouts in mockGearData.ts and gear.vue still expose tempRange, status, customNote, and seasons
       const mockGearSrc = loadSource('data/mockGearData.ts')
       expect(mockGearSrc).toContain('customNote')
@@ -306,6 +312,97 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
       const gearSrc = loadSource('pages/gear.vue')
       expect(gearSrc).toContain('tempRange')
       expect(gearSrc).toContain('loadoutKits')
+    })
+
+    it('renders blurred locked dispatch teaser cards on ledger.vue when signed out and hides them when signed in', async () => {
+      const { useFieldPass } = await import('../../composables/useFieldPass')
+      const { useNitfCms } = await import('../../composables/useNitfCms')
+      const LedgerPage = await loadSfcComponent('pages/ledger.vue')
+
+      vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string) => {
+        if (String(url).includes('/field-pass/dispatch-teasers')) {
+          return new Response(
+            JSON.stringify({
+              docs: [
+                {
+                  id: 'locked-dispatch-1',
+                  locked: true,
+                  areaName: 'Pirkanmaa',
+                  heroImageUrl: 'https://cdn.example.com/ridge-hero.jpg',
+                  publishedAt: '2026-10-18T00:00:00.000Z'
+                }
+              ]
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          )
+        }
+        return new Response(JSON.stringify({ docs: [] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' }
+        })
+      }))
+
+      // Signed out: blurred teaser card is rendered with visible area tag and hero image
+      useFieldPass()
+      const cms = useNitfCms()
+      cms.lockedDispatchTeasers.value = [
+        {
+          id: 'locked-dispatch-1',
+          locked: true,
+          areaName: 'Pirkanmaa',
+          heroImageUrl: 'https://cdn.example.com/ridge-hero.jpg',
+          publishedAt: '2026-10-18T00:00:00.000Z'
+        }
+      ]
+
+      const anonHtml = await renderSfcToHtml(LedgerPage)
+      expect(anonHtml).toContain('data-testid="locked-dispatch-teaser"')
+      expect(anonHtml).toContain('https://cdn.example.com/ridge-hero.jpg')
+      expect(anonHtml).toContain('Pirkanmaa')
+      expect(anonHtml).toContain('locked-filler-blur')
+      expect(anonHtml).toContain('UNLOCK WITH FIELD PASS')
+
+      // Signed in: teaser card is hidden (real unlocked dispatches appear instead)
+      const sessionRef = stateStore.get('nitf-field-pass-session')!
+      sessionRef.value = {
+        authenticated: true,
+        member: { email: 'a@b.com', status: 'active' },
+        devCapabilities: { mockCheckout: false, devOutbox: false }
+      }
+      const memberHtml = await renderSfcToHtml(LedgerPage)
+      expect(memberHtml).not.toContain('data-testid="locked-dispatch-teaser"')
+    })
+
+    it('renders blurred locked quiet location cards chronologically in MobileRecentLocationsCarousel', async () => {
+      const Carousel = await loadSfcComponent('components/molecules/MobileRecentLocationsCarousel.vue')
+      const html = await renderSfcToHtml(Carousel, {
+        fieldNotes: [
+          {
+            id: 'public-1',
+            title: 'Public Shelter',
+            area: 'Pirkanmaa',
+            date: 'OCT 15, 2026',
+            visitedCount: 1,
+            amenities: []
+          }
+        ],
+        lockedTeasers: [
+          {
+            id: 'locked-location-1',
+            locked: true,
+            areaName: 'Pirkanmaa',
+            areaSlug: 'pirkanmaa',
+            updatedAt: '2026-11-02T07:30:00.000Z'
+          }
+        ]
+      })
+
+      expect(html).toContain('data-testid="locked-location-teaser"')
+      expect(html).toContain('Pirkanmaa')
+      expect(html).toContain('locked-filler-body')
+      expect(html).toContain('UNLOCK WITH FIELD PASS')
+      // Locked teaser (Nov 2) appears before public card (Oct 15)
+      expect(html.indexOf('data-testid="locked-location-teaser"')).toBeLessThan(html.indexOf('data-stub="RecentCard"'))
     })
   })
 
@@ -323,15 +420,18 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
 
       // 1. ALL areas -> aggregated across 2 areas with lockedCount > 0
       const htmlAll = await renderSfcToHtml(Banner, { selectedArea: 'ALL' })
-      expect(htmlAll).toContain('+3 quiet locations across 2 areas — Unlock with Field Pass')
+      expect(htmlAll).toContain('+3 quiet locations across 2 areas')
+      expect(htmlAll).toContain('Unlock with Field Pass')
 
       // 2. Specific area with lockedCount > 0
       const htmlKoli = await renderSfcToHtml(Banner, { selectedArea: 'koli-national-park' })
-      expect(htmlKoli).toContain('+2 quiet locations in Koli National Park — Unlock with Field Pass')
+      expect(htmlKoli).toContain('+2 quiet locations in Koli National Park')
+      expect(htmlKoli).toContain('Unlock with Field Pass')
 
       // 3. Specific area with 1 locked location uses singular noun
       const htmlPirkanmaa = await renderSfcToHtml(Banner, { selectedArea: 'pirkanmaa' })
-      expect(htmlPirkanmaa).toContain('+1 quiet location in Pirkanmaa — Unlock with Field Pass')
+      expect(htmlPirkanmaa).toContain('+1 quiet location in Pirkanmaa')
+      expect(htmlPirkanmaa).toContain('Unlock with Field Pass')
 
       // 4. Area with 0 locked locations renders nothing
       const htmlEmpty = await renderSfcToHtml(Banner, { selectedArea: 'seitseminen' })
@@ -362,6 +462,9 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
       })
       expect(htmlLocked).toContain('+2 quiet')
       expect(htmlLocked).not.toContain('+0 quiet')
+      expect(htmlLocked).toContain('data-testid="quiet-places-filter-toggle"')
+      expect(htmlLocked).toContain('Filter by Quiet Places')
+      expect(htmlLocked).toContain('UNLOCK')
 
       const sessionRef = stateStore.get('nitf-field-pass-session')!
       sessionRef.value = { authenticated: true, member: { email: 'a@b.com', status: 'active' }, devCapabilities: { mockCheckout: false, devOutbox: false } }
@@ -371,18 +474,16 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
         matchingCount: 6
       })
       expect(htmlUnlocked).not.toContain('+2 quiet')
+      expect(htmlUnlocked).toContain('Quiet Places Only')
+      expect(htmlUnlocked).not.toContain('>UNLOCK<')
     })
 
-    it('renders FIELD PASS vs PASS ACTIVE in MobileSearchSection and wires QuietLocationsBanner in MobileDrawer', async () => {
-      const MobileSearchSection = await loadSfcComponent('components/molecules/MobileSearchSection.vue')
-      const lockedHtml = await renderSfcToHtml(MobileSearchSection)
-      expect(lockedHtml).toContain('FIELD PASS')
-      expect(lockedHtml).not.toContain('PASS ACTIVE')
-
-      const sessionRef = stateStore.get('nitf-field-pass-session')!
-      sessionRef.value = { authenticated: true, member: { email: 'a@b.com', status: 'active' }, devCapabilities: { mockCheckout: false, devOutbox: false } }
-      const unlockedHtml = await renderSfcToHtml(MobileSearchSection)
-      expect(unlockedHtml).toContain('PASS ACTIVE')
+    it('renders universal Field Pass sub-tab in app.vue and wires QuietLocationsBanner in MobileDrawer', async () => {
+      const appSrc = loadSource('app.vue')
+      expect(appSrc).toContain('notch-pass-tab')
+      expect(appSrc).toContain('PASS ACTIVE')
+      expect(appSrc).toContain('FIELD PASS')
+      expect(appSrc).not.toContain('hide-mobile-atlas')
 
       const drawerSrc = loadSource('components/organisms/MobileDrawer.vue')
       expect(drawerSrc).toContain('selectedArea?: string')
@@ -594,7 +695,7 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
       const guestHtml = await renderSfcToHtml(Modal)
       expect(guestHtml).toContain('<dialog')
       expect(guestHtml).toContain('closedby="any"')
-      expect(guestHtml).toContain('GET FIELD PASS — ONE-TIME')
+      expect(guestHtml).toContain('GET FIELD PASS')
       expect(guestHtml).toContain('SEND SIGN-IN LINK')
       expect(guestHtml).toContain('100% free')
 

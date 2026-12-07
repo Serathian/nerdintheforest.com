@@ -1,8 +1,5 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
-import { useFieldPass } from '~/composables/useFieldPass'
-
-const { hasFieldPass, openAuthModal } = useFieldPass()
 
 interface Props {
   searchQuery?: string
@@ -101,22 +98,6 @@ onUnmounted(() => {
         <span v-if="!isSearchOpen" class="filter-btn-text">Filter</span>
         <span v-if="activeFilterCount > 0" class="filter-badge font-mono">
           {{ activeFilterCount }}
-        </span>
-      </button>
-
-      <!-- Subtle Field Pass Status / Unlock Trigger -->
-      <button
-        :class="['field-pass-btn', { active: hasFieldPass, compact: isSearchOpen }]"
-        type="button"
-        :aria-label="hasFieldPass ? 'Field Pass Active' : 'Field Pass'"
-        :title="hasFieldPass ? 'Field Pass Active' : 'Unlock quiet locations with Field Pass'"
-        @click="openAuthModal({ returnTo: '/' })"
-      >
-        <span class="material-symbols-outlined field-pass-icon" aria-hidden="true">
-          {{ hasFieldPass ? 'verified' : 'lock' }}
-        </span>
-        <span v-if="!isSearchOpen" class="field-pass-text font-mono">
-          {{ hasFieldPass ? 'PASS ACTIVE' : 'FIELD PASS' }}
         </span>
       </button>
     </div>
