@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   getLocationVisits,
@@ -10,7 +10,10 @@ import {
 } from '~/utils/formatters'
 import type { Location, Dispatch } from '~/types/models'
 import ElevationProfile from '~/components/atoms/ElevationProfile.vue'
+import FieldPassGateCard from '~/components/molecules/FieldPassGateCard.vue'
 import { useTrailheadNav } from '~/composables/useTrailheadNav'
+import { useNitfCms, captureSsrCookieHeader } from '~/composables/useNitfCms'
+import { useFieldPass } from '~/composables/useFieldPass'
 
 const { openTrailheadModal } = useTrailheadNav()
 
@@ -18,9 +21,39 @@ const route = useRoute()
 const router = useRouter()
 const slug = computed(() => String(route.params.slug || ''))
 
-const { locations, dispatches, areas, fetchWaypoints, fetchPosts, fetchAreas, fetchLocationBySlug } = useNitfCms()
+// Capture SSR cookie header synchronously before any await (Nuxt 3 loses instance context after await).
+// Kept strictly in closure memory — never stored in useState.
+const ssrCookieHeader = typeof window === 'undefined' ? (captureSsrCookieHeader() ?? '') : undefined
 
-const { data: asyncLocation } = await useAsyncData(
+const { locations, dispatches, areas, fetchWaypoints, fetchPosts, fetchAreas, fetchLocationBySlug } = useNitfCms()
+const { hasFieldPass } = useFieldPass()
+
+async function checkGateStatus(
+  targetSlug: string,
+  cookieHeader: string | undefined = ssrCookieHeader
+): Promise<{ exists: boolean; locked: boolean }> {
+  if (!targetSlug) return { exists: false, locked: false }
+  try {
+    const url = `/api/field-pass/gate-status?type=location&slug=${encodeURIComponent(targetSlug)}`
+    const headers: Record<string, string> = {}
+    if (typeof window === 'undefined') {
+      const cookie = cookieHeader !== undefined ? cookieHeader : captureSsrCookieHeader()
+      if (cookie) headers.cookie = cookie
+    }
+    if (typeof $fetch !== 'undefined') {
+      return await $fetch<{ exists: boolean; locked: boolean }>(url, {
+        headers: Object.keys(headers).length > 0 ? headers : undefined
+      })
+    }
+    const res = await fetch(url, { headers })
+    if (!res.ok) return { exists: false, locked: false }
+    return await res.json()
+  } catch {
+    return { exists: false, locked: false }
+  }
+}
+
+const { data: asyncLocationPayload, refresh: refreshLocation } = await useAsyncData(
   `location-dossier-${slug.value}`,
   async () => {
     await Promise.all([
@@ -28,13 +61,52 @@ const { data: asyncLocation } = await useAsyncData(
       fetchPosts(),
       fetchWaypoints()
     ])
-    return await fetchLocationBySlug(slug.value)
+    const found = await fetchLocationBySlug(slug.value)
+    if (found) {
+      return { location: found, gateLocked: false }
+    }
+    const gate = await checkGateStatus(slug.value)
+    return { location: null, gateLocked: Boolean(gate.locked) }
   },
   { watch: [slug] }
 )
 
+const asyncLocation = computed<Location | null>({
+  get: () => asyncLocationPayload.value?.location || null,
+  set: (val) => {
+    asyncLocationPayload.value = {
+      location: val,
+      gateLocked: asyncLocationPayload.value?.gateLocked ?? false
+    }
+  }
+})
+
+const isLoggingOut = ref(false)
+
 const currentLocation = computed<Location | null>(() => {
+  if (isLoggingOut.value) return null
   return asyncLocation.value || locations.value.find(l => l.slug === slug.value || l.id === slug.value) || null
+})
+
+const isFieldPassLocation = computed(() => currentLocation.value?.accessTier === 'field_pass')
+
+const isGateLocked = computed<boolean>(() => {
+  if (currentLocation.value) return false
+  return Boolean(asyncLocationPayload.value?.gateLocked)
+})
+
+watch(hasFieldPass, async (unlocked, prev) => {
+  if (unlocked === prev) return
+  if (unlocked) {
+    isLoggingOut.value = false
+    await refreshLocation()
+  } else {
+    isLoggingOut.value = true
+    asyncLocation.value = null
+    locations.value = locations.value.filter(l => l.slug !== slug.value && l.id !== slug.value)
+    await refreshLocation()
+    isLoggingOut.value = false
+  }
 })
 
 const areaName = computed(() => {
@@ -111,7 +183,11 @@ function openInAtlasMap() {
 
 // SEO & Structured Data (JSON-LD)
 const pageTitle = computed(() => {
-  if (!currentLocation.value) return 'Survey Waypoint — Nerd in the Forest'
+  if (!currentLocation.value) {
+    return isGateLocked.value
+      ? 'Quiet Location Dossier — Field Pass Required | Nerd in the Forest'
+      : 'Survey Waypoint — Nerd in the Forest'
+  }
   return `${currentLocation.value.name} — ${areaName.value} Field Survey | Nerd in the Forest`
 })
 
@@ -122,23 +198,31 @@ const pageDescription = computed(() => {
 })
 
 const coverImageUrl = computed(() => {
-  return currentLocation.value?.coverImage?.url ||
+  if (!currentLocation.value) return ''
+  return currentLocation.value.coverImage?.url ||
     (photoArchive.value.length > 0 ? photoArchive.value[0].url : 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80')
 })
 
 useHead({
   title: pageTitle,
-  meta: [
-    { name: 'description', content: pageDescription },
-    { property: 'og:title', content: pageTitle },
-    { property: 'og:description', content: pageDescription },
-    { property: 'og:image', content: coverImageUrl },
-    { property: 'og:type', content: 'place' },
-    { name: 'twitter:card', content: 'summary_large_image' },
-    { name: 'twitter:title', content: pageTitle },
-    { name: 'twitter:description', content: pageDescription },
-    { name: 'twitter:image', content: coverImageUrl }
-  ],
+  meta: computed(() => {
+    const baseMeta: Array<Record<string, any>> = [
+      { name: 'description', content: pageDescription.value },
+      { property: 'og:title', content: pageTitle.value },
+      { property: 'og:description', content: pageDescription.value },
+      { property: 'og:type', content: 'place' },
+      { name: 'twitter:card', content: 'summary_large_image' },
+      { name: 'twitter:title', content: pageTitle.value },
+      { name: 'twitter:description', content: pageDescription.value }
+    ]
+    if (coverImageUrl.value) {
+      baseMeta.push(
+        { property: 'og:image', content: coverImageUrl.value },
+        { name: 'twitter:image', content: coverImageUrl.value }
+      )
+    }
+    return baseMeta
+  }),
   script: computed(() => {
     if (!currentLocation.value) return []
     const jsonLd = {
@@ -199,17 +283,25 @@ useHead({
     </header>
 
     <!-- Main Content Container -->
-    <main v-if="currentLocation" class="location-body">
+    <main v-if="currentLocation" :class="['location-body', { 'field-pass-dossier-body': isFieldPassLocation }]">
       <!-- Hero Topographic Banner -->
-      <section class="hero-section">
+      <section :class="['hero-section', { 'field-pass-dossier': isFieldPassLocation }]">
         <div class="hero-media-wrapper">
           <img :src="coverImageUrl" :alt="currentLocation.name" class="hero-image" />
           <div class="hero-overlay" />
+          <div v-if="isFieldPassLocation" class="quiet-corner-seal font-mono">
+            <span class="material-symbols-outlined text-[13px]" aria-hidden="true">verified</span>
+            <span>QUIET ACCESS // FIELD PASS</span>
+          </div>
         </div>
 
         <!-- Hero Header Card -->
         <div class="hero-content-card">
           <div class="tag-row font-mono">
+            <span v-if="isFieldPassLocation" class="field-pass-edition-tag">
+              <span class="material-symbols-outlined text-[13px]" aria-hidden="true">verified</span>
+              <span>FIELD PASS // QUIET DOSSIER</span>
+            </span>
             <span class="area-tag">
               <span class="material-symbols-outlined text-[13px]">public</span>
               {{ areaName.toUpperCase() }}
@@ -462,6 +554,11 @@ useHead({
       </section>
     </main>
 
+    <!-- Gated State (Quiet Location) -->
+    <main v-else-if="isGateLocked" class="location-body">
+      <FieldPassGateCard kind="location" :slug="slug" />
+    </main>
+
     <!-- Fallback if location not found -->
     <div v-else class="not-found-state font-mono">
       <span class="material-symbols-outlined text-[48px] text-secondary">explore_off</span>
@@ -688,6 +785,55 @@ useHead({
   flex-direction: column;
   justify-content: center;
   flex: 1;
+}
+
+.hero-section.field-pass-dossier {
+  border-color: rgba(212, 163, 56, 0.72);
+  border-top: 4px solid #d4a338;
+  box-shadow: 0 10px 30px rgba(140, 102, 20, 0.14);
+}
+
+.hero-section.field-pass-dossier .hero-content-card {
+  background: linear-gradient(135deg, #fffdf6 0%, #f8efd7 100%);
+}
+
+.quiet-corner-seal {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 9999px;
+  background-color: rgba(27, 46, 36, 0.92);
+  border: 1.5px solid #d4a338;
+  color: #f5d27a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  box-shadow: 0 4px 14px rgba(6, 25, 16, 0.35);
+}
+
+.field-pass-edition-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 3px;
+  background-color: #1b2e24;
+  color: #f5d27a;
+  border: 1px solid #d4a338;
+  letter-spacing: 0.06em;
+}
+
+.field-pass-dossier-body .dossier-panel {
+  border-color: rgba(212, 163, 56, 0.45);
+  border-top: 2.5px solid #d4a338;
+  background-color: #fffdf8;
 }
 
 .tag-row {

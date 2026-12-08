@@ -9,9 +9,13 @@ interface Props {
   distance?: string
   thumbnailUrl?: string
   active?: boolean
+  isFieldPass?: boolean
 }
 
-defineProps<Props>()
+withDefaults(defineProps<Props>(), {
+  active: false,
+  isFieldPass: false
+})
 
 const emit = defineEmits<{
   (e: 'select', id: string): void
@@ -20,7 +24,7 @@ const emit = defineEmits<{
 
 <template>
   <div
-    :class="['location-card', { active }]"
+    :class="['location-card', { active, 'field-pass-card': isFieldPass }]"
     @click="emit('select', id)"
   >
     <div v-if="thumbnailUrl" class="thumbnail-wrap">
@@ -29,7 +33,10 @@ const emit = defineEmits<{
 
     <div class="card-body">
       <div class="card-header">
-        <span class="region-tag">{{ region }}</span>
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span v-if="isFieldPass" class="quiet-badge font-mono">QUIET</span>
+          <span class="region-tag">{{ region }}</span>
+        </div>
         <CoordinateStamp :lat="lat" :lng="lng" />
       </div>
 
@@ -64,6 +71,25 @@ const emit = defineEmits<{
 .location-card.active {
   border-color: var(--color-pine-primary);
   box-shadow: 0 4px 12px rgba(27, 46, 36, 0.08);
+}
+
+.location-card.field-pass-card {
+  border-color: rgba(212, 163, 56, 0.65);
+  border-top: 3px solid #d4a338;
+  background-color: #fffaf0;
+}
+
+.quiet-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  background-color: #1b2e24;
+  color: #f5d27a;
+  border: 1px solid #d4a338;
 }
 
 .thumbnail-wrap {

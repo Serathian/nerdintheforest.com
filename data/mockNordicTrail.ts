@@ -52,6 +52,8 @@ export interface MockFieldNote {
   elevationLoss?: number
   distanceKm: number
   category: 'SHELTER' | 'HEARTH' | 'SPRINGHEAD' | 'SUMMIT' | 'VIEWPOINT' | 'TRAILHEAD'
+  accessTier?: 'public' | 'field_pass'
+  isFieldPass?: boolean
   slug: string
   date: string
   readTime: string
@@ -73,6 +75,7 @@ export interface MockMapWaypoint {
   areaId?: string
   area?: string
   region?: string
+  isFieldPass?: boolean
 }
 
 export const mockAreas: Area[] = [

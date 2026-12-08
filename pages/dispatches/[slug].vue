@@ -1,17 +1,50 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { calculateReadTime, formatDispatchDateRange, extractYouTubeId } from '~/utils/formatters'
 import { haversineKm, formatDistance, polylineDistanceKm, splitRouteWithRemainder } from '~/utils/geo'
 import type { Dispatch, Location, Loadout } from '~/types/models'
+import { useFieldPass } from '~/composables/useFieldPass'
+import { useNitfCms, captureSsrCookieHeader } from '~/composables/useNitfCms'
+import FieldPassGateCard from '~/components/molecules/FieldPassGateCard.vue'
 
 const route = useRoute()
 const router = useRouter()
 const slug = computed(() => String(route.params.slug || ''))
 
-const { dispatches, locations, loadouts, fetchLocationBySlug, fetchDispatchBySlug, fetchPosts, fetchWaypoints, fetchLoadouts } = useNitfCms()
+// Capture SSR cookie header synchronously before any await (Nuxt 3 loses instance context after await).
+// Kept strictly in closure memory — never stored in useState.
+const ssrCookieHeader = typeof window === 'undefined' ? (captureSsrCookieHeader() ?? '') : undefined
 
-const { data: asyncDispatch } = await useAsyncData(
+const { dispatches, locations, loadouts, fetchLocationBySlug, fetchDispatchBySlug, fetchPosts, fetchWaypoints, fetchLoadouts } = useNitfCms()
+const { hasFieldPass, openAuthModal } = useFieldPass()
+
+async function checkGateStatus(
+  targetSlug: string,
+  cookieHeader: string | undefined = ssrCookieHeader
+): Promise<{ exists: boolean; locked: boolean }> {
+  if (!targetSlug) return { exists: false, locked: false }
+  try {
+    const url = `/api/field-pass/gate-status?type=dispatch&slug=${encodeURIComponent(targetSlug)}`
+    const headers: Record<string, string> = {}
+    if (typeof window === 'undefined') {
+      const cookie = cookieHeader !== undefined ? cookieHeader : captureSsrCookieHeader()
+      if (cookie) headers.cookie = cookie
+    }
+    if (typeof $fetch !== 'undefined') {
+      return await $fetch<{ exists: boolean; locked: boolean }>(url, {
+        headers: Object.keys(headers).length > 0 ? headers : undefined
+      })
+    }
+    const res = await fetch(url, { headers })
+    if (!res.ok) return { exists: false, locked: false }
+    return await res.json()
+  } catch {
+    return { exists: false, locked: false }
+  }
+}
+
+const { data: asyncDispatchPayload, refresh: refreshDispatch } = await useAsyncData(
   `dispatch-article-${slug.value}`,
   async () => {
     await Promise.all([
@@ -19,13 +52,50 @@ const { data: asyncDispatch } = await useAsyncData(
       fetchWaypoints(),
       fetchLoadouts()
     ])
-    return await fetchDispatchBySlug(slug.value)
+    const found = await fetchDispatchBySlug(slug.value)
+    if (found) {
+      return { dispatch: found, gateLocked: false }
+    }
+    const gate = await checkGateStatus(slug.value)
+    return { dispatch: null, gateLocked: Boolean(gate.locked) }
   },
   { watch: [slug] }
 )
 
+const asyncDispatch = computed<Dispatch | null>({
+  get: () => asyncDispatchPayload.value?.dispatch || null,
+  set: (val) => {
+    asyncDispatchPayload.value = {
+      dispatch: val,
+      gateLocked: asyncDispatchPayload.value?.gateLocked ?? false
+    }
+  }
+})
+
+const isLoggingOut = ref(false)
+
 const currentDispatch = computed<Dispatch | null>(() => {
+  if (isLoggingOut.value) return null
   return asyncDispatch.value || dispatches.value.find(d => d.slug === slug.value || d.id === slug.value) || null
+})
+
+const isGateLocked = computed<boolean>(() => {
+  if (currentDispatch.value) return false
+  return Boolean(asyncDispatchPayload.value?.gateLocked)
+})
+
+watch(hasFieldPass, async (unlocked, prev) => {
+  if (unlocked === prev) return
+  if (unlocked) {
+    isLoggingOut.value = false
+    await refreshDispatch()
+  } else {
+    isLoggingOut.value = true
+    asyncDispatch.value = null
+    dispatches.value = dispatches.value.filter(d => d.slug !== slug.value && d.id !== slug.value)
+    await refreshDispatch()
+    isLoggingOut.value = false
+  }
 })
 
 const linkedLoadout = computed<Loadout | null>(() => {
@@ -63,6 +133,7 @@ const linkedLocations = computed<Location[]>(() => {
         latitude: locRef.latitude ?? 61.4,
         longitude: locRef.longitude ?? 23.9,
         elevation: locRef.elevation,
+        accessTier: (locRef as any).accessTier || ((locRef as any).access_tier === 'field_pass' ? 'field_pass' : 'public'),
         summary: locRef.summary || '',
         amenities: []
       })
@@ -70,6 +141,16 @@ const linkedLocations = computed<Location[]>(() => {
   }
 
   return result
+})
+
+const isFieldPassDispatch = computed(() => {
+  if (linkedLocations.value.some(l => l.accessTier === 'field_pass')) return true
+  const rawLocs = currentDispatch.value?.locations
+  return Array.isArray(rawLocs)
+    ? rawLocs.some(
+        (l: any) => typeof l === 'object' && l !== null && (l.accessTier === 'field_pass' || l.access_tier === 'field_pass')
+      )
+    : false
 })
 
 interface DispatchLegItem {
@@ -240,7 +321,11 @@ function openInAtlas() {
 
 // SEO & Structured Data (JSON-LD)
 const pageTitle = computed(() => {
-  if (!currentDispatch.value) return 'Field Dispatch — Nerd in the Forest'
+  if (!currentDispatch.value) {
+    return isGateLocked.value
+      ? 'Private Field Dispatch — Field Pass Required | Nerd in the Forest'
+      : 'Field Dispatch — Nerd in the Forest'
+  }
   return `${currentDispatch.value.title} — Backcountry Field Dispatch | Nerd in the Forest`
 })
 
@@ -249,19 +334,31 @@ const pageDescription = computed(() => {
   return currentDispatch.value.excerpt || 'Backcountry field note written during Nordic wilderness survey.'
 })
 
+const safeHeroMetaImage = computed(() => {
+  if (!currentDispatch.value) return ''
+  return heroImageUrl.value
+})
+
 useHead({
   title: pageTitle,
-  meta: [
-    { name: 'description', content: pageDescription },
-    { property: 'og:title', content: pageTitle },
-    { property: 'og:description', content: pageDescription },
-    { property: 'og:image', content: heroImageUrl },
-    { property: 'og:type', content: 'article' },
-    { name: 'twitter:card', content: 'summary_large_image' },
-    { name: 'twitter:title', content: pageTitle },
-    { name: 'twitter:description', content: pageDescription },
-    { name: 'twitter:image', content: heroImageUrl }
-  ],
+  meta: computed(() => {
+    const baseMeta: Array<Record<string, any>> = [
+      { name: 'description', content: pageDescription.value },
+      { property: 'og:title', content: pageTitle.value },
+      { property: 'og:description', content: pageDescription.value },
+      { property: 'og:type', content: 'article' },
+      { name: 'twitter:card', content: 'summary_large_image' },
+      { name: 'twitter:title', content: pageTitle.value },
+      { name: 'twitter:description', content: pageDescription.value }
+    ]
+    if (safeHeroMetaImage.value) {
+      baseMeta.push(
+        { property: 'og:image', content: safeHeroMetaImage.value },
+        { name: 'twitter:image', content: safeHeroMetaImage.value }
+      )
+    }
+    return baseMeta
+  }),
   script: computed(() => {
     if (!currentDispatch.value) return []
     const jsonLd = {
@@ -337,7 +434,7 @@ useHead({
 
     <!-- Main Content Stream -->
     <main v-if="currentDispatch" class="dispatch-body">
-      <article class="dispatch-article">
+      <article :class="['dispatch-article', { 'field-pass-edition': isFieldPassDispatch }]">
         <!-- Video Player (when YouTube URL is present) or Hero Image Banner -->
         <div v-if="isVideoDispatch" class="dispatch-video-hero">
           <YouTubeEmbed
@@ -354,10 +451,19 @@ useHead({
             class="hero-img"
           />
           <div class="hero-overlay" />
+          <div v-if="isFieldPassDispatch" class="dispatch-quiet-seal font-mono">
+            <span class="material-symbols-outlined text-[13px]" aria-hidden="true">verified</span>
+            <span>QUIET EXPEDITION // FIELD PASS</span>
+          </div>
         </div>
 
         <!-- Article Header -->
-        <header class="article-header">
+        <header :class="['article-header', { 'field-pass-header': isFieldPassDispatch }]">
+          <div v-if="isFieldPassDispatch" class="field-pass-edition-strip font-mono">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">verified</span>
+            <span>FIELD PASS EDITION // SUBSCRIBER QUIET ROUTE REPORT</span>
+          </div>
+
           <!-- Article Publication Metadata (Publish Date & Read Time) -->
           <div class="article-meta-bar font-mono">
             <span class="meta-item">
@@ -400,6 +506,28 @@ useHead({
           <p class="article-lead font-serif">
             {{ currentDispatch.excerpt }}
           </p>
+
+          <!-- GPX Track Download (Field Pass Gated) -->
+          <div v-if="currentDispatch.hasGpxFile" class="gpx-action-row font-mono">
+            <a
+              v-if="hasFieldPass"
+              :href="`/api/dispatches/${currentDispatch.slug || currentDispatch.id}/gpx`"
+              download
+              class="gpx-download-btn"
+            >
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+              <span>DOWNLOAD GPX TRACK</span>
+            </a>
+            <button
+              v-else
+              type="button"
+              class="gpx-locked-btn"
+              @click="openAuthModal({ reason: 'gpx_download', returnTo: `/dispatches/${currentDispatch.slug || currentDispatch.id}` })"
+            >
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">lock</span>
+              <span>DOWNLOAD .GPX — FIELD PASS</span>
+            </button>
+          </div>
 
           <!-- Surveyed Locations Visited on this Outing (Dispatch Route Inspection Timeline) -->
           <div v-if="linkedLocations.length > 0" class="visited-locations-panel font-mono">
@@ -444,7 +572,7 @@ useHead({
                   <!-- Waypoint Chip -->
                   <NuxtLink
                     :to="`/locations/${loc.slug || loc.id}`"
-                    class="timeline-step-chip font-mono"
+                    :class="['timeline-step-chip font-mono', { 'is-quiet-stop': loc.accessTier === 'field_pass' }]"
                     :title="`Open ${loc.name} survey dossier`"
                   >
                     <div class="step-chip-top">
@@ -452,6 +580,13 @@ useHead({
                         <span class="step-order-badge">{{ idx + 1 }}</span>
                         <span class="material-symbols-outlined step-cat-icon">
                           {{ getCategoryIcon(loc.category) }}
+                        </span>
+                        <span
+                          v-if="loc.accessTier === 'field_pass'"
+                          class="material-symbols-outlined step-quiet-icon"
+                          title="Quiet Field Pass waypoint"
+                        >
+                          verified
                         </span>
                       </div>
                       <span v-if="loc.elevation" class="step-elev" title="Elevation">
@@ -597,6 +732,11 @@ useHead({
           </div>
         </div>
       </article>
+    </main>
+
+    <!-- Gated State (Quiet Location Linked Dispatch) -->
+    <main v-else-if="isGateLocked" class="dispatch-body">
+      <FieldPassGateCard kind="dispatch" :slug="slug" />
     </main>
 
     <!-- Not Found State -->
@@ -789,6 +929,12 @@ useHead({
   border-radius: 0;
 }
 
+.dispatch-article.field-pass-edition {
+  border-color: rgba(212, 163, 56, 0.72);
+  border-top: 4px solid #d4a338;
+  box-shadow: 0 12px 34px rgba(140, 102, 20, 0.14);
+}
+
 .dispatch-hero {
   position: relative;
   width: 100%;
@@ -796,18 +942,27 @@ useHead({
   background-color: #1b2e24;
 }
 
+.dispatch-quiet-seal {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 9999px;
+  background-color: rgba(27, 46, 36, 0.92);
+  border: 1.5px solid #d4a338;
+  color: #f5d27a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  box-shadow: 0 4px 14px rgba(6, 25, 16, 0.35);
+}
+
 @media (min-width: 640px) {
-  .dispatch-video-hero {
-  width: 100%;
-  background-color: #1b2e24;
-}
-
-.dispatch-video-hero :deep(.yt-frame-wrapper) {
-  border: 0;
-  border-radius: 0;
-}
-
-.dispatch-hero {
+  .dispatch-hero {
     height: 400px;
   }
 }
@@ -827,6 +982,36 @@ useHead({
 /* ARTICLE HEADER */
 .article-header {
   padding: 28px 24px 12px;
+}
+
+.article-header.field-pass-header {
+  background: linear-gradient(180deg, rgba(212, 163, 56, 0.11) 0%, transparent 100%);
+}
+
+.field-pass-edition-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  margin-bottom: 12px;
+  border-radius: 4px;
+  background-color: #1b2e24;
+  border: 1px solid #d4a338;
+  color: #f5d27a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+}
+
+.timeline-step-chip.is-quiet-stop {
+  border-color: rgba(212, 163, 56, 0.72);
+  background-color: #fff9eb;
+}
+
+.step-quiet-icon {
+  font-size: 12px;
+  color: #b4831a;
+  flex-shrink: 0;
 }
 
 @media (min-width: 640px) {
@@ -938,6 +1123,51 @@ useHead({
   line-height: 1.55;
   color: var(--color-on-surface-variant, #424844);
   margin-bottom: 24px;
+}
+
+.gpx-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.gpx-download-btn,
+.gpx-locked-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.gpx-download-btn {
+  background-color: var(--color-primary, #1b2e24);
+  border: 1px solid var(--color-primary, #1b2e24);
+  color: #faf4e8;
+}
+
+.gpx-download-btn:hover {
+  background-color: var(--color-secondary, #d9531e);
+  border-color: var(--color-secondary, #d9531e);
+}
+
+.gpx-locked-btn {
+  background-color: rgba(238, 223, 197, 0.72);
+  border: 1px dashed rgba(217, 83, 30, 0.55);
+  color: var(--color-primary, #1b2e24);
+}
+
+.gpx-locked-btn:hover {
+  background-color: #ffffff;
+  border-color: var(--color-secondary, #d9531e);
+  color: var(--color-secondary, #d9531e);
 }
 
 /* VISITED LOCATIONS PANEL */

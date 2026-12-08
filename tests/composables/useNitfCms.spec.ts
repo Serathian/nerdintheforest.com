@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { useNitfCms } from '../../composables/useNitfCms'
+import { useNitfCms, getFetchHeaders } from '../../composables/useNitfCms'
 
 describe('useNitfCms Composable & Data Transformers', () => {
   beforeEach(() => {
@@ -431,6 +431,133 @@ describe('useNitfCms Composable & Data Transformers', () => {
       { id: 'e-1', name: 'Tree Straps', weightGrams: 48, note: undefined },
       { id: 'e-2', name: 'Frost Skirt', weightGrams: 65, note: undefined, seasons: ['winter'] }
     ])
+  })
+
+  it('preserves SSR x-field-pass-session header and cmsApiInternal across post-await Nuxt context loss', async () => {
+    let contextLost = false
+
+    vi.stubGlobal('useRequestHeaders', () => {
+      if (contextLost) {
+        throw new Error('Nuxt instance is unavailable after await')
+      }
+      return { cookie: 'other=1; nitf_field_pass=v1.ssr-token.sig' }
+    })
+
+    vi.stubGlobal('useRuntimeConfig', () => {
+      if (contextLost) {
+        throw new Error('Nuxt instance is unavailable after await')
+      }
+      return {
+        cmsApiInternal: 'http://internal-cms:3000/api',
+        public: { cmsApiBase: '/api/cms' }
+      }
+    })
+
+    const recordedRequests: Array<{ url: string; headers?: Record<string, string> }> = []
+    const fetchMock = vi.fn().mockImplementation(async (url: string, init?: { headers?: Record<string, string> }) => {
+      recordedRequests.push({ url, headers: init?.headers })
+      if (url.includes('/nitf_areas')) {
+        return {
+          ok: true,
+          json: async () => ({
+            docs: [{ id: 1, slug: 'pirkanmaa', name: 'Pirkanmaa', locked_count: 0 }]
+          })
+        }
+      }
+      if (url.includes('/nitf_locations?where[slug][equals]=pirkanmaa-quiet-ridge')) {
+        return {
+          ok: true,
+          json: async () => ({
+            docs: [
+              {
+                id: 9,
+                slug: 'pirkanmaa-quiet-ridge',
+                name: 'Pirkanmaa Quiet Ridge',
+                access_tier: 'field_pass',
+                area: { id: 1, slug: 'pirkanmaa', name: 'Pirkanmaa' },
+                category: 'shelter',
+                latitude: 61.7142,
+                longitude: 23.9415,
+                amenities: ['timber_shelter']
+              }
+            ]
+          })
+        }
+      }
+      if (url.includes('/nitf_locations')) {
+        return {
+          ok: true,
+          json: async () => ({
+            docs: [
+              {
+                id: 9,
+                slug: 'pirkanmaa-quiet-ridge',
+                name: 'Pirkanmaa Quiet Ridge',
+                access_tier: 'field_pass',
+                area: { id: 1, slug: 'pirkanmaa', name: 'Pirkanmaa' },
+                category: 'shelter',
+                latitude: 61.7142,
+                longitude: 23.9415,
+                amenities: ['timber_shelter']
+              }
+            ]
+          })
+        }
+      }
+      if (url.includes('/nitf_dispatches')) {
+        return {
+          ok: true,
+          json: async () => ({
+            docs: [
+              {
+                id: 15,
+                slug: 'quiet-ridge-bivouac',
+                title: 'Quiet Ridge Bivouac',
+                status: 'published',
+                locations: [],
+                content: 'Unlocked private dispatch.'
+              }
+            ]
+          })
+        }
+      }
+      return { ok: true, json: async () => ({ docs: [] }) }
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    // Synchronous setup call succeeds and captures SSR cookie + cmsApiInternal
+    const { fetchWaypoints, fetchLocationBySlug, fetchDispatchBySlug } = useNitfCms()
+
+    // Simulate Nuxt 3 SSR context loss after await boundary
+    await Promise.resolve()
+    contextLost = true
+
+    // Direct getFetchHeaders() without arg falls back safely without crashing
+    expect(getFetchHeaders()).toEqual({})
+    // Explicit cookie header still works after context loss
+    expect(getFetchHeaders('nitf_field_pass=v1.ssr-token.sig')).toEqual({
+      'x-field-pass-session': 'v1.ssr-token.sig'
+    })
+
+    // Chained async calls: fetchWaypoints() awaits fetchAreas() before fetching /nitf_locations
+    const wpResult = await fetchWaypoints()
+    expect(wpResult.docs).toHaveLength(1)
+    expect(wpResult.docs[0].isFieldPass).toBe(true)
+
+    // Subsequent post-await fetchLocationBySlug() -> awaits fetchPosts()
+    const loc = await fetchLocationBySlug('pirkanmaa-quiet-ridge')
+    expect(loc?.slug).toBe('pirkanmaa-quiet-ridge')
+    expect(loc?.accessTier).toBe('field_pass')
+
+    // Subsequent post-await fetchDispatchBySlug()
+    const dispatch = await fetchDispatchBySlug('quiet-ridge-bivouac')
+    expect(dispatch?.slug).toBe('quiet-ridge-bivouac')
+
+    expect(recordedRequests.length).toBeGreaterThanOrEqual(5)
+    for (const req of recordedRequests) {
+      expect(req.url.startsWith('http://internal-cms:3000/api/')).toBe(true)
+      expect(req.headers).toEqual({ 'x-field-pass-session': 'v1.ssr-token.sig' })
+    }
   })
 })
 

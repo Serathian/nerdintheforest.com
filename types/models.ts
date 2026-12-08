@@ -41,11 +41,14 @@ export interface Area {
   defaultZoom?: number     // e.g. 11.5
   zoom?: number            // alias for map camera
   heroImage?: CmsMedia
+  lockedCount?: number
 }
 
 // =============================================================================
 // 2. LOCATION (nitf_locations)
 // =============================================================================
+
+export type LocationAccessTier = 'public' | 'field_pass'
 
 export type LocationCategory =
   | 'shelter'
@@ -71,6 +74,7 @@ export interface Location {
   name: string
   area: Relation<Area>
   category: LocationCategory
+  accessTier?: LocationAccessTier
   latitude: number
   longitude: number
   elevation?: number       // in meters (e.g. 501)
@@ -120,6 +124,7 @@ export interface Dispatch {
   weather?: string         // e.g. "4°C • MIST • 1018 HPA"
   heroImage?: CmsMedia | string
   content: string | string[] // RichText / paragraphs
+  hasGpxFile?: boolean
   gpxFile?: Relation<CmsMedia>
   trailGeometry?: Array<[number, number]> // [lng, lat] coordinate points traversed
   distanceKm?: number
@@ -249,4 +254,36 @@ export interface Loadout {
   items: LoadoutItemEntry[]
   gearSets?: LoadoutGearSetEntry[]
   dispatches?: Relation<Dispatch>[]
+}
+
+// =============================================================================
+// 7. FIELD PASS MEMBERSHIP & SESSION
+// =============================================================================
+
+export interface FieldPassMember {
+  email: string
+  status: string
+  purchasedAt?: string
+}
+
+export interface FieldPassDevCapabilities {
+  mockCheckout: boolean
+  devOutbox: boolean
+}
+
+export interface FieldPassSessionState {
+  authenticated: boolean
+  member: FieldPassMember | null
+  devCapabilities: FieldPassDevCapabilities
+}
+
+export interface FieldPassAuthModalContext {
+  reason?: string
+  areaName?: string
+  returnTo?: string
+}
+
+export interface FieldPassGateStatus {
+  exists: boolean
+  locked: boolean
 }

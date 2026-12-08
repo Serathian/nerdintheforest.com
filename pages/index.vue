@@ -4,6 +4,9 @@ import type { FilterState } from '~/components/organisms/FilterModal.vue'
 import { calculateMapFocusPadding, measureDrawerTop } from '~/utils/mapViewport'
 import { splitRouteWithRemainder } from '~/utils/geo'
 import { buildInspectedRoute, collectInspectedRouteFocusPoints } from '~/utils/dispatchInspection'
+import { filterFieldNotes } from '~/utils/fieldNoteFilters'
+import { useFieldPass } from '~/composables/useFieldPass'
+import { useNitfCms, captureSsrCookieHeader } from '~/composables/useNitfCms'
 
 useHead({
   title: 'Nerd in the Forest — Nordic Cartography & Adventure Atlas',
@@ -40,16 +43,51 @@ const filters = ref<FilterState>({
   area: 'ALL',
   visitStatus: 'ALL',
   maxDistanceKm: 0,
-  amenities: []
+  amenities: [],
+  quietOnly: false
 })
 
-const { fieldNotes, mapWaypoints, locations, dispatches, error: cmsError, fetchAreas, fetchPosts, fetchWaypoints, fetchDispatchBySlug, fetchLocationBySlug } = useNitfCms()
+// Capture SSR cookie header synchronously before any await (Nuxt 3 loses instance context after await).
+// Kept strictly in closure memory — never stored in useState.
+const ssrCookieHeader = typeof window === 'undefined' ? (captureSsrCookieHeader() ?? '') : undefined
+
+const { fieldNotes, mapWaypoints, locations, dispatches, lockedLocationTeasers, error: cmsError, fetchAreas, fetchPosts, fetchWaypoints, fetchLockedLocationTeasers, fetchDispatchBySlug, fetchLocationBySlug } = useNitfCms()
+const { hasFieldPass, openAuthModal } = useFieldPass()
+
+const lockedDeepLink = ref<{ type: 'dispatch' | 'location'; slug: string } | null>(null)
+
+async function checkGateStatus(
+  type: 'dispatch' | 'location',
+  targetSlug: string,
+  cookieHeader: string | undefined = ssrCookieHeader
+): Promise<{ exists: boolean; locked: boolean }> {
+  if (!targetSlug) return { exists: false, locked: false }
+  try {
+    const url = `/api/field-pass/gate-status?type=${type}&slug=${encodeURIComponent(targetSlug)}`
+    const headers: Record<string, string> = {}
+    if (typeof window === 'undefined') {
+      const cookie = cookieHeader !== undefined ? cookieHeader : captureSsrCookieHeader()
+      if (cookie) headers.cookie = cookie
+    }
+    if (typeof $fetch !== 'undefined') {
+      return await $fetch<{ exists: boolean; locked: boolean }>(url, {
+        headers: Object.keys(headers).length > 0 ? headers : undefined
+      })
+    }
+    const res = await fetch(url, { headers })
+    if (!res.ok) return { exists: false, locked: false }
+    return await res.json()
+  } catch {
+    return { exists: false, locked: false }
+  }
+}
 
 await useAsyncData('nitf-atlas-cms', async () => {
   await Promise.all([
     fetchAreas(),
     fetchWaypoints(),
-    fetchPosts()
+    fetchPosts(),
+    fetchLockedLocationTeasers()
   ])
   return true
 })
@@ -70,6 +108,9 @@ watch(activeDispatchSlug, async (slug, oldSlug) => {
   }
   if (!slug) {
     asyncFetchedDispatch.value = null
+    if (!route.query.location) {
+      lockedDeepLink.value = null
+    }
     return
   }
 
@@ -77,6 +118,7 @@ watch(activeDispatchSlug, async (slug, oldSlug) => {
   const found = dispatches.value.find(d => d.slug === slug || d.id === slug)
   if (found) {
     asyncFetchedDispatch.value = found
+    lockedDeepLink.value = null
     return
   }
 
@@ -85,6 +127,7 @@ watch(activeDispatchSlug, async (slug, oldSlug) => {
     const fetched = await fetchDispatchBySlug(slug)
     if (fetched) {
       asyncFetchedDispatch.value = fetched
+      lockedDeepLink.value = null
       return
     }
   } catch {
@@ -98,6 +141,7 @@ watch(activeDispatchSlug, async (slug, oldSlug) => {
     const foundInList = dispatches.value.find(item => item.slug === d.slug || item.id === d.id)
     if (foundInList) {
       asyncFetchedDispatch.value = foundInList
+      lockedDeepLink.value = null
       return
     }
     asyncFetchedDispatch.value = {
@@ -112,6 +156,15 @@ watch(activeDispatchSlug, async (slug, oldSlug) => {
       heroImage: d.heroImage,
       content: d.content || []
     }
+    lockedDeepLink.value = null
+    return
+  }
+
+  // 4. Not accessible -> check whether gated by Field Pass
+  const gate = await checkGateStatus('dispatch', slug)
+  if (gate.locked) {
+    lockedDeepLink.value = { type: 'dispatch', slug }
+    showNotification('Field Pass required for this quiet dispatch')
   }
 }, { immediate: true })
 
@@ -440,18 +493,26 @@ function fitAllWaypoints() {
   })
 }
 
-function initDefaultPosition() {
+async function initDefaultPosition() {
   // Check URL query param or active dispatch inspection state for direct story or location link sharing
   if (typeof window !== 'undefined') {
     const params = new URLSearchParams(window.location.search)
     const storyParam = params.get('story') || params.get('dispatch') || activeDispatchSlug.value
     if (storyParam) {
       isReaderOpen.value = false
-      showNotification('Dispatch route inspection active')
-      if (selectedLegIndex.value !== null) {
-        focusLeg(selectedLegIndex.value)
-      } else {
-        focusInspectedRoute()
+      if (activeInspectedDispatch.value) {
+        showNotification('Dispatch route inspection active')
+        if (selectedLegIndex.value !== null) {
+          focusLeg(selectedLegIndex.value)
+        } else {
+          focusInspectedRoute()
+        }
+      } else if (!lockedDeepLink.value) {
+        const gate = await checkGateStatus('dispatch', storyParam)
+        if (gate.locked) {
+          lockedDeepLink.value = { type: 'dispatch', slug: storyParam }
+          showNotification('Field Pass required for this quiet dispatch')
+        }
       }
       return
     }
@@ -462,6 +523,13 @@ function initDefaultPosition() {
       if (match) {
         selectedNoteId.value = match.id
         nextTick(() => focusSelection())
+        return
+      }
+      const gate = await checkGateStatus('location', locationParam)
+      if (gate.locked) {
+        lockedDeepLink.value = { type: 'location', slug: locationParam }
+        showNotification('Field Pass required for this quiet location')
+        fitAllWaypoints()
         return
       }
     }
@@ -514,6 +582,7 @@ onMounted(async () => {
   try {
     await fetchPosts()
     await fetchWaypoints()
+    await fetchLockedLocationTeasers()
   } catch (e) {
     // Graceful fallback to default fieldNotes/mapWaypoints
   }
@@ -524,6 +593,67 @@ onMounted(async () => {
 
   initDefaultPosition()
 })
+
+watch(hasFieldPass, async (unlocked, prev) => {
+  if (unlocked === prev) return
+  if (unlocked) {
+    lockedDeepLink.value = null
+    await Promise.all([fetchAreas(), fetchWaypoints(), fetchPosts(), fetchLockedLocationTeasers()])
+    if (activeDispatchSlug.value) {
+      const fetched = await fetchDispatchBySlug(activeDispatchSlug.value)
+      if (fetched) {
+        asyncFetchedDispatch.value = fetched
+        nextTick(() => focusInspectedRoute())
+      }
+    } else if (route.query.location) {
+      const locParam = String(route.query.location)
+      const match = fieldNotes.value.find(n => n.slug === locParam || n.id === locParam)
+      if (match) {
+        selectedNoteId.value = match.id
+        nextTick(() => focusSelection())
+      }
+    }
+  } else {
+    // Immediately purge any private state from memory & UI on logout
+    asyncFetchedDispatch.value = null
+    selectedNoteId.value = ''
+    activeDispatchInspection.value = null
+    selectedLegIndex.value = null
+    isDossierOpen.value = false
+    isReaderOpen.value = false
+    filters.value.quietOnly = false
+    await Promise.all([fetchAreas(), fetchWaypoints(), fetchPosts(), fetchLockedLocationTeasers()])
+    if (activeDispatchSlug.value) {
+      const stillFound = dispatches.value.find(
+        d => d.slug === activeDispatchSlug.value || d.id === activeDispatchSlug.value
+      )
+      if (!stillFound) {
+        const gate = await checkGateStatus('dispatch', activeDispatchSlug.value)
+        if (gate.locked) {
+          lockedDeepLink.value = { type: 'dispatch', slug: activeDispatchSlug.value }
+        }
+      }
+    } else if (route.query.location) {
+      const locParam = String(route.query.location)
+      const stillFound = fieldNotes.value.find(n => n.slug === locParam || n.id === locParam)
+      if (!stillFound) {
+        const gate = await checkGateStatus('location', locParam)
+        if (gate.locked) {
+          lockedDeepLink.value = { type: 'location', slug: locParam }
+        }
+      }
+    }
+  }
+})
+
+function dismissLockedDeepLink() {
+  lockedDeepLink.value = null
+  const query = { ...route.query }
+  delete query.dispatch
+  delete query.story
+  delete query.location
+  router.replace({ path: route.path, query })
+}
 
 onUnmounted(() => {
   activeDispatchInspection.value = null
@@ -540,70 +670,22 @@ const activeFilterCount = computed(() => {
   if (filters.value.visitStatus !== 'ALL') count++
   if (filters.value.maxDistanceKm > 0) count++
   if (filters.value.amenities.length > 0) count += filters.value.amenities.length
+  if (filters.value.quietOnly) count++
   return count
 })
 
 // Filtered Field Notes
 const filteredFieldNotes = computed(() => {
-  return fieldNotes.value.filter((note) => {
-    // 1. Search Query
-    if (searchQuery.value.trim()) {
-      const q = searchQuery.value.toLowerCase().trim()
-      const matchesTitle = note.title.toLowerCase().includes(q)
-      const matchesDesc = (note.description || '').toLowerCase().includes(q)
-      const matchesTag = note.numberTag.toLowerCase().includes(q)
-      const matchesFeature = (note.footerFeature || '').toLowerCase().includes(q)
-      const matchesArea = (note.area || '').toLowerCase().includes(q) || (note.areaId || '').toLowerCase().includes(q)
-      if (!matchesTitle && !matchesDesc && !matchesTag && !matchesFeature && !matchesArea) {
-        return false
-      }
-    }
-
-    // 2. Area Filter
-    if (filters.value.area && filters.value.area !== 'ALL') {
-      const targetArea = filters.value.area.toLowerCase()
-      const noteAreaId = (note.areaId || '').toLowerCase()
-      const noteArea = (note.area || '').toLowerCase()
-      if (noteAreaId !== targetArea && noteArea !== targetArea) {
-        return false
-      }
-    }
-
-    // 3. Category Filter (either quick category or modal filter)
-    const effectiveCategory = filters.value.category !== 'ALL' ? filters.value.category : activeCategory.value
-    if (effectiveCategory !== 'ALL') {
-      const noteCat = note.category || ''
-      const tagUpper = note.numberTag.toUpperCase()
-      const match = noteCat.toUpperCase().includes(effectiveCategory) || tagUpper.includes(effectiveCategory)
-      if (!match) return false
-    }
-
-    // 4. Visit Status
-    if (filters.value.visitStatus === 'VISITED' && (note.visitedCount ?? 0) <= 0) {
-      return false
-    }
-    if (filters.value.visitStatus === 'UNVISITED' && (note.visitedCount ?? 0) > 0) {
-      return false
-    }
-
-    // 5. Max Distance
-    if (filters.value.maxDistanceKm > 0) {
-      const dist = note.distanceKm ?? 1.5
-      if (dist > filters.value.maxDistanceKm) {
-        return false
-      }
-    }
-
-    // 6. Amenities
-    if (filters.value.amenities.length > 0) {
-      const noteAmenityLabels = note.amenities.map(a => a.label.toLowerCase())
-      for (const required of filters.value.amenities) {
-        const has = noteAmenityLabels.some(l => l.includes(required.toLowerCase()))
-        if (!has) return false
-      }
-    }
-
-    return true
+  const effectiveCategory = filters.value.category !== 'ALL' ? filters.value.category : activeCategory.value
+  return filterFieldNotes(fieldNotes.value, {
+    searchQuery: searchQuery.value,
+    area: filters.value.area,
+    category: effectiveCategory,
+    visitStatus: filters.value.visitStatus,
+    maxDistanceKm: filters.value.maxDistanceKm,
+    amenities: filters.value.amenities,
+    quietOnly: filters.value.quietOnly,
+    hasFieldPass: hasFieldPass.value
   })
 })
 
@@ -613,6 +695,40 @@ const filteredWaypoints = computed(() => {
   return mapWaypoints.value.filter(
     wp => matchingIds.has(wp.id) && (wp.type || '').toLowerCase() !== 'trailhead'
   )
+})
+
+const quietWaypointsCount = computed(() => {
+  if (!hasFieldPass.value) return 0
+  return filteredWaypoints.value.filter(wp => wp.isFieldPass).length
+})
+
+const visibleLockedLocationTeasers = computed(() => {
+  if (hasFieldPass.value) return []
+  if (searchQuery.value.trim()) return []
+  if (filters.value.category !== 'ALL') return []
+  if (filters.value.visitStatus !== 'ALL') return []
+  if (filters.value.maxDistanceKm > 0) return []
+  if (filters.value.amenities.length > 0) return []
+  if (filters.value.area !== 'ALL') {
+    const target = filters.value.area.toLowerCase()
+    return lockedLocationTeasers.value.filter(
+      t => (t.areaSlug || '').toLowerCase() === target || (t.areaName || '').toLowerCase() === target
+    )
+  }
+  return lockedLocationTeasers.value
+})
+
+const mapQuietPinsCount = useState<number>('nitf-map-quiet-pins-count', () => 0)
+watch(
+  [hasFieldPass, quietWaypointsCount, inspectedRoute],
+  ([active, count, route]) => {
+    mapQuietPinsCount.value = active && !route ? count : 0
+  },
+  { immediate: true }
+)
+
+onUnmounted(() => {
+  mapQuietPinsCount.value = 0
 })
 
 // Selected Note Details
@@ -774,7 +890,8 @@ function handleResetFilters() {
     area: 'ALL',
     visitStatus: 'ALL',
     maxDistanceKm: 0,
-    amenities: []
+    amenities: [],
+    quietOnly: false
   }
   activeCategory.value = 'ALL'
   searchQuery.value = ''
@@ -896,11 +1013,35 @@ function showNotification(msg: string) {
           {{ notificationMessage }}
         </div>
       </Transition>
+
+      <!-- Locked Deep-Link Gate Prompt -->
+      <Transition name="fade">
+        <div v-if="lockedDeepLink" class="deep-link-gate-prompt" role="region" aria-label="Field Pass Required">
+          <div class="gate-prompt-head font-mono">
+            <span class="material-symbols-outlined gate-prompt-icon" aria-hidden="true">lock</span>
+            <span>
+              {{ lockedDeepLink.type === 'dispatch' ? 'Field Pass required for this quiet dispatch' : 'Field Pass required for this quiet location' }}
+            </span>
+          </div>
+          <div class="gate-prompt-actions font-mono">
+            <button
+              type="button"
+              class="gate-prompt-unlock"
+              @click="openAuthModal({ reason: lockedDeepLink.type === 'dispatch' ? 'quiet_dispatch' : 'quiet_location', returnTo: route.fullPath })"
+            >
+              UNLOCK WITH FIELD PASS
+            </button>
+            <button type="button" class="gate-prompt-dismiss" @click="dismissLockedDeepLink">
+              DISMISS
+            </button>
+          </div>
+        </div>
+      </Transition>
     </main>
 
     <!-- TWO-ZONE BOTTOM DRAWER (docked fixed at bottom: 64px) -->
-    <MobileDrawer ref="drawerRef" :field-notes="filteredFieldNotes" :has-any-locations="fieldNotes.length > 0" :cms-error="cmsError" :selected-id="selectedNoteId"
-      :search-query="searchQuery" :active-category="activeCategory" :active-filter-count="activeFilterCount"
+    <MobileDrawer ref="drawerRef" :field-notes="filteredFieldNotes" :locked-teasers="visibleLockedLocationTeasers" :has-any-locations="fieldNotes.length > 0 || lockedLocationTeasers.length > 0" :cms-error="cmsError" :selected-id="selectedNoteId"
+      :search-query="searchQuery" :active-category="activeCategory" :selected-area="filters.area" :active-filter-count="activeFilterCount"
       :active-dispatch="activeInspectedDispatch" :inspected-waypoints="inspectedWaypoints"
       :selected-leg-index="selectedLegIndex"
       @select-note="handleSelectNote" @select-leg="handleSelectLeg" @clear-leg="handleClearLeg"
@@ -921,6 +1062,7 @@ function showNotification(msg: string) {
 
     <!-- ACTIVE FILTER SHEET MODAL -->
     <FilterModal :is-open="isFilterOpen" :active-filters="filters" :matching-count="filteredFieldNotes.length"
+      :search-query="searchQuery"
       @close="isFilterOpen = false" @apply="handleApplyFilters" @reset="handleResetFilters" />
   </div>
 </template>
@@ -972,5 +1114,73 @@ function showNotification(msg: string) {
 .fade-leave-to {
   opacity: 0;
   transform: translateY(-8px);
+}
+
+.deep-link-gate-prompt {
+  position: absolute;
+  top: 118px;
+  left: 16px;
+  right: 16px;
+  margin: 0 auto;
+  max-width: 390px;
+  z-index: 42;
+  background-color: var(--color-floating-bg, #faf4e8);
+  border: 1.5px solid rgba(217, 83, 30, 0.55);
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: 0 10px 28px rgba(27, 46, 36, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gate-prompt-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-primary, #1b2e24);
+}
+
+.gate-prompt-icon {
+  font-size: 16px;
+  color: var(--color-secondary, #d9531e);
+  flex-shrink: 0;
+}
+
+.gate-prompt-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gate-prompt-unlock {
+  flex: 1;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--color-primary, #1b2e24);
+  background-color: var(--color-primary, #1b2e24);
+  color: #faf4e8;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.gate-prompt-unlock:hover {
+  background-color: var(--color-secondary, #d9531e);
+  border-color: var(--color-secondary, #d9531e);
+}
+
+.gate-prompt-dismiss {
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(115, 120, 116, 0.35);
+  background-color: transparent;
+  color: var(--color-lichen-slate, #526056);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
 }
 </style>

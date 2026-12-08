@@ -38,15 +38,15 @@ export const ETHOS_PRINCIPLES: EthosPrinciple[] = [
     rules: [
       {
         tag: 'PUBLIC SPOTS',
-        text: 'Pin marked shelters, hearths, springs, and trailheads that are meant to be shared.'
+        text: 'Keep well-known shelters, hearths, springs, and trailheads 100% open and easy to plan around.'
       },
       {
-        tag: 'QUIET CAMPS',
-        text: 'Keep off-trail wild-camp spots unmarked so quiet corners stay that way.'
+        tag: 'QUIET PLACES',
+        text: 'Share lower-traffic places only through the Field Pass so they stay peaceful and respected rather than crowded.'
       },
       {
         tag: 'WILD CAMPING',
-        text: 'Share the mindset and real atmosphere of respectful, low-trace nights away from established sites.'
+        text: 'Share the mindset and real atmosphere of respectful, low-trace nights in the woods.'
       }
     ]
   },

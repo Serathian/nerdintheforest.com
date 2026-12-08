@@ -1,4 +1,4 @@
-import { ref, type Ref } from 'vue'
+import { ref, computed, type Ref } from 'vue'
 import type {
   MockFieldNote,
   MockMapWaypoint,
@@ -14,6 +14,7 @@ import {
 } from '../data/mockGearData'
 import type {
   Location,
+  LocationAccessTier,
   Dispatch,
   Area,
   LocationAmenity,
@@ -35,6 +36,22 @@ import { normalizeTrailGeometry } from '../utils/dispatchInspection'
 
 export type TransformedFieldNote = MockFieldNote
 export type TransformedMapWaypoint = MockMapWaypoint
+
+export interface LockedDispatchTeaser {
+  id: string
+  locked: true
+  areaName: string | null
+  heroImageUrl: string | null
+  publishedAt: string | null
+}
+
+export interface LockedLocationTeaser {
+  id: string
+  locked: true
+  areaName: string | null
+  areaSlug: string | null
+  updatedAt: string | null
+}
 
 /**
  * Extracts plain-text paragraphs from Payload Lexical richText JSON, string arrays, or strings
@@ -85,6 +102,7 @@ export function transformCmsArea(doc: any): Area {
     description: doc.description || '',
     center,
     zoom: doc.default_zoom ?? doc.bounds?.zoom ?? 10,
+    lockedCount: Number(doc.locked_count ?? doc.lockedCount ?? 0),
     heroImage: doc.hero_image?.url ? {
       id: String(doc.hero_image.id || 'hero'),
       url: doc.hero_image.url,
@@ -108,6 +126,8 @@ export function transformCmsLocation(doc: any): Location {
     doc.trailhead?.trailGeometry
 
   const cat = (doc.category || 'shelter') as LocationCategory
+  const accessTier: LocationAccessTier =
+    (doc.access_tier || doc.accessTier) === 'field_pass' ? 'field_pass' : 'public'
   const amenitiesArr: LocationAmenity[] = Array.isArray(doc.amenities) ? doc.amenities : []
   const hasParking = amenitiesArr.includes('parking') || Boolean(doc.has_parking || doc.hasParking)
 
@@ -160,6 +180,7 @@ export function transformCmsLocation(doc: any): Location {
     name: doc.name || 'Survey Waypoint',
     area: areaId,
     category: cat,
+    accessTier,
     latitude: Number(doc.latitude),
     longitude: Number(doc.longitude),
     elevation: doc.elevation != null ? Number(doc.elevation) : undefined,
@@ -216,6 +237,7 @@ export function transformCmsDispatch(doc: any): Dispatch {
           elevationGain: l.elevation_gain != null ? Number(l.elevation_gain) : undefined,
           elevationLoss: l.elevation_loss != null ? Number(l.elevation_loss) : undefined,
           category: l.category,
+          accessTier: (l.access_tier || l.accessTier) === 'field_pass' ? 'field_pass' : 'public',
           summary: l.summary || ''
         }
       }
@@ -233,6 +255,7 @@ export function transformCmsDispatch(doc: any): Dispatch {
           longitude: doc.location.longitude != null ? Number(doc.location.longitude) : undefined,
           elevation: doc.location.elevation != null ? Number(doc.location.elevation) : undefined,
           category: doc.location.category,
+          accessTier: (doc.location.access_tier || doc.location.accessTier) === 'field_pass' ? 'field_pass' : 'public',
           summary: doc.location.summary || ''
         }
       : String(doc.location)
@@ -270,6 +293,23 @@ export function transformCmsDispatch(doc: any): Dispatch {
   const resolvedYoutubeUrl = (doc.youtube_url || doc.youtubeUrl || '').trim() || undefined
   const resolvedYoutubeId = (doc.youtube_id || doc.youtubeId || extractYouTubeId(resolvedYoutubeUrl) || '').trim() || undefined
 
+  const rawGpx = doc.gpx_file ?? doc.gpxFile
+  let resolvedGpxFile: Dispatch['gpxFile'] = undefined
+  if (rawGpx && typeof rawGpx === 'object') {
+    resolvedGpxFile = {
+      id: String(rawGpx.id || 'gpx'),
+      url: String(rawGpx.url || ''),
+      alt: String(rawGpx.alt || rawGpx.filename || 'GPX Track'),
+      mimeType: rawGpx.mimeType || rawGpx.mime_type || 'application/gpx+xml'
+    }
+  } else if (typeof rawGpx === 'string' && rawGpx) {
+    resolvedGpxFile = rawGpx
+  } else if (typeof rawGpx === 'number') {
+    resolvedGpxFile = String(rawGpx)
+  }
+
+  const hasGpxFile = Boolean(doc.has_gpx_file ?? doc.hasGpxFile ?? rawGpx)
+
   return {
     id: slugStr,
     slug: slugStr,
@@ -285,6 +325,8 @@ export function transformCmsDispatch(doc: any): Dispatch {
     weather: doc.weather || '4°C • MIST',
     heroImage: doc.hero_image?.url || doc.hero_image,
     content: contentList,
+    hasGpxFile,
+    gpxFile: resolvedGpxFile,
     trailGeometry: resolvedTrailGeometry,
     distanceKm: doc.distance_km != null ? Number(doc.distance_km) : (doc.distanceKm != null ? Number(doc.distanceKm) : undefined),
     elevationGainM: doc.elevation_gain_m != null ? Number(doc.elevation_gain_m) : (doc.elevationGainM != null ? Number(doc.elevationGainM) : undefined),
@@ -343,6 +385,8 @@ export function transformLocationToFieldNote(
     elevationLoss: loc.elevationLoss,
     distanceKm: 1.5,
     category: categoryUpper,
+    accessTier: loc.accessTier || 'public',
+    isFieldPass: loc.accessTier === 'field_pass',
     slug: loc.slug,
     date: latestDispatch ? latestDispatch.publishedAt : 'OCT 03, 2026 // UNVISITED',
     readTime: latestDispatch ? calculateReadTime(latestDispatch.content) : 'NO LOG',
@@ -359,7 +403,14 @@ export function transformLocationToFieldNote(
       excerpt: d.excerpt,
       weather: d.weather,
       heroImage: typeof d.heroImage === 'object' ? d.heroImage?.url : d.heroImage,
-      content: Array.isArray(d.content) ? d.content : [d.content]
+      content: Array.isArray(d.content) ? d.content : [d.content],
+      hasGpxFile: d.hasGpxFile,
+      isFieldPass:
+        loc.accessTier === 'field_pass' ||
+        (Array.isArray(d.locations) &&
+          d.locations.some(
+            (l: any) => typeof l === 'object' && l !== null && (l.accessTier === 'field_pass' || l.access_tier === 'field_pass')
+          ))
     })),
     trailhead: loc.trailhead && typeof loc.trailhead === 'object' ? {
       name: loc.trailhead.name,
@@ -628,20 +679,70 @@ export function transformCmsLoadout(
   }
 }
 
+function parseCookieValue(cookieHeader: string, cookieName: string): string | undefined {
+  if (!cookieHeader) return undefined
+  for (const part of cookieHeader.split(';')) {
+    const trimmed = part.trim()
+    if (!trimmed) continue
+    const eqIdx = trimmed.indexOf('=')
+    if (eqIdx === -1) continue
+    const name = trimmed.slice(0, eqIdx).trim()
+    if (name !== cookieName) continue
+    const rawVal = trimmed.slice(eqIdx + 1).trim()
+    try {
+      return decodeURIComponent(rawVal)
+    } catch {
+      return rawVal
+    }
+  }
+  return undefined
+}
+
+export function captureSsrCookieHeader(): string | undefined {
+  if (typeof window !== 'undefined') return undefined
+  try {
+    if (typeof useRequestHeaders === 'function') {
+      const reqHeaders = useRequestHeaders(['cookie'])
+      return reqHeaders?.cookie || undefined
+    }
+  } catch {
+    // Outside Nuxt SSR context (e.g., unit tests or post-await boundary)
+  }
+  return undefined
+}
+
+export function getFetchHeaders(cookieHeader?: string): Record<string, string> {
+  if (typeof window !== 'undefined') return {}
+  const resolvedCookie = cookieHeader !== undefined ? cookieHeader : captureSsrCookieHeader()
+  if (resolvedCookie) {
+    const token = parseCookieValue(resolvedCookie, 'nitf_field_pass')
+    if (token) {
+      return { 'x-field-pass-session': token }
+    }
+  }
+  return {}
+}
+
 /**
  * Universal safe API fetcher working across Nuxt SSR, Browser, and Vitest test environments
  */
-async function fetchFromCms<T>(endpoint: string, base: string = '/api/cms'): Promise<T> {
+async function fetchFromCms<T>(
+  endpoint: string,
+  base: string = '/api/cms',
+  cookieHeader?: string
+): Promise<T> {
   const normalizedBase = base.replace(/\/+$/, '')
   const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`
   const fullUrl = `${normalizedBase}${normalizedEndpoint}`
+  const headers = getFetchHeaders(cookieHeader)
+  const hasHeaders = Object.keys(headers).length > 0
 
   if (typeof $fetch !== 'undefined') {
-    return $fetch<T>(fullUrl) as Promise<T>
+    return (hasHeaders ? $fetch<T>(fullUrl, { headers }) : $fetch<T>(fullUrl)) as Promise<T>
   }
 
   if (typeof fetch !== 'undefined') {
-    const res = await fetch(fullUrl)
+    const res = hasHeaders ? await fetch(fullUrl, { headers }) : await fetch(fullUrl)
     if (!res.ok) {
       throw new Error(`HTTP error ${res.status} from ${fullUrl}`)
     }
@@ -662,11 +763,13 @@ function sharedRef<T>(key: string, init: () => T): Ref<T> {
   return ref<T>(init()) as Ref<T>
 }
 
-export function useNitfCms() {
+export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }) {
   const fieldNotes = sharedRef<TransformedFieldNote[]>('nitf-field-notes', () => [])
   const mapWaypoints = sharedRef<TransformedMapWaypoint[]>('nitf-map-waypoints', () => [])
   const locations = sharedRef<Location[]>('nitf-locations', () => [])
   const dispatches = sharedRef<Dispatch[]>('nitf-dispatches', () => [])
+  const lockedDispatchTeasers = sharedRef<LockedDispatchTeaser[]>('nitf-locked-dispatch-teasers', () => [])
+  const lockedLocationTeasers = sharedRef<LockedLocationTeaser[]>('nitf-locked-location-teasers', () => [])
   const areas = sharedRef<Area[]>('nitf-areas', () => [])
   const gearItems = sharedRef<GearItem[]>('nitf-gear-items', () => [])
   const gearSets = sharedRef<GearSet[]>('nitf-gear-sets', () => [])
@@ -678,6 +781,9 @@ export function useNitfCms() {
   let rawLoadoutDocs: any[] = []
   const isLoading = ref(false)
   const error = ref<string | null>(null)
+  const totalLockedCount = computed(() =>
+    areas.value.reduce((sum, a) => sum + (a.lockedCount || 0), 0)
+  )
 
   function getApiBase(): string {
     try {
@@ -690,6 +796,25 @@ export function useNitfCms() {
     } catch {
       return '/api/cms'
     }
+  }
+
+  // Capture SSR cookie header and runtime API base synchronously before any await
+  // (Nuxt 3 loses active instance context after await inside useAsyncData/composables).
+  // Kept strictly in closure memory — never stored in useState (never serialized to __NUXT_DATA__).
+  const ssrCookieHeader =
+    options?.cookieHeader !== undefined
+      ? options.cookieHeader
+      : typeof window === 'undefined'
+        ? (captureSsrCookieHeader() ?? '')
+        : undefined
+  const ssrApiBase = options?.apiBase ?? getApiBase()
+
+  function getCapturedCookieArg(): string | undefined {
+    return typeof window === 'undefined' ? (ssrCookieHeader ?? '') : undefined
+  }
+
+  function getResolvedApiBase(): string {
+    return ssrApiBase || getApiBase()
   }
 
   function rebuildDerivedViews() {
@@ -722,15 +847,16 @@ export function useNitfCms() {
         lng: loc.longitude,
         type: (loc.category || 'SHELTER').toUpperCase(),
         areaId: areaKey,
-        area: areaName
+        area: areaName,
+        isFieldPass: loc.accessTier === 'field_pass'
       }
     })
   }
 
   async function fetchAreas(): Promise<{ docs: Area[] }> {
     try {
-      const base = getApiBase()
-      const data = await fetchFromCms<{ docs: any[] }>('/nitf_areas?limit=100', base)
+      const base = getResolvedApiBase()
+      const data = await fetchFromCms<{ docs: any[] }>('/nitf_areas?limit=100', base, getCapturedCookieArg())
       if (data && Array.isArray(data.docs)) {
         areas.value = data.docs.map(transformCmsArea)
         return { docs: areas.value }
@@ -745,8 +871,8 @@ export function useNitfCms() {
     isLoading.value = true
     error.value = null
     try {
-      const base = getApiBase()
-      const data = await fetchFromCms<{ docs: any[] }>('/nitf_dispatches?depth=2&limit=100', base)
+      const base = getResolvedApiBase()
+      const data = await fetchFromCms<{ docs: any[] }>('/nitf_dispatches?depth=2&limit=100', base, getCapturedCookieArg())
       if (data && Array.isArray(data.docs)) {
         dispatches.value = data.docs.map(transformCmsDispatch)
         rebuildDerivedViews()
@@ -761,16 +887,74 @@ export function useNitfCms() {
     return { docs: dispatches.value }
   }
 
+  async function fetchLockedDispatchTeasers(): Promise<{ docs: LockedDispatchTeaser[] }> {
+    try {
+      const isServer = typeof window === 'undefined'
+      const base = isServer ? getResolvedApiBase() : '/api'
+      const data = await fetchFromCms<{ docs?: Array<Record<string, unknown>> }>(
+        '/field-pass/dispatch-teasers',
+        base,
+        isServer ? getCapturedCookieArg() : undefined
+      )
+      if (data && Array.isArray(data.docs)) {
+        lockedDispatchTeasers.value = data.docs.map((doc, idx) => {
+          const rawHero = typeof doc.heroImageUrl === 'string' && doc.heroImageUrl.trim()
+            ? doc.heroImageUrl.trim()
+            : null
+          const heroImageUrl = rawHero && rawHero.startsWith('/api/nitf_media/')
+            ? `/api/cms${rawHero.slice('/api'.length)}`
+            : rawHero
+          return {
+            id: typeof doc.id === 'string' && doc.id.trim() ? doc.id.trim() : `locked-dispatch-${idx + 1}`,
+            locked: true as const,
+            areaName: typeof doc.areaName === 'string' && doc.areaName.trim() ? doc.areaName.trim() : null,
+            heroImageUrl,
+            publishedAt: typeof doc.publishedAt === 'string' && doc.publishedAt.trim() ? doc.publishedAt.trim() : null
+          }
+        })
+        return { docs: lockedDispatchTeasers.value }
+      }
+    } catch {
+      // Non-critical teaser feed; fail closed with empty list
+    }
+    return { docs: lockedDispatchTeasers.value }
+  }
+
+  async function fetchLockedLocationTeasers(): Promise<{ docs: LockedLocationTeaser[] }> {
+    try {
+      const isServer = typeof window === 'undefined'
+      const base = isServer ? getResolvedApiBase() : '/api'
+      const data = await fetchFromCms<{ docs?: Array<Record<string, unknown>> }>(
+        '/field-pass/location-teasers',
+        base,
+        isServer ? getCapturedCookieArg() : undefined
+      )
+      if (data && Array.isArray(data.docs)) {
+        lockedLocationTeasers.value = data.docs.map((doc, idx) => ({
+          id: typeof doc.id === 'string' && doc.id.trim() ? doc.id.trim() : `locked-location-${idx + 1}`,
+          locked: true as const,
+          areaName: typeof doc.areaName === 'string' && doc.areaName.trim() ? doc.areaName.trim() : null,
+          areaSlug: typeof doc.areaSlug === 'string' && doc.areaSlug.trim() ? doc.areaSlug.trim() : null,
+          updatedAt: typeof doc.updatedAt === 'string' && doc.updatedAt.trim() ? doc.updatedAt.trim() : null
+        }))
+        return { docs: lockedLocationTeasers.value }
+      }
+    } catch {
+      // Non-critical teaser feed; fail closed with empty list
+    }
+    return { docs: lockedLocationTeasers.value }
+  }
+
   async function fetchWaypoints(): Promise<{ docs: TransformedMapWaypoint[] }> {
     isLoading.value = true
     error.value = null
     try {
-      const base = getApiBase()
+      const base = getResolvedApiBase()
       // First fetch areas to resolve area names
       await fetchAreas()
 
       // Fetch locations with populated relationships (depth=2 for trailhead and area)
-      const data = await fetchFromCms<{ docs: any[] }>('/nitf_locations?depth=2&limit=100', base)
+      const data = await fetchFromCms<{ docs: any[] }>('/nitf_locations?depth=2&limit=100', base, getCapturedCookieArg())
       if (data && Array.isArray(data.docs)) {
         locations.value = data.docs.map(transformCmsLocation)
         rebuildDerivedViews()
@@ -788,8 +972,8 @@ export function useNitfCms() {
   async function fetchLocationBySlug(slug: string): Promise<Location | null> {
     // 1. Try querying CMS for this specific slug first
     try {
-      const base = getApiBase()
-      const data = await fetchFromCms<{ docs: any[] }>(`/nitf_locations?where[slug][equals]=${encodeURIComponent(slug)}&depth=2&limit=1`, base)
+      const base = getResolvedApiBase()
+      const data = await fetchFromCms<{ docs: any[] }>(`/nitf_locations?where[slug][equals]=${encodeURIComponent(slug)}&depth=2&limit=1`, base, getCapturedCookieArg())
       if (data && Array.isArray(data.docs) && data.docs.length > 0) {
         const transformed = transformCmsLocation(data.docs[0])
         const existingIdx = locations.value.findIndex(l => l.slug === slug || l.id === slug)
@@ -822,8 +1006,8 @@ export function useNitfCms() {
   async function fetchDispatchBySlug(slug: string): Promise<Dispatch | null> {
     // 1. Try querying CMS for this specific slug
     try {
-      const base = getApiBase()
-      const data = await fetchFromCms<{ docs: any[] }>(`/nitf_dispatches?where[slug][equals]=${encodeURIComponent(slug)}&depth=2&limit=1`, base)
+      const base = getResolvedApiBase()
+      const data = await fetchFromCms<{ docs: any[] }>(`/nitf_dispatches?where[slug][equals]=${encodeURIComponent(slug)}&depth=2&limit=1`, base, getCapturedCookieArg())
       if (data && Array.isArray(data.docs) && data.docs.length > 0) {
         const transformed = transformCmsDispatch(data.docs[0])
         const existingIdx = dispatches.value.findIndex(d => d.slug === slug || d.id === slug)
@@ -859,8 +1043,8 @@ export function useNitfCms() {
 
   async function fetchGearItems(): Promise<{ docs: GearItem[] }> {
     try {
-      const base = getApiBase()
-      const data = await fetchFromCms<{ docs: any[] }>('/nitf_gear_items?depth=1&limit=200', base)
+      const base = getResolvedApiBase()
+      const data = await fetchFromCms<{ docs: any[] }>('/nitf_gear_items?depth=1&limit=200', base, getCapturedCookieArg())
       if (data && Array.isArray(data.docs)) {
         gearItems.value = data.docs.map(transformCmsGearItem)
         rebuildGearViews()
@@ -893,8 +1077,8 @@ export function useNitfCms() {
 
   async function fetchGearReviews(): Promise<{ docs: GearReview[] }> {
     try {
-      const base = getApiBase()
-      const data = await fetchFromCms<{ docs: any[] }>('/nitf_gear_reviews?depth=2&limit=100', base)
+      const base = getResolvedApiBase()
+      const data = await fetchFromCms<{ docs: any[] }>('/nitf_gear_reviews?depth=2&limit=100', base, getCapturedCookieArg())
       if (data && Array.isArray(data.docs)) {
         gearReviews.value = data.docs.map(doc => transformCmsGearReview(doc, gearItems.value))
         rebuildGearViews()
@@ -908,8 +1092,8 @@ export function useNitfCms() {
 
   async function fetchLoadouts(): Promise<{ docs: Loadout[] }> {
     try {
-      const base = getApiBase()
-      const data = await fetchFromCms<{ docs: any[] }>('/nitf_loadouts?depth=2&limit=50', base)
+      const base = getResolvedApiBase()
+      const data = await fetchFromCms<{ docs: any[] }>('/nitf_loadouts?depth=2&limit=50', base, getCapturedCookieArg())
       if (data && Array.isArray(data.docs)) {
         rawLoadoutDocs = data.docs
         loadouts.value = data.docs.map(doc => transformCmsLoadout(doc, gearItems.value, gearSets.value))
@@ -950,6 +1134,8 @@ export function useNitfCms() {
     mapWaypoints,
     locations,
     dispatches,
+    lockedDispatchTeasers,
+    lockedLocationTeasers,
     areas,
     gearItems,
     gearSets,
@@ -958,10 +1144,13 @@ export function useNitfCms() {
     gearInsights,
     loadoutKits,
     gearCategories,
+    totalLockedCount,
     isLoading,
     error,
     fetchAreas,
     fetchPosts,
+    fetchLockedDispatchTeasers,
+    fetchLockedLocationTeasers,
     fetchWaypoints,
     fetchLocationBySlug,
     fetchDispatchBySlug,

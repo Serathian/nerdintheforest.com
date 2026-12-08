@@ -17,10 +17,18 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="location-peek-base">
+  <div :class="['location-peek-base', { 'field-pass-peek': location.isFieldPass || location.accessTier === 'field_pass' }]">
     <!-- Location Header Bar -->
     <div class="peek-header-row">
       <div class="tag-badges-group">
+        <span
+          v-if="location.isFieldPass || location.accessTier === 'field_pass'"
+          class="field-pass-peek-badge font-mono"
+        >
+          <span class="material-symbols-outlined fp-peek-icon" aria-hidden="true">verified</span>
+          <span>QUIET // FIELD PASS</span>
+        </span>
+
         <span v-if="location.area" class="area-badge font-mono">
           <span class="material-symbols-outlined area-icon">public</span>
           {{ location.area }}
@@ -128,6 +136,31 @@ const emit = defineEmits<{
   flex-direction: column;
   gap: 10px;
   box-sizing: border-box;
+}
+
+.location-peek-base.field-pass-peek {
+  background: linear-gradient(180deg, rgba(212, 163, 56, 0.14) 0%, transparent 100%);
+  border-top: 2.5px solid #d4a338;
+}
+
+.field-pass-peek-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background-color: #1b2e24;
+  color: #f5d27a;
+  border: 1px solid #d4a338;
+}
+
+.fp-peek-icon {
+  font-size: 11px;
+  color: #f5d27a;
 }
 
 .peek-header-row {

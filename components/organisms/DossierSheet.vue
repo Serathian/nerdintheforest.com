@@ -24,6 +24,8 @@ interface FieldNote {
   longitude?: number
   elevation?: number
   hasParking?: boolean
+  accessTier?: 'public' | 'field_pass'
+  isFieldPass?: boolean
   trailhead?: { name: string; latitude: number; longitude: number }
 }
 
@@ -33,6 +35,10 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+
+const isFieldPass = computed(() =>
+  Boolean(props.note?.isFieldPass || props.note?.accessTier === 'field_pass')
+)
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -69,10 +75,17 @@ function handleNavigateTrailhead() {
       />
 
       <!-- Sheet Container -->
-      <div class="dossier-sheet">
+      <div :class="['dossier-sheet', { 'field-pass-edition': isFieldPass }]">
         <!-- Top Drag Handle & Close Header -->
-        <div class="dossier-header">
+        <div :class="['dossier-header', { 'field-pass-header': isFieldPass }]">
           <div class="flex items-center flex-wrap gap-1.5">
+            <span
+              v-if="isFieldPass"
+              class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-label-sm text-[9px] font-mono font-bold uppercase bg-[#1b2e24] text-[#f5d27a] border border-[#d4a338]"
+            >
+              <span class="material-symbols-outlined text-[11px]">verified</span>
+              FIELD PASS // QUIET
+            </span>
             <span
               v-if="note.area"
               class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-label-sm text-[9px] font-mono font-bold uppercase bg-secondary/10 text-secondary border border-secondary/30"
@@ -247,6 +260,11 @@ function handleNavigateTrailhead() {
   z-index: 1;
 }
 
+.dossier-sheet.field-pass-edition {
+  border-top: 3.5px solid #d4a338;
+  background-color: #fffdf7;
+}
+
 .dossier-header {
   width: 100%;
   padding: 12px 16px 8px;
@@ -256,6 +274,11 @@ function handleNavigateTrailhead() {
   border-bottom: 1px solid rgba(194, 200, 194, 0.3);
   background-color: var(--color-surface-container-low);
   flex-shrink: 0;
+}
+
+.dossier-header.field-pass-header {
+  background: linear-gradient(180deg, rgba(212, 163, 56, 0.14) 0%, var(--color-surface-container-low) 100%);
+  border-bottom-color: rgba(212, 163, 56, 0.38);
 }
 
 .sheet-slide-enter-active,

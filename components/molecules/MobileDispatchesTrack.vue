@@ -15,8 +15,12 @@ const emit = defineEmits<{
 <template>
   <div class="dispatches-track-container">
     <div v-if="dispatches.length > 0" class="dispatches-scroll-track scroll-hint-x">
-      <article v-for="disp in dispatches" :key="disp.id" class="dispatch-card">
+      <article v-for="disp in dispatches" :key="disp.id" :class="['dispatch-card', { 'field-pass-card': disp.isFieldPass }]">
         <div class="dispatch-card-top">
+          <div v-if="disp.isFieldPass" class="dispatch-fp-pill font-mono">
+            <span class="material-symbols-outlined fp-pill-icon" aria-hidden="true">verified</span>
+            <span>FIELD PASS</span>
+          </div>
           <div class="dispatch-card-title-row">
             <h4 class="dispatch-card-title font-serif">
               {{ disp.title }}
@@ -92,6 +96,32 @@ const emit = defineEmits<{
   justify-content: space-between;
   box-shadow: 0 1px 3px rgba(27, 46, 36, 0.06);
   box-sizing: border-box;
+}
+
+.dispatch-card.field-pass-card {
+  background-color: #fffbf0;
+  border-color: rgba(212, 163, 56, 0.65);
+  border-top: 3px solid #d4a338;
+}
+
+.dispatch-fp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  align-self: flex-start;
+  padding: 1px 5px;
+  margin-bottom: 2px;
+  border-radius: 3px;
+  background-color: #1b2e24;
+  border: 1px solid #d4a338;
+  color: #f5d27a;
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.fp-pill-icon {
+  font-size: 9px;
 }
 
 .dispatches-scroll-track:has(> .dispatch-card:only-child) .dispatch-card {

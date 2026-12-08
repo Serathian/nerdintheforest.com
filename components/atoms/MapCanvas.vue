@@ -15,6 +15,7 @@ interface Waypoint {
   area?: string
   region?: string
   type?: string
+  isFieldPass?: boolean
 }
 
 export interface MapTrailhead {
@@ -132,6 +133,7 @@ function buildWaypointsGeoJSON(waypoints: Waypoint[], selectedId?: string, inspe
           area: wp.area,
           region: wp.region || wp.area,
           isSelected: wp.id === selectedId,
+          isFieldPass: Boolean(wp.isFieldPass),
           inRoute,
           inspectionOrder: inRoute ? (routeWaypointMap.get(wp.id) || 0) : 0,
           opacity
@@ -587,16 +589,24 @@ onMounted(() => {
           layout: {
             visibility: (props.inspectedRoute && props.inspectedRoute.waypoints.length > 0) ? 'none' : 'visible',
             'icon-image': [
-              'case',
-              ['==', ['get', 'isSelected'], true],
-              ['concat', MARKER_IMAGE_PREFIX, ['get', 'type'], '-selected'],
-              ['concat', MARKER_IMAGE_PREFIX, ['get', 'type']]
+              'concat',
+              MARKER_IMAGE_PREFIX,
+              ['get', 'type'],
+              ['case', ['==', ['get', 'isFieldPass'], true], '-fp', ''],
+              ['case', ['==', ['get', 'isSelected'], true], '-selected', '']
             ],
             'icon-anchor': 'bottom',
             'icon-allow-overlap': true,
             'icon-ignore-placement': true,
-            // Draw the selected pin above its neighbours
-            'symbol-sort-key': ['case', ['==', ['get', 'isSelected'], true], 1, 0]
+            // Draw the selected pin above quiet pins, and quiet pins above public pins
+            'symbol-sort-key': [
+              'case',
+              ['==', ['get', 'isSelected'], true],
+              2,
+              ['==', ['get', 'isFieldPass'], true],
+              1,
+              0
+            ]
           },
           paint: {
             'icon-opacity': ['coalesce', ['get', 'opacity'], 1.0]
@@ -769,7 +779,7 @@ onMounted(() => {
     const parsed = parseMarkerImageId(e.id)
     if (!map || !parsed || map.hasImage(e.id)) return
     const pixelRatio = Math.max(2, Math.ceil(window.devicePixelRatio || 1))
-    const image = createMarkerImage(parsed.type, parsed.selected, pixelRatio)
+    const image = createMarkerImage(parsed.type, parsed.selected, pixelRatio, parsed.isFieldPass)
     if (image) map.addImage(e.id, image, { pixelRatio })
   })
 
