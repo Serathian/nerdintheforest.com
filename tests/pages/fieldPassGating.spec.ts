@@ -712,8 +712,8 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
       expect(memberHtml).toContain('SIGN OUT')
     })
 
-    it('pages/field-pass.vue strictly hides dev helper panel unless devCapabilities flags are enabled', async () => {
-      const FieldPassPage = await loadSfcComponent('pages/field-pass.vue')
+    it('pages/field-pass/index.vue strictly hides dev helper panel unless devCapabilities flags are enabled', async () => {
+      const FieldPassPage = await loadSfcComponent('pages/field-pass/index.vue')
 
       // Production defaults: devCapabilities = { mockCheckout: false, devOutbox: false }
       const prodHtml = await renderSfcToHtml(FieldPassPage)
