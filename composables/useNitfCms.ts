@@ -433,19 +433,60 @@ export function transformLocationToFieldNote(
  * Transforms a raw Payload CMS GearItem doc into the client GearItem interface
  */
 export function transformCmsGearItem(doc: any): GearItem {
+  const rawGallery = Array.isArray(doc.gallery) ? doc.gallery : []
+  const gallery = rawGallery
+    .map((entry: any) => {
+      if (!entry) return null
+      const rawUrl = typeof entry.image === 'string' ? entry.image : entry.image?.url
+      if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.trim()) return null
+      const normalizedUrl = rawUrl.trim().startsWith('/api/nitf_media/')
+        ? `/api/cms${rawUrl.trim().slice('/api'.length)}`
+        : rawUrl.trim()
+      return {
+        id: entry.id != null ? String(entry.id) : undefined,
+        image: normalizedUrl,
+        caption: typeof entry.caption === 'string' && entry.caption.trim() ? entry.caption.trim() : undefined
+      }
+    })
+    .filter((entry: any): entry is NonNullable<typeof entry> => entry !== null)
+
+  const rawBuyLinks = Array.isArray(doc.buy_links)
+    ? doc.buy_links
+    : Array.isArray(doc.buyLinks)
+      ? doc.buyLinks
+      : []
+  const buyLinks = rawBuyLinks
+    .map((entry: any) => {
+      if (!entry || typeof entry.url !== 'string' || !entry.url.trim()) return null
+      const label = typeof entry.label === 'string' && entry.label.trim() ? entry.label.trim() : 'View Product'
+      return {
+        id: entry.id != null ? String(entry.id) : undefined,
+        label,
+        url: entry.url.trim(),
+        isAffiliate: Boolean(entry.is_affiliate ?? entry.isAffiliate)
+      }
+    })
+    .filter((entry: any): entry is NonNullable<typeof entry> => entry !== null)
+
   return {
     id: String(doc.id || doc.slug || ''),
+    slug: typeof doc.slug === 'string' && doc.slug.trim() ? doc.slug.trim() : undefined,
     name: doc.name || 'Backcountry Equipment',
     brand: doc.brand || 'Field Gear',
+    itemType: typeof (doc.item_type ?? doc.itemType) === 'string' && String(doc.item_type ?? doc.itemType).trim()
+      ? String(doc.item_type ?? doc.itemType).trim()
+      : undefined,
     category: (doc.category || 'shelter') as GearCategory,
     weightGrams: Number(doc.weight_grams ?? doc.weightGrams ?? 0),
     specNote: doc.spec_note || doc.specNote || undefined,
     notes: doc.notes || undefined,
     image: doc.image?.url || doc.image || undefined,
+    ...(gallery.length > 0 ? { gallery } : {}),
     productUrl: doc.product_url || doc.productUrl || undefined,
     affiliateUrl: doc.affiliate_url || doc.affiliateUrl || undefined,
     merchantName: doc.merchant_name || doc.merchantName || undefined,
-    isAffiliate: Boolean(doc.is_affiliate ?? doc.isAffiliate)
+    isAffiliate: Boolean(doc.is_affiliate ?? doc.isAffiliate),
+    ...(buyLinks.length > 0 ? { buyLinks } : {})
   }
 }
 
@@ -1044,7 +1085,7 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
   async function fetchGearItems(): Promise<{ docs: GearItem[] }> {
     try {
       const base = getResolvedApiBase()
-      const data = await fetchFromCms<{ docs: any[] }>('/nitf_gear_items?depth=1&limit=200', base, getCapturedCookieArg())
+      const data = await fetchFromCms<{ docs: any[] }>('/nitf_gear_items?depth=2&limit=200', base, getCapturedCookieArg())
       if (data && Array.isArray(data.docs)) {
         gearItems.value = data.docs.map(transformCmsGearItem)
         rebuildGearViews()

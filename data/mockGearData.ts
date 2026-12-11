@@ -2,6 +2,7 @@ import type {
   GearItem as ModelGearItem,
   GearSet,
   GearReview,
+  GearBuyLink,
   Loadout,
   LoadoutGearSetEntry,
   GearCategory,
@@ -421,11 +422,14 @@ export interface LoadoutDispatchRef {
 
 export interface GearSetMemberView {
   id: string
+  slug?: string
   name: string
   brand?: string
+  itemType?: string
   spec: string
   specNote?: string
   image?: string
+  gallery?: Array<{ url: string; caption?: string }>
   status: 'PACKED' | 'ESSENTIAL' | 'READY' | 'WORN' | 'CONSUMABLE' | ''
   weight: string
   weightGrams: number
@@ -441,15 +445,19 @@ export interface GearSetMemberView {
   affiliateUrl?: string
   merchantName?: string
   isAffiliate?: boolean
+  buyLinks?: GearBuyLink[]
 }
 
 export interface LoadoutCategoryItem {
   id: string
+  slug?: string
   name: string
   brand?: string
+  itemType?: string
   spec: string
   specNote?: string
   image?: string
+  gallery?: Array<{ url: string; caption?: string }>
   status: 'PACKED' | 'ESSENTIAL' | 'READY' | 'WORN' | 'CONSUMABLE' | ''
   weight: string
   weightGrams: number
@@ -463,6 +471,7 @@ export interface LoadoutCategoryItem {
   affiliateUrl?: string
   merchantName?: string
   isAffiliate?: boolean
+  buyLinks?: GearBuyLink[]
   // Gear Set fields (absent or false on standalone items)
   isSet?: boolean
   setId?: string
@@ -511,7 +520,8 @@ function pickGearLinkFields(item: ModelGearItem) {
     productUrl: item.productUrl,
     affiliateUrl: item.affiliateUrl,
     merchantName: item.merchantName,
-    isAffiliate: item.isAffiliate
+    isAffiliate: item.isAffiliate,
+    ...(item.buyLinks && item.buyLinks.length > 0 ? { buyLinks: item.buyLinks } : {})
   }
 }
 
@@ -522,6 +532,18 @@ function resolveGearImageUrl(image: ModelGearItem['image'] | GearSet['image']): 
     return `/api/cms${raw.slice('/api'.length)}`
   }
   return raw
+}
+
+function resolveGearGallery(item: ModelGearItem): Array<{ url: string; caption?: string }> | undefined {
+  if (!Array.isArray(item.gallery) || item.gallery.length === 0) return undefined
+  const entries = item.gallery
+    .map(g => {
+      const url = resolveGearImageUrl(g.image)
+      if (!url) return null
+      return { url, ...(g.caption ? { caption: g.caption } : {}) }
+    })
+    .filter((g): g is { url: string; caption?: string } => g !== null)
+  return entries.length > 0 ? entries : undefined
 }
 
 export function getMatchingReviewsForItem(item: ModelGearItem, reviews: GearReview[] = []): GearReview[] {
@@ -748,11 +770,14 @@ export function convertGearItemsToCategories(
         : (member.notes || '')
       return {
         id: String(member.id),
+        slug: member.slug,
         name: member.name,
         brand: member.brand,
+        itemType: member.itemType,
         spec: member.specNote ? `${member.brand} • ${member.specNote}` : `${member.brand} • ${formatWeight(member.weightGrams)}`,
         specNote: member.specNote,
         image: resolveGearImageUrl(member.image),
+        gallery: resolveGearGallery(member),
         status: matchingLoadouts.length > 0 ? 'PACKED' : '',
         weight: formatWeight(member.weightGrams),
         weightGrams: member.weightGrams,
@@ -845,11 +870,14 @@ export function convertGearItemsToCategories(
     const matchingLoadouts = getMatchingLoadoutsForItem(item, loadouts, gearSets)
     pushToCategory(catName, {
       id: itemId,
+      slug: item.slug,
       name: item.name,
       brand: item.brand,
+      itemType: item.itemType,
       spec: item.specNote ? `${item.brand} • ${item.specNote}` : `${item.brand} • ${formatWeight(item.weightGrams)}`,
       specNote: item.specNote,
       image: resolveGearImageUrl(item.image),
+      gallery: resolveGearGallery(item),
       status: matchingLoadouts.length > 0 ? 'PACKED' : '',
       weight: formatWeight(item.weightGrams),
       weightGrams: item.weightGrams,
@@ -1041,11 +1069,14 @@ export function convertLoadoutToKit(
       const seasons = mEntry.seasons || seasonalInfo?.seasons
       trackedMemberViews.push({
         id: String(mItem.id),
+        slug: mItem.slug,
         name: mItem.name,
         brand: mItem.brand,
+        itemType: mItem.itemType,
         spec: mItem.specNote || `${mItem.brand} • ${formatWeight(mItem.weightGrams)}`,
         specNote: mItem.specNote,
         image: resolveGearImageUrl(mItem.image),
+        gallery: resolveGearGallery(mItem),
         status: (mEntry.status || 'packed').toUpperCase() as GearSetMemberView['status'],
         weight: formatWeight(mItem.weightGrams),
         weightGrams: mItem.weightGrams,
@@ -1066,11 +1097,14 @@ export function convertLoadoutToKit(
       const matchingReviews = getMatchingReviewsForItem(mItem, reviews)
       trackedMemberViews.push({
         id: String(mItem.id),
+        slug: mItem.slug,
         name: mItem.name,
         brand: mItem.brand,
+        itemType: mItem.itemType,
         spec: mItem.specNote || `${mItem.brand} • ${formatWeight(mItem.weightGrams)}`,
         specNote: mItem.specNote,
         image: resolveGearImageUrl(mItem.image),
+        gallery: resolveGearGallery(mItem),
         status: (mEntry.status || 'packed').toUpperCase() as GearSetMemberView['status'],
         weight: formatWeight(mItem.weightGrams),
         weightGrams: mItem.weightGrams,
@@ -1132,11 +1166,14 @@ export function convertLoadoutToKit(
       const matchingReviews = getMatchingReviewsForItem(item, reviews)
       pushToCategory(catName, {
         id: itemId,
+        slug: item.slug,
         name: item.name,
         brand: item.brand,
+        itemType: item.itemType,
         spec: item.specNote || `${item.brand} • ${formatWeight(item.weightGrams)}`,
         specNote: item.specNote,
         image: resolveGearImageUrl(item.image),
+        gallery: resolveGearGallery(item),
         status: (entry.status || 'packed').toUpperCase() as LoadoutCategoryItem['status'],
         weight: formatWeight(item.weightGrams),
         weightGrams: item.weightGrams,

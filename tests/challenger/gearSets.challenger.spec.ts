@@ -403,7 +403,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
   })
 
   it('compiles pages/gear.vue with @vue/compiler-sfc and renders collapsed & expanded accordion DOM for Locker and Field Loadouts', async () => {
-    const gearVuePath = resolve(__dirname, '../../pages/gear.vue')
+    const gearVuePath = resolve(__dirname, '../../pages/gear/index.vue')
     const source = readFileSync(gearVuePath, 'utf-8')
     const { descriptor, errors } = parse(source, { filename: 'gear.vue' })
     expect(errors).toEqual([])
@@ -481,6 +481,9 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
       computeLockerSummary: compSummary,
       getCategoryUnderlyingItemCount,
       getSetBadgeLabel: badgeLabel,
+      getGearItemSubtitle,
+      getCompactSetSubtitle,
+      getGearItemProductPath,
       getSetSectionLabel: sectionLabel,
       GEAR_SET_SEASON_FILTERS,
       getSetConfiguredWeightFormatted,
@@ -589,6 +592,9 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
           copyLoadoutManifest: () => {},
           getCategoryUnderlyingItemCount,
           getSetBadgeLabel: badgeLabel,
+          getGearItemSubtitle,
+          getCompactSetSubtitle,
+          getGearItemProductPath,
           getSetSectionLabel: sectionLabel
         }
       },
@@ -598,7 +604,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     // 1. Locker collapsed by default: Cooking Set row rendered, member list NOT rendered, no standalone pot/burner/stand
     const collapsedLockerHtml = await renderToString(createSSRApp(TestGearHarness))
     expect(collapsedLockerHtml).toContain('Cooking Set')
-    expect(collapsedLockerHtml).toContain('SET • 3 ITEMS')
+    expect(collapsedLockerHtml).toContain('Set - 3 items')
     expect(collapsedLockerHtml).toContain('aria-expanded="false"')
     expect(collapsedLockerHtml).toContain('aria-controls="locker-drawer-set-1"')
     expect(collapsedLockerHtml).not.toContain('set-members-list')
@@ -624,7 +630,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     gearSubMode.value = 'loadouts'
     const collapsedLoadoutHtml = await renderToString(createSSRApp(TestGearHarness))
     expect(collapsedLoadoutHtml).toContain('Cooking Set')
-    expect(collapsedLoadoutHtml).toContain('SET • 2/3 ITEMS')
+    expect(collapsedLoadoutHtml).toContain('Set - 2/3 items')
     expect(collapsedLoadoutHtml).toContain('MIXED')
     expect(collapsedLoadoutHtml).toContain('aria-expanded="false"')
     expect(collapsedLoadoutHtml).not.toContain('PACKED FROM SET (2 OF 3)')
@@ -642,7 +648,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     const { createSSRApp, defineComponent, h, ref } = await import('vue')
     const { renderToString } = await import('vue/server-renderer')
 
-    const gearVuePath = resolve(__dirname, '../../pages/gear.vue')
+    const gearVuePath = resolve(__dirname, '../../pages/gear/index.vue')
     const source = readFileSync(gearVuePath, 'utf-8')
     const { descriptor, errors } = parse(source, { filename: 'gear.vue' })
     expect(errors).toEqual([])
@@ -717,6 +723,9 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
       computeLockerSummary: compSummary,
       getCategoryUnderlyingItemCount,
       getSetBadgeLabel: badgeLabel,
+      getGearItemSubtitle,
+      getCompactSetSubtitle,
+      getGearItemProductPath,
       getSetSectionLabel: sectionLabel,
       GEAR_SET_SEASON_FILTERS,
       getSetConfiguredWeightFormatted,
@@ -806,6 +815,9 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
           copyLoadoutManifest: () => {},
           getCategoryUnderlyingItemCount,
           getSetBadgeLabel: badgeLabel,
+          getGearItemSubtitle,
+          getCompactSetSubtitle,
+          getGearItemProductPath,
           getSetSectionLabel: sectionLabel
         }
       },
