@@ -13,6 +13,7 @@ const ALLOWED_COLLECTIONS = new Set([
   'nitf_locations',
   'nitf_dispatches',
   'nitf_gear_items',
+  'nitf_gear_sets',
   'nitf_gear_reviews',
   'nitf_loadouts',
   'nitf_media'

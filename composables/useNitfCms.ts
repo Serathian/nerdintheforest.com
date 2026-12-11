@@ -1058,8 +1058,8 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
 
   async function fetchGearSets(): Promise<{ docs: GearSet[] }> {
     try {
-      const base = getApiBase()
-      const data = await fetchFromCms<{ docs: any[] }>('/nitf_gear_sets?depth=2&limit=100', base)
+      const base = getResolvedApiBase()
+      const data = await fetchFromCms<{ docs: any[] }>('/nitf_gear_sets?depth=2&limit=100', base, getCapturedCookieArg())
       if (data && Array.isArray(data.docs)) {
         gearSets.value = data.docs.map(doc => transformCmsGearSet(doc, gearItems.value))
         if (rawLoadoutDocs.length > 0) {
