@@ -202,6 +202,32 @@ describe('Nitro Field Pass & CMS BFF Server Routes', () => {
       expect(Buffer.isBuffer(binRes)).toBe(true)
       expect(Array.from(binRes as Buffer)).toEqual([1, 2, 3])
     })
+
+    it('proxies GET /api/cms/nitf_gear_sets to internal CMS without forcing private no-store when unauthenticated', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ docs: [{ id: 7, name: 'Bathroom Kit' }] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' }
+        })
+      )
+      vi.stubGlobal('fetch', fetchMock)
+
+      const event = makeEvent({
+        method: 'GET',
+        url: '/api/cms/nitf_gear_sets?depth=2&limit=100',
+        params: { path: 'nitf_gear_sets' }
+      })
+      const res = await cmsProxyHandler(event)
+      expect(res).toEqual({ docs: [{ id: 7, name: 'Bathroom Kit' }] })
+      expect(fetchMock).toHaveBeenCalledWith(
+        'http://cms.internal:3000/api/nitf_gear_sets?depth=2&limit=100',
+        expect.objectContaining({
+          method: 'GET',
+          headers: expect.not.objectContaining({ 'x-field-pass-session': expect.anything() })
+        })
+      )
+      expect(event.node.res.getHeader('cache-control')).toBeUndefined()
+    })
   })
 
   describe('Checkout & Checkout-Complete Flow', () => {

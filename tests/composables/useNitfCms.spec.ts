@@ -559,5 +559,68 @@ describe('useNitfCms Composable & Data Transformers', () => {
       expect(req.headers).toEqual({ 'x-field-pass-session': 'v1.ssr-token.sig' })
     }
   })
+
+  it('preserves SSR cmsApiInternal and session cookie in fetchGearSets() after await fetchGearItems()', async () => {
+    vi.stubGlobal('window', undefined)
+
+    let contextLost = false
+    vi.stubGlobal('useRequestHeaders', () => {
+      if (contextLost) {
+        throw new Error('Nuxt instance is unavailable after await')
+      }
+      return { cookie: 'nitf_field_pass=v1.ssr-token.sig' }
+    })
+
+    vi.stubGlobal('useRuntimeConfig', () => {
+      if (contextLost) {
+        throw new Error('Nuxt instance is unavailable after await')
+      }
+      return {
+        cmsApiInternal: 'http://internal-cms:3000/api',
+        public: { cmsApiBase: '/api/cms' }
+      }
+    })
+
+    const recordedRequests: Array<{ url: string; headers?: Record<string, string> }> = []
+    const fetchMock = vi.fn().mockImplementation(async (url: string, init?: { headers?: Record<string, string> }) => {
+      recordedRequests.push({ url, headers: init?.headers })
+      if (url.includes('/nitf_gear_items')) {
+        contextLost = true
+        return {
+          ok: true,
+          json: async () => ({
+            docs: [{ id: 56, name: 'Premium Narrow Trowel', brand: 'Fiskars', category: 'hygiene_repair', weight_grams: 110 }]
+          })
+        }
+      }
+      if (url.includes('/nitf_gear_sets')) {
+        return {
+          ok: true,
+          json: async () => ({
+            docs: [{
+              id: 7,
+              slug: 'bathroom-kit',
+              name: 'Bathroom Kit',
+              category: 'hygiene_repair',
+              items: [56],
+              extra_items: []
+            }]
+          })
+        }
+      }
+      return { ok: true, json: async () => ({ docs: [] }) }
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { fetchGear, gearSets } = useNitfCms()
+    await fetchGear()
+
+    const gearSetReq = recordedRequests.find(r => r.url.includes('/nitf_gear_sets'))
+    expect(gearSetReq).toBeDefined()
+    expect(gearSetReq?.url).toBe('http://internal-cms:3000/api/nitf_gear_sets?depth=2&limit=100')
+    expect(gearSetReq?.headers).toEqual({ 'x-field-pass-session': 'v1.ssr-token.sig' })
+    expect(gearSets.value).toHaveLength(1)
+    expect(gearSets.value[0].name).toBe('Bathroom Kit')
+  })
 })
 
