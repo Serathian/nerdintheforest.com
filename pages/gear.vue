@@ -911,19 +911,6 @@ async function copyLoadoutManifest() {
                         </div>
                         <div v-if="!item.isSet && item.brand" class="item-brand font-mono">{{ item.brand }}</div>
                       </div>
-
-                      <div class="item-side">
-                        <div class="item-weight font-mono">
-                          {{ item.isSet && item.hasSeasonalItems ? getSetConfiguredWeightFormatted(item, getSetSeasonSelection(item.id)) : item.weight }}
-                        </div>
-
-                        <span
-                          :class="['material-symbols-outlined row-expand-chevron', { rotated: isItemLoadoutsExpanded(item.id) }]"
-                          aria-hidden="true"
-                        >
-                          expand_more
-                        </span>
-                      </div>
                     </button>
 
                     <button
@@ -936,6 +923,19 @@ async function copyLoadoutManifest() {
                       <span class="material-symbols-outlined text-[13px]" aria-hidden="true">menu_book</span>
                       <span>{{ getInsightsForItem(item).length > 1 ? `READ ${getInsightsForItem(item).length} REVIEWS` : 'READ REVIEW' }}</span>
                     </button>
+
+                    <div class="item-side">
+                      <div class="item-weight font-mono">
+                        {{ item.isSet && item.hasSeasonalItems ? getSetConfiguredWeightFormatted(item, getSetSeasonSelection(item.id)) : item.weight }}
+                      </div>
+
+                      <span
+                        :class="['material-symbols-outlined row-expand-chevron', { rotated: isItemLoadoutsExpanded(item.id) }]"
+                        aria-hidden="true"
+                      >
+                        expand_more
+                      </span>
+                    </div>
                   </div>
 
                   <!-- Progressive Disclosure: Expanded Field Notes, Set Members, Loadout Links & Reviews -->
@@ -1428,19 +1428,6 @@ async function copyLoadoutManifest() {
                         </div>
                         <div v-if="!item.isSet && item.brand" class="item-brand font-mono">{{ item.brand }}</div>
                       </div>
-
-                      <div class="item-side">
-                        <div class="item-weight font-mono">
-                          {{ item.weight }}
-                        </div>
-
-                        <span
-                          :class="['material-symbols-outlined row-expand-chevron', { rotated: isItemLoadoutsExpanded(`kit-${activeLoadout.id}-${item.id}`) }]"
-                          aria-hidden="true"
-                        >
-                          expand_more
-                        </span>
-                      </div>
                     </button>
 
                     <button
@@ -1453,6 +1440,19 @@ async function copyLoadoutManifest() {
                       <span class="material-symbols-outlined text-[13px]" aria-hidden="true">menu_book</span>
                       <span>{{ getInsightsForItem(item).length > 1 ? `READ ${getInsightsForItem(item).length} REVIEWS` : 'READ REVIEW' }}</span>
                     </button>
+
+                    <div class="item-side">
+                      <div class="item-weight font-mono">
+                        {{ item.weight }}
+                      </div>
+
+                      <span
+                        :class="['material-symbols-outlined row-expand-chevron', { rotated: isItemLoadoutsExpanded(`kit-${activeLoadout.id}-${item.id}`) }]"
+                        aria-hidden="true"
+                      >
+                        expand_more
+                      </span>
+                    </div>
                   </div>
 
                   <!-- Progressive Disclosure: Note, Set Members, Review Pills, & Locker Link -->
@@ -2820,6 +2820,7 @@ async function copyLoadoutManifest() {
 }
 
 .gear-row-main {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2833,7 +2834,6 @@ async function copyLoadoutManifest() {
   min-height: 36px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   padding: 0;
   margin: 0;
@@ -2843,6 +2843,13 @@ async function copyLoadoutManifest() {
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.gear-row-trigger::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
 }
 
 .gear-row-trigger:focus-visible {
@@ -2919,6 +2926,10 @@ async function copyLoadoutManifest() {
 }
 
 .review-quick-btn {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -2950,8 +2961,19 @@ async function copyLoadoutManifest() {
   border: 1px solid rgba(27, 46, 36, 0.22);
   padding: 4px 8px;
   border-radius: 4px;
-  min-width: 54px;
+  min-width: 68px;
   text-align: center;
+}
+
+@media (max-width: 480px) {
+  .review-quick-btn {
+    padding: 0 6px;
+    font-size: 9px;
+  }
+
+  .item-weight {
+    min-width: 60px;
+  }
 }
 
 .row-expand-chevron {

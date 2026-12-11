@@ -341,6 +341,16 @@ describe('Gear Page Accordion UI Contracts (pages/gear.vue)', () => {
     expect(gearVueSource).toContain('class="item-drawer-image"')
     expect(gearVueSource).toContain('loading="lazy"')
     expect(gearVueSource).toContain('v-if="member.spec" class="set-member-spec font-mono"')
+
+    // READ REVIEW button sits to the left of .item-side so weights stay aligned in one column
+    const rowMainBlocks = gearVueSource.split('<div class="gear-row-main">').slice(1)
+    expect(rowMainBlocks).toHaveLength(2)
+    for (const block of rowMainBlocks) {
+      const reviewIdx = block.indexOf('class="review-quick-btn font-mono"')
+      const sideIdx = block.indexOf('class="item-side"')
+      expect(reviewIdx).toBeGreaterThan(-1)
+      expect(sideIdx).toBeGreaterThan(reviewIdx)
+    }
   })
 
   it('guards set-level review triggers and keeps MY GEAR badge equal to gearItems.length', () => {
