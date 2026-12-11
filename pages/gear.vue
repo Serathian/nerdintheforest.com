@@ -869,6 +869,16 @@ async function copyLoadoutManifest() {
                       :aria-controls="`locker-drawer-${item.id}`"
                       @click="toggleItemLoadouts(item.id)"
                     >
+                      <img
+                        v-if="item.image"
+                        :src="item.image"
+                        :alt="item.name"
+                        class="item-row-thumb"
+                        width="36"
+                        height="36"
+                        loading="lazy"
+                        decoding="async"
+                      />
                       <div class="item-primary">
                         <div class="item-name-row">
                           <span
@@ -899,7 +909,7 @@ async function copyLoadoutManifest() {
                             IN {{ item.loadouts.length }} {{ item.loadouts.length === 1 ? 'KIT' : 'KITS' }}
                           </span>
                         </div>
-                        <div class="item-spec font-mono">{{ item.spec }}</div>
+                        <div v-if="!item.isSet && item.brand" class="item-brand font-mono">{{ item.brand }}</div>
                       </div>
 
                       <div class="item-side">
@@ -936,9 +946,32 @@ async function copyLoadoutManifest() {
                     :aria-labelledby="`locker-trigger-${item.id}`"
                     class="item-expanded-drawer"
                   >
-                    <p v-if="item.note" class="item-note font-serif">
-                      {{ item.note }}
-                    </p>
+                    <div
+                      v-if="item.image || (item.isSet ? item.specNote : (item.specNote || item.spec)) || item.note"
+                      :class="['item-drawer-overview', { 'has-media': Boolean(item.image) }]"
+                    >
+                      <img
+                        v-if="item.image"
+                        :src="item.image"
+                        :alt="item.name"
+                        class="item-drawer-image"
+                        width="88"
+                        height="88"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                      <div class="item-drawer-details">
+                        <p
+                          v-if="item.isSet ? item.specNote : (item.specNote || item.spec)"
+                          class="item-drawer-spec font-mono"
+                        >
+                          {{ item.isSet ? item.specNote : (item.specNote || item.spec) }}
+                        </p>
+                        <p v-if="item.note" class="item-note font-serif">
+                          {{ item.note }}
+                        </p>
+                      </div>
+                    </div>
 
                     <template v-if="item.isSet && item.members?.length">
                       <template
@@ -982,6 +1015,16 @@ async function copyLoadoutManifest() {
                               ]"
                             >
                               <div class="set-member-main">
+                                <img
+                                  v-if="member.image"
+                                  :src="member.image"
+                                  :alt="member.name"
+                                  class="set-member-thumb"
+                                  width="36"
+                                  height="36"
+                                  loading="lazy"
+                                  decoding="async"
+                                />
                                 <div class="set-member-info">
                                   <div class="set-member-name-row">
                                     <span class="set-member-name font-serif">{{ member.name }}</span>
@@ -994,7 +1037,7 @@ async function copyLoadoutManifest() {
                                       {{ formatMemberSeasonLabel(seasonKey) }}
                                     </span>
                                   </div>
-                                  <div class="set-member-spec font-mono">{{ member.spec }}</div>
+                                  <div v-if="member.spec" class="set-member-spec font-mono">{{ member.spec }}</div>
                                   <p v-if="member.note" class="set-member-note font-serif">{{ member.note }}</p>
                                 </div>
                                 <div class="set-member-weight font-mono">{{ member.weight }}</div>
@@ -1078,7 +1121,10 @@ async function copyLoadoutManifest() {
                       </div>
                     </template>
 
-                    <div v-else class="expanded-actions-row">
+                    <div
+                      v-else-if="(item.loadouts && item.loadouts.length > 0) || getInsightsForItem(item).length > 0 || resolveGearOutboundLink(item)"
+                      class="expanded-actions-row"
+                    >
                       <template v-if="item.loadouts && item.loadouts.length > 0">
                         <span class="expanded-meta-label font-mono">PACKED IN:</span>
                         <button
@@ -1095,6 +1141,19 @@ async function copyLoadoutManifest() {
                           <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_forward</span>
                         </button>
                       </template>
+
+                      <a
+                        v-if="resolveGearOutboundLink(item)"
+                        :href="resolveGearOutboundLink(item)?.url"
+                        :rel="resolveGearOutboundLink(item)?.rel"
+                        target="_blank"
+                        class="affiliate-link-pill font-mono"
+                      >
+                        <span class="material-symbols-outlined icon-xs" aria-hidden="true">shopping_bag</span>
+                        <span>{{ resolveGearOutboundLink(item)?.label }}</span>
+                        <span v-if="resolveGearOutboundLink(item)?.isAffiliate" class="affiliate-tag">AFFILIATE</span>
+                        <span class="material-symbols-outlined icon-xs" aria-hidden="true">open_in_new</span>
+                      </a>
 
                       <button
                         v-for="rev in getInsightsForItem(item)"
@@ -1321,6 +1380,16 @@ async function copyLoadoutManifest() {
                       :aria-controls="`kit-${activeLoadout.id}-drawer-${item.id}`"
                       @click="toggleItemLoadouts(`kit-${activeLoadout.id}-${item.id}`)"
                     >
+                      <img
+                        v-if="item.image"
+                        :src="item.image"
+                        :alt="item.name"
+                        class="item-row-thumb"
+                        width="36"
+                        height="36"
+                        loading="lazy"
+                        decoding="async"
+                      />
                       <div class="item-primary">
                         <div class="item-name-row">
                           <span
@@ -1357,7 +1426,7 @@ async function copyLoadoutManifest() {
                             {{ item.status }}
                           </span>
                         </div>
-                        <div class="item-spec font-mono">{{ item.spec }}</div>
+                        <div v-if="!item.isSet && item.brand" class="item-brand font-mono">{{ item.brand }}</div>
                       </div>
 
                       <div class="item-side">
@@ -1394,9 +1463,32 @@ async function copyLoadoutManifest() {
                     :aria-labelledby="`kit-${activeLoadout.id}-trigger-${item.id}`"
                     class="item-expanded-drawer"
                   >
-                    <p v-if="item.note" class="item-note font-serif">
-                      {{ item.note }}
-                    </p>
+                    <div
+                      v-if="item.image || (item.isSet ? item.specNote : (item.specNote || item.spec)) || item.note"
+                      :class="['item-drawer-overview', { 'has-media': Boolean(item.image) }]"
+                    >
+                      <img
+                        v-if="item.image"
+                        :src="item.image"
+                        :alt="item.name"
+                        class="item-drawer-image"
+                        width="88"
+                        height="88"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                      <div class="item-drawer-details">
+                        <p
+                          v-if="item.isSet ? item.specNote : (item.specNote || item.spec)"
+                          class="item-drawer-spec font-mono"
+                        >
+                          {{ item.isSet ? item.specNote : (item.specNote || item.spec) }}
+                        </p>
+                        <p v-if="item.note" class="item-note font-serif">
+                          {{ item.note }}
+                        </p>
+                      </div>
+                    </div>
 
                     <div v-if="item.isSet && item.members?.length" class="set-drawer-section">
                       <div class="set-drawer-label font-mono">
@@ -1410,6 +1502,16 @@ async function copyLoadoutManifest() {
                           class="set-member-row"
                         >
                           <div class="set-member-main">
+                            <img
+                              v-if="member.image"
+                              :src="member.image"
+                              :alt="member.name"
+                              class="set-member-thumb"
+                              width="36"
+                              height="36"
+                              loading="lazy"
+                              decoding="async"
+                            />
                             <div class="set-member-info">
                               <div class="set-member-name-row">
                                 <span class="set-member-name font-serif">{{ member.name }}</span>
@@ -1427,7 +1529,7 @@ async function copyLoadoutManifest() {
                                   {{ member.status }}
                                 </span>
                               </div>
-                              <div class="set-member-spec font-mono">{{ member.spec }}</div>
+                              <div v-if="member.spec" class="set-member-spec font-mono">{{ member.spec }}</div>
                               <p v-if="member.note" class="set-member-note font-serif">{{ member.note }}</p>
                             </div>
                             <div class="set-member-weight font-mono">{{ member.weight }}</div>
@@ -2687,7 +2789,7 @@ async function copyLoadoutManifest() {
 .gear-item-row {
   display: flex;
   flex-direction: column;
-  padding: 12px 16px;
+  padding: 11px 16px;
   border-bottom: 1px solid rgba(27, 46, 36, 0.12);
   background-color: #ffffff;
   transition: background-color 0.15s ease, box-shadow 0.15s ease;
@@ -2728,10 +2830,11 @@ async function copyLoadoutManifest() {
 .gear-row-trigger {
   flex: 1 1 auto;
   min-width: 0;
+  min-height: 36px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
   padding: 0;
   margin: 0;
   border: none;
@@ -2790,10 +2893,22 @@ async function copyLoadoutManifest() {
   line-height: 1.25;
 }
 
-.item-spec {
-  font-size: 11px;
-  color: #46534b;
-  line-height: 1.35;
+.item-row-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(27, 46, 36, 0.16);
+  background-color: #f4eee1;
+}
+
+.item-brand {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #526056;
+  line-height: 1.25;
 }
 
 .item-side {
@@ -2868,6 +2983,44 @@ async function copyLoadoutManifest() {
   flex-direction: column;
   gap: 12px;
   cursor: default;
+}
+
+.item-drawer-overview {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.item-drawer-image {
+  width: 88px;
+  height: 88px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(27, 46, 36, 0.18);
+  background-color: #f4eee1;
+}
+
+@media (max-width: 480px) {
+  .item-drawer-image {
+    width: 68px;
+    height: 68px;
+  }
+}
+
+.item-drawer-details {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.item-drawer-spec {
+  font-size: 11.5px;
+  color: #3d4a42;
+  line-height: 1.5;
+  margin: 0;
 }
 
 .item-note {
@@ -3169,6 +3322,17 @@ async function copyLoadoutManifest() {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
+}
+
+.set-member-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 5px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(27, 46, 36, 0.16);
+  background-color: #ffffff;
+  margin-top: 1px;
 }
 
 .set-member-info {

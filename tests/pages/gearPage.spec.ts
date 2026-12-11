@@ -275,6 +275,32 @@ describe('Gear Ledger UI Helpers (utils/gearLedger.ts)', () => {
     expect(markdown).toContain('  - Primus Folding Gas Stand (40g) — Tri-leg Stabilizer')
     expect(markdown).toContain('- [PACKED] Akto 1P Tent (1.7 kg) — Kerlon 1200')
     expect(markdown).toContain('- [ESSENTIAL] Katadyn BeFree 1.0L (63g) — 0.1 Micron Hollow Fiber')
+
+    const setWithExtra: GearSet = {
+      id: 'extra-only',
+      slug: 'hygiene-kit',
+      name: 'Hygiene Kit',
+      category: 'hygiene_repair',
+      items: [],
+      extraItems: [{ id: 'tp', name: 'Toilet paper' }]
+    }
+    const extraKit = convertLoadoutToKit(
+      {
+        id: 'extra-ld',
+        slug: 'extra-ld',
+        title: 'Extra Loadout',
+        season: 'summer',
+        tempRange: '12°C',
+        items: [],
+        gearSets: [{ gearSet: setWithExtra, status: 'packed' }]
+      },
+      [],
+      [],
+      [setWithExtra]
+    )
+    const extraMd = formatLoadoutManifestMarkdown(extraKit)
+    expect(extraMd).toContain('  - Toilet paper (—)')
+    expect(extraMd).not.toContain('  - Toilet paper (—) —')
   })
 })
 
@@ -305,8 +331,16 @@ describe('Gear Page Accordion UI Contracts (pages/gear.vue)', () => {
     for (const block of triggerBlocks) {
       expect(block).not.toContain('review-quick-btn')
       expect(block).not.toContain('item-expanded-drawer')
+      expect(block).not.toContain('item.spec')
+      expect(block).not.toContain('item-spec')
       expect(block.match(/<button\b/g)).toHaveLength(1)
     }
+
+    // Details & optional images live inside the expanded drawer, and empty member specs are hidden
+    expect(gearVueSource).toContain('class="item-drawer-spec font-mono"')
+    expect(gearVueSource).toContain('class="item-drawer-image"')
+    expect(gearVueSource).toContain('loading="lazy"')
+    expect(gearVueSource).toContain('v-if="member.spec" class="set-member-spec font-mono"')
   })
 
   it('guards set-level review triggers and keeps MY GEAR badge equal to gearItems.length', () => {
