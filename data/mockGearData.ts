@@ -424,6 +424,8 @@ export interface GearSetMemberView {
   name: string
   brand?: string
   spec: string
+  specNote?: string
+  image?: string
   status: 'PACKED' | 'ESSENTIAL' | 'READY' | 'WORN' | 'CONSUMABLE' | ''
   weight: string
   weightGrams: number
@@ -446,6 +448,8 @@ export interface LoadoutCategoryItem {
   name: string
   brand?: string
   spec: string
+  specNote?: string
+  image?: string
   status: 'PACKED' | 'ESSENTIAL' | 'READY' | 'WORN' | 'CONSUMABLE' | ''
   weight: string
   weightGrams: number
@@ -509,6 +513,15 @@ function pickGearLinkFields(item: ModelGearItem) {
     merchantName: item.merchantName,
     isAffiliate: item.isAffiliate
   }
+}
+
+function resolveGearImageUrl(image: ModelGearItem['image'] | GearSet['image']): string | undefined {
+  const raw = typeof image === 'string' ? image.trim() : image?.url?.trim()
+  if (!raw) return undefined
+  if (raw.startsWith('/api/nitf_media/')) {
+    return `/api/cms${raw.slice('/api'.length)}`
+  }
+  return raw
 }
 
 export function getMatchingReviewsForItem(item: ModelGearItem, reviews: GearReview[] = []): GearReview[] {
@@ -606,7 +619,7 @@ function buildExtraMemberViews(
     return {
       id: `extra-${set.id}-${extra.id || idx}`,
       name: extra.name.trim(),
-      spec: 'Included accessory',
+      spec: '',
       status,
       weight: grams > 0 ? formatWeight(grams) : '—',
       weightGrams: grams,
@@ -738,6 +751,8 @@ export function convertGearItemsToCategories(
         name: member.name,
         brand: member.brand,
         spec: member.specNote ? `${member.brand} • ${member.specNote}` : `${member.brand} • ${formatWeight(member.weightGrams)}`,
+        specNote: member.specNote,
+        image: resolveGearImageUrl(member.image),
         status: matchingLoadouts.length > 0 ? 'PACKED' : '',
         weight: formatWeight(member.weightGrams),
         weightGrams: member.weightGrams,
@@ -786,6 +801,8 @@ export function convertGearItemsToCategories(
       hasSeasonalItems,
       name: set.name,
       spec: set.specNote || `${memberViews.length}-piece kit • ${memberViews.map(m => m.name).join(', ')}`,
+      specNote: set.specNote,
+      image: resolveGearImageUrl(set.image),
       status: setLoadouts.length > 0 ? 'PACKED' : '',
       weight: formatWeight(totalWeightGrams),
       weightGrams: totalWeightGrams,
@@ -831,6 +848,8 @@ export function convertGearItemsToCategories(
       name: item.name,
       brand: item.brand,
       spec: item.specNote ? `${item.brand} • ${item.specNote}` : `${item.brand} • ${formatWeight(item.weightGrams)}`,
+      specNote: item.specNote,
+      image: resolveGearImageUrl(item.image),
       status: matchingLoadouts.length > 0 ? 'PACKED' : '',
       weight: formatWeight(item.weightGrams),
       weightGrams: item.weightGrams,
@@ -1025,6 +1044,8 @@ export function convertLoadoutToKit(
         name: mItem.name,
         brand: mItem.brand,
         spec: mItem.specNote || `${mItem.brand} • ${formatWeight(mItem.weightGrams)}`,
+        specNote: mItem.specNote,
+        image: resolveGearImageUrl(mItem.image),
         status: (mEntry.status || 'packed').toUpperCase() as GearSetMemberView['status'],
         weight: formatWeight(mItem.weightGrams),
         weightGrams: mItem.weightGrams,
@@ -1048,6 +1069,8 @@ export function convertLoadoutToKit(
         name: mItem.name,
         brand: mItem.brand,
         spec: mItem.specNote || `${mItem.brand} • ${formatWeight(mItem.weightGrams)}`,
+        specNote: mItem.specNote,
+        image: resolveGearImageUrl(mItem.image),
         status: (mEntry.status || 'packed').toUpperCase() as GearSetMemberView['status'],
         weight: formatWeight(mItem.weightGrams),
         weightGrams: mItem.weightGrams,
@@ -1086,6 +1109,8 @@ export function convertLoadoutToKit(
       ...(hasSeasonalItems ? { activeSeasonVariant: effectiveSeason } : {}),
       name: resolvedSet.name,
       spec: resolvedSet.specNote || `${memberViews.length}-piece kit • ${memberViews.map(m => m.name).join(', ')}`,
+      specNote: resolvedSet.specNote,
+      image: resolveGearImageUrl(resolvedSet.image),
       status: setStatus,
       hasMixedStatus,
       weight: formatWeight(carriedWeightGrams),
@@ -1110,6 +1135,8 @@ export function convertLoadoutToKit(
         name: item.name,
         brand: item.brand,
         spec: item.specNote || `${item.brand} • ${formatWeight(item.weightGrams)}`,
+        specNote: item.specNote,
+        image: resolveGearImageUrl(item.image),
         status: (entry.status || 'packed').toUpperCase() as LoadoutCategoryItem['status'],
         weight: formatWeight(item.weightGrams),
         weightGrams: item.weightGrams,
@@ -1117,7 +1144,8 @@ export function convertLoadoutToKit(
         category: catName,
         categoryKey: item.category,
         insightId: matchingReviews[0]?.id,
-        insightIds: matchingReviews.map(r => r.id)
+        insightIds: matchingReviews.map(r => r.id),
+        ...pickGearLinkFields(item)
       })
       return
     }

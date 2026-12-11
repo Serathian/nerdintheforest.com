@@ -405,6 +405,7 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
     expect(cookRow.weightGrams).toBe(111)
     expect(cookRow.members?.map(m => m.name)).toEqual(['Titanium Pot', 'BIC Mini Lighter'])
     expect(cookRow.members?.[1].isExtraItem).toBe(true)
+    expect(cookRow.members?.[1].spec).toBe('')
     expect(cookRow.members?.[1].weight).toBe('11g')
 
     const elecRow = lockerCats.find(c => c.name === 'ELECTRONICS')!.items[0]
@@ -539,6 +540,66 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
     expect(overrideSetRow.activeSeasonVariant).toBe('autumn')
     expect(overrideSetRow.members?.map(m => m.name)).toEqual(['Blackbird Hammock', 'SuperLight Tarp', 'Revolt Underquilt', 'Tree Straps'])
     expect(overrideSetRow.weightGrams).toBe(620 + 460 + 540 + 48)
+  })
+
+  it('propagates normalized image URLs and specNote onto items, sets, and set members', () => {
+    const imagedPot: GearItem = {
+      id: 'img-pot',
+      name: 'Toaks 750ml Pot',
+      brand: 'Toaks',
+      category: 'cook',
+      weightGrams: 110,
+      specNote: '750ml Titanium',
+      image: '/api/nitf_media/file/toaks-pot.jpg'
+    }
+    const imagedTent: GearItem = {
+      id: 'img-tent',
+      name: 'Akto 1P',
+      brand: 'Hilleberg',
+      category: 'shelter',
+      weightGrams: 1700,
+      specNote: 'Kerlon 1200',
+      image: { url: 'https://cdn.example.com/akto.jpg' }
+    }
+    const imagedSet: GearSet = {
+      id: 'img-set',
+      slug: 'imaged-cook-set',
+      name: 'Imaged Cook Set',
+      category: 'cook',
+      specNote: 'Compact titanium boiling kit',
+      image: '/api/nitf_media/file/cook-set.jpg',
+      items: [imagedPot]
+    }
+    const loadout: Loadout = {
+      id: 'img-loadout',
+      slug: 'img-loadout',
+      title: 'Imaged Loadout',
+      season: 'autumn',
+      tempRange: '0°C',
+      items: [{ item: imagedTent, status: 'packed' }],
+      gearSets: [{ gearSet: imagedSet, status: 'packed' }]
+    }
+
+    const lockerCats = convertGearItemsToCategories([imagedPot, imagedTent], [], [loadout], [imagedSet])
+    const lockerSet = lockerCats.find(c => c.name === 'COOK')!.items[0]
+    const lockerTent = lockerCats.find(c => c.name === 'SHELTER')!.items[0]
+
+    expect(lockerSet.image).toBe('/api/cms/nitf_media/file/cook-set.jpg')
+    expect(lockerSet.specNote).toBe('Compact titanium boiling kit')
+    expect(lockerSet.members?.[0].image).toBe('/api/cms/nitf_media/file/toaks-pot.jpg')
+    expect(lockerSet.members?.[0].specNote).toBe('750ml Titanium')
+    expect(lockerTent.image).toBe('https://cdn.example.com/akto.jpg')
+    expect(lockerTent.specNote).toBe('Kerlon 1200')
+
+    const kit = convertLoadoutToKit(loadout, [], [], [imagedSet])
+    const kitSet = kit.categories.find(c => c.name === 'COOK')!.items[0]
+    const kitTent = kit.categories.find(c => c.name === 'SHELTER')!.items[0]
+
+    expect(kitSet.image).toBe('/api/cms/nitf_media/file/cook-set.jpg')
+    expect(kitSet.specNote).toBe('Compact titanium boiling kit')
+    expect(kitSet.members?.[0].image).toBe('/api/cms/nitf_media/file/toaks-pot.jpg')
+    expect(kitTent.image).toBe('https://cdn.example.com/akto.jpg')
+    expect(kitTent.specNote).toBe('Kerlon 1200')
   })
 })
 

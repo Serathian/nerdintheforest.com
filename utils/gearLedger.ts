@@ -320,10 +320,10 @@ export function formatLoadoutManifestMarkdown(loadoutKit: LoadoutKit): string {
       if (item.isSet && item.members?.length) {
         lines.push(`- [${item.status}] ${item.name} (${item.weight} • ${item.members.length} items)`)
         for (const m of item.members) {
-          lines.push(`  - ${m.name} (${m.weight}) — ${m.spec}`)
+          lines.push(m.spec ? `  - ${m.name} (${m.weight}) — ${m.spec}` : `  - ${m.name} (${m.weight})`)
         }
       } else {
-        lines.push(`- [${item.status}] ${item.name} (${item.weight}) — ${item.spec}`)
+        lines.push(item.spec ? `- [${item.status}] ${item.name} (${item.weight}) — ${item.spec}` : `- [${item.status}] ${item.name} (${item.weight})`)
       }
     }
     lines.push('')
