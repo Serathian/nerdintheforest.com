@@ -15,6 +15,11 @@ import {
   getCategoryUnderlyingItemCount,
   findParentSetForGearItem,
   getSetBadgeLabel,
+  getGearItemSubtitle,
+  getCompactSetSubtitle,
+  getGearItemProductPath,
+  getTripsForGearItem,
+  resolveAllGearBuyLinks,
   getSetSectionLabel,
   formatLoadoutManifestMarkdown
 } from '../../utils/gearLedger'
@@ -302,15 +307,72 @@ describe('Gear Ledger UI Helpers (utils/gearLedger.ts)', () => {
     expect(extraMd).toContain('  - Toilet paper (—)')
     expect(extraMd).not.toContain('  - Toilet paper (—) —')
   })
+
+  it('formats compact item/set subtitles, product paths, trips carried on, and consolidated buy links', () => {
+    expect(getGearItemSubtitle({ brand: 'Helle', itemType: 'Knife', categoryKey: 'navigation_tools' })).toBe('Helle - Knife')
+    expect(getGearItemSubtitle({ brand: 'Helle', categoryKey: 'navigation_tools' })).toBe('Helle - Tools & Navigation')
+    expect(getGearItemProductPath({ id: '42', slug: 'helle-jegermester' })).toBe('/gear/helle-jegermester')
+    expect(getGearItemProductPath({ id: '42' })).toBe('/gear/42')
+
+    const fullKit = convertLoadoutToKit(autumnLoadout, [potReview], [], [cookingSet])
+    const fullSetEntry = fullKit.categories.find(c => c.name === 'COOK')!.items[0]
+    expect(getCompactSetSubtitle(fullSetEntry)).toBe('Set - 3 items')
+
+    const trips = getTripsForGearItem(
+      pot,
+      [autumnLoadout],
+      [cookingSet],
+      [
+        {
+          id: 'd1',
+          slug: 'autumn-ridge',
+          title: 'Autumn Ridge',
+          publishedAt: '2026-10-15T08:00:00.000Z',
+          status: 'published',
+          locations: [],
+          loadout: autumnLoadout,
+          excerpt: 'Carried cooking set',
+          content: 'Trip body'
+        },
+        {
+          id: 'd2',
+          slug: 'draft-trip',
+          title: 'Draft Trip',
+          publishedAt: '2026-11-01T08:00:00.000Z',
+          status: 'draft',
+          locations: [],
+          loadout: autumnLoadout,
+          excerpt: 'Draft',
+          content: 'Draft'
+        }
+      ]
+    )
+    expect(trips.map(t => t.slug)).toEqual(['autumn-ridge'])
+
+    const links = resolveAllGearBuyLinks({
+      buyLinks: [
+        { label: 'Varuste.net', url: 'https://varuste.net/toaks', isAffiliate: true },
+        { label: 'Bad JS', url: 'javascript:alert(1)', isAffiliate: false }
+      ],
+      productUrl: 'https://toaksoutdoor.com/pot-750'
+    })
+    expect(links).toHaveLength(2)
+    expect(links[0]).toMatchObject({ label: 'Varuste.net', isAffiliate: true, rel: 'sponsored noopener noreferrer' })
+    expect(links[1]).toMatchObject({ label: 'PRODUCT SPEC', isAffiliate: false, rel: 'noopener noreferrer' })
+  })
 })
 
-describe('Gear Page Accordion UI Contracts (pages/gear.vue)', () => {
+describe('Gear Page Accordion UI Contracts (pages/gear/index.vue & pages/gear/[slug].vue)', () => {
   const gearVueSource = readFileSync(
-    resolve(__dirname, '../../pages/gear.vue'),
+    resolve(__dirname, '../../pages/gear/index.vue'),
+    'utf-8'
+  )
+  const gearProductVueSource = readFileSync(
+    resolve(__dirname, '../../pages/gear/[slug].vue'),
     'utf-8'
   )
 
-  it('uses native accessible accordion triggers without nested buttons and sibling region drawers', () => {
+  it('uses native accessible accordion triggers without nested buttons and renders compact rows with icon badges', () => {
     expect(gearVueSource).toContain('class="gear-row-trigger"')
     expect(gearVueSource).toContain(':aria-expanded="isItemLoadoutsExpanded')
     expect(gearVueSource).toContain(':aria-controls="`locker-drawer-${item.id}`"')
@@ -319,7 +381,6 @@ describe('Gear Page Accordion UI Contracts (pages/gear.vue)', () => {
     expect(gearVueSource).toContain('class="set-member-row"')
     expect(gearVueSource).not.toContain('VIEW IN EQUIPMENT LOCKER')
 
-    // Ensure trigger button closes before review-quick-btn and expanded drawer (no nested <button>s)
     const triggerBlocks = gearVueSource
       .split('<button')
       .slice(1)
@@ -329,28 +390,29 @@ describe('Gear Page Accordion UI Contracts (pages/gear.vue)', () => {
 
     expect(triggerBlocks).toHaveLength(2)
     for (const block of triggerBlocks) {
-      expect(block).not.toContain('review-quick-btn')
       expect(block).not.toContain('item-expanded-drawer')
       expect(block).not.toContain('item.spec')
       expect(block).not.toContain('item-spec')
+      expect(block).toContain('row-icon-badge packed')
+      expect(block).toContain('row-icon-badge reviewed')
+      expect(block).toContain('getGearItemSubtitle(item)')
+      expect(block).toContain('getCompactSetSubtitle(item)')
       expect(block.match(/<button\b/g)).toHaveLength(1)
     }
 
-    // Details & optional images live inside the expanded drawer, and empty member specs are hidden
-    expect(gearVueSource).toContain('class="item-drawer-spec font-mono"')
+    // Expanded standalone drawer holds optional large image + Product Page link; empty member specs stay hidden
     expect(gearVueSource).toContain('class="item-drawer-image"')
+    expect(gearVueSource).toContain('class="product-page-btn font-mono"')
+    expect(gearVueSource).toContain('getGearItemProductPath(item)')
     expect(gearVueSource).toContain('loading="lazy"')
     expect(gearVueSource).toContain('v-if="member.spec" class="set-member-spec font-mono"')
 
-    // READ REVIEW button sits to the left of .item-side so weights stay aligned in one column
-    const rowMainBlocks = gearVueSource.split('<div class="gear-row-main">').slice(1)
-    expect(rowMainBlocks).toHaveLength(2)
-    for (const block of rowMainBlocks) {
-      const reviewIdx = block.indexOf('class="review-quick-btn font-mono"')
-      const sideIdx = block.indexOf('class="item-side"')
-      expect(reviewIdx).toBeGreaterThan(-1)
-      expect(sideIdx).toBeGreaterThan(reviewIdx)
-    }
+    // Dedicated product page renders trips, kits, reviews, gallery, and where-to-buy sections
+    expect(gearProductVueSource).toContain('TRIPS CARRIED ON')
+    expect(gearProductVueSource).toContain('PACKED IN KITS')
+    expect(gearProductVueSource).toContain('WHERE TO BUY')
+    expect(gearProductVueSource).toContain('FIELD REVIEWS')
+    expect(gearProductVueSource).toContain('product-thumb-strip')
   })
 
   it('guards set-level review triggers and keeps MY GEAR badge equal to gearItems.length', () => {

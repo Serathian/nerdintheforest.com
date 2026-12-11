@@ -290,7 +290,8 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
     it('keeps ethos.vue, gear.vue, mockGearData.ts, and MapCanvas.vue completely open without Field Pass gating, and keeps ledger.vue open with zero-leak teaser cards', () => {
       for (const freeFile of [
         'pages/ethos.vue',
-        'pages/gear.vue',
+        'pages/gear/index.vue',
+        'pages/gear/[slug].vue',
         'data/mockGearData.ts',
         'components/atoms/MapCanvas.vue'
       ]) {
@@ -311,7 +312,7 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
       const mockGearSrc = loadSource('data/mockGearData.ts')
       expect(mockGearSrc).toContain('customNote')
       expect(mockGearSrc).toContain('tempRange')
-      const gearSrc = loadSource('pages/gear.vue')
+      const gearSrc = loadSource('pages/gear/index.vue')
       expect(gearSrc).toContain('tempRange')
       expect(gearSrc).toContain('loadoutKits')
     })

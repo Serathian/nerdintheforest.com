@@ -1,5 +1,27 @@
-import type { GearSetMemberView, LoadoutCategory, LoadoutCategoryItem, LoadoutKit } from '../data/mockGearData'
-import { formatWeight } from './formatters'
+import {
+  getMatchingLoadoutsForItem,
+  type GearItem,
+  type GearSet,
+  type GearSetMemberView,
+  type Loadout,
+  type LoadoutCategory,
+  type LoadoutCategoryItem,
+  type LoadoutKit
+} from '../data/mockGearData'
+import type { Dispatch } from '../types/models'
+import { formatWeight, resolveGearOutboundLink } from './formatters'
+
+export const HUMAN_GEAR_CATEGORY_LABELS: Record<string, string> = {
+  shelter: 'Shelter',
+  sleep: 'Sleep',
+  cook: 'Cookware',
+  water: 'Water',
+  pack: 'Pack',
+  apparel: 'Apparel',
+  navigation_tools: 'Tools & Navigation',
+  electronics: 'Electronics',
+  hygiene_repair: 'Hygiene & Repair'
+}
 
 export const LOCKER_CATEGORY_KEYWORDS: Record<string, string[]> = {
   SHELTER: ['tent', 'tents', 'shelter', 'bivy', 'tarp', 'stake', 'peg', 'poles', 'footprint'],
@@ -54,6 +76,7 @@ export function filterLockerCategories(
         const memberTokens = (entry.members || []).flatMap(m => [
           m.name,
           m.brand,
+          m.itemType,
           m.spec,
           m.note,
           m.category,
@@ -66,6 +89,7 @@ export function filterLockerCategories(
         const searchableText = [
           entry.name,
           entry.brand,
+          entry.itemType,
           entry.spec,
           entry.note,
           entry.status,
@@ -164,6 +188,141 @@ export function getSetBadgeLabel(item: LoadoutCategoryItem): string {
     return `SET • ${packedCount}/${totalCount} ITEMS`
   }
   return `SET • ${packedCount} ${packedCount === 1 ? 'ITEM' : 'ITEMS'}`
+}
+
+/**
+ * Formats the compact subtitle shown under a collapsed gear item row:
+ * e.g. "Helle - Knife" (or "Helle - Tools & Navigation" when itemType is unset).
+ */
+export function getGearItemSubtitle(item: {
+  brand?: string
+  itemType?: string
+  categoryKey?: string
+  category?: string
+}): string {
+  const brand = (item.brand || '').trim()
+  const typeLabel =
+    (item.itemType || '').trim() ||
+    (item.categoryKey ? HUMAN_GEAR_CATEGORY_LABELS[item.categoryKey] : '') ||
+    ''
+  return [brand, typeLabel].filter(Boolean).join(' - ')
+}
+
+/**
+ * Formats the compact subtitle badge shown under a collapsed gear set row:
+ * e.g. "Set - 4 items" or "Set - 2/4 items".
+ */
+export function getCompactSetSubtitle(item: LoadoutCategoryItem): string {
+  if (!item.isSet || !item.members) return ''
+  const packedCount = item.members.length
+  const totalCount = item.totalSetItemsCount ?? packedCount
+  if (totalCount > packedCount) {
+    return `Set - ${packedCount}/${totalCount} items`
+  }
+  return `Set - ${packedCount} ${packedCount === 1 ? 'item' : 'items'}`
+}
+
+/**
+ * Builds the product page route path for a gear item, preferring its slug with ID fallback.
+ */
+export function getGearItemProductPath(item: { slug?: string; id: string | number }): string {
+  const key = (item.slug || '').trim() || String(item.id)
+  return `/gear/${encodeURIComponent(key)}`
+}
+
+/**
+ * Derives published field trips (dispatches) where this gear item was carried via a linked loadout or gear set.
+ */
+export function getTripsForGearItem(
+  item: GearItem,
+  loadouts: Loadout[] = [],
+  gearSets: GearSet[] = [],
+  dispatches: Dispatch[] = []
+): Dispatch[] {
+  const matchingLoadouts = getMatchingLoadoutsForItem(item, loadouts, gearSets)
+  if (matchingLoadouts.length === 0) return []
+
+  const loadoutKeys = new Set<string>()
+  for (const ref of matchingLoadouts) {
+    if (ref.id) loadoutKeys.add(String(ref.id))
+    if (ref.slug) loadoutKeys.add(ref.slug)
+  }
+  for (const ld of loadouts) {
+    if (loadoutKeys.has(String(ld.id)) || (ld.slug && loadoutKeys.has(ld.slug))) {
+      loadoutKeys.add(String(ld.id))
+      if (ld.slug) loadoutKeys.add(ld.slug)
+    }
+  }
+
+  const seenSlugs = new Set<string>()
+  const matched: Dispatch[] = []
+  for (const d of dispatches) {
+    if (!d || d.status !== 'published' || !d.loadout) continue
+    const refs: string[] = []
+    if (typeof d.loadout === 'object' && d.loadout !== null) {
+      if (d.loadout.id != null) refs.push(String(d.loadout.id))
+      if (d.loadout.slug) refs.push(d.loadout.slug)
+    } else {
+      refs.push(String(d.loadout))
+    }
+    if (!refs.some(r => loadoutKeys.has(r))) continue
+    const key = d.slug || String(d.id)
+    if (seenSlugs.has(key)) continue
+    seenSlugs.add(key)
+    matched.push(d)
+  }
+
+  return matched.sort((a, b) => {
+    const aTime = Date.parse(a.startDate || a.publishedAt || '') || 0
+    const bTime = Date.parse(b.startDate || b.publishedAt || '') || 0
+    return bTime - aTime
+  })
+}
+
+/**
+ * Resolves all safe http(s) purchase/affiliate links for a gear item's Product Page,
+ * combining structured buyLinks with the legacy affiliateUrl/productUrl fields.
+ */
+export function resolveAllGearBuyLinks(item: {
+  buyLinks?: Array<{ label: string; url: string; isAffiliate?: boolean }>
+  affiliateUrl?: string
+  productUrl?: string
+  merchantName?: string
+  isAffiliate?: boolean
+}): Array<{ label: string; url: string; isAffiliate: boolean; rel: string }> {
+  const out: Array<{ label: string; url: string; isAffiliate: boolean; rel: string }> = []
+  const seenUrls = new Set<string>()
+
+  const pushIfValid = (rawUrl: string, label: string, isAffiliate: boolean) => {
+    try {
+      const parsed = new URL(rawUrl.trim())
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return
+      const href = parsed.toString()
+      if (seenUrls.has(href)) return
+      seenUrls.add(href)
+      out.push({
+        label: label.trim() || 'View Product',
+        url: href,
+        isAffiliate,
+        rel: isAffiliate ? 'sponsored noopener noreferrer' : 'noopener noreferrer'
+      })
+    } catch {
+      // Ignore invalid URLs
+    }
+  }
+
+  for (const link of item.buyLinks || []) {
+    if (link?.url) {
+      pushIfValid(link.url, link.label || 'View Product', Boolean(link.isAffiliate))
+    }
+  }
+
+  const legacy = resolveGearOutboundLink(item)
+  if (legacy) {
+    pushIfValid(legacy.url, legacy.label, legacy.isAffiliate)
+  }
+
+  return out
 }
 
 /**
