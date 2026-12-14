@@ -425,7 +425,8 @@ export interface GearSetMemberView {
   slug?: string
   name: string
   brand?: string
-  itemType?: string
+  gearType?: string
+  gearTypeSlug?: string
   spec: string
   specNote?: string
   image?: string
@@ -453,7 +454,8 @@ export interface LoadoutCategoryItem {
   slug?: string
   name: string
   brand?: string
-  itemType?: string
+  gearType?: string
+  gearTypeSlug?: string
   spec: string
   specNote?: string
   image?: string
@@ -773,7 +775,8 @@ export function convertGearItemsToCategories(
         slug: member.slug,
         name: member.name,
         brand: member.brand,
-        itemType: member.itemType,
+        gearType: member.gearType?.name,
+        gearTypeSlug: member.gearType?.slug,
         spec: member.specNote ? `${member.brand} • ${member.specNote}` : `${member.brand} • ${formatWeight(member.weightGrams)}`,
         specNote: member.specNote,
         image: resolveGearImageUrl(member.image),
@@ -873,7 +876,8 @@ export function convertGearItemsToCategories(
       slug: item.slug,
       name: item.name,
       brand: item.brand,
-      itemType: item.itemType,
+      gearType: item.gearType?.name,
+      gearTypeSlug: item.gearType?.slug,
       spec: item.specNote ? `${item.brand} • ${item.specNote}` : `${item.brand} • ${formatWeight(item.weightGrams)}`,
       specNote: item.specNote,
       image: resolveGearImageUrl(item.image),
@@ -1072,7 +1076,8 @@ export function convertLoadoutToKit(
         slug: mItem.slug,
         name: mItem.name,
         brand: mItem.brand,
-        itemType: mItem.itemType,
+        gearType: mItem.gearType?.name,
+        gearTypeSlug: mItem.gearType?.slug,
         spec: mItem.specNote || `${mItem.brand} • ${formatWeight(mItem.weightGrams)}`,
         specNote: mItem.specNote,
         image: resolveGearImageUrl(mItem.image),
@@ -1100,7 +1105,8 @@ export function convertLoadoutToKit(
         slug: mItem.slug,
         name: mItem.name,
         brand: mItem.brand,
-        itemType: mItem.itemType,
+        gearType: mItem.gearType?.name,
+        gearTypeSlug: mItem.gearType?.slug,
         spec: mItem.specNote || `${mItem.brand} • ${formatWeight(mItem.weightGrams)}`,
         specNote: mItem.specNote,
         image: resolveGearImageUrl(mItem.image),
@@ -1169,7 +1175,8 @@ export function convertLoadoutToKit(
         slug: item.slug,
         name: item.name,
         brand: item.brand,
-        itemType: item.itemType,
+        gearType: item.gearType?.name,
+        gearTypeSlug: item.gearType?.slug,
         spec: item.specNote || `${item.brand} • ${formatWeight(item.weightGrams)}`,
         specNote: item.specNote,
         image: resolveGearImageUrl(item.image),

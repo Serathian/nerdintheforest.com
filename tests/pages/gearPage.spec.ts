@@ -11,6 +11,7 @@ import {
 } from '../../data/mockGearData'
 import {
   filterLockerCategories,
+  getAvailableLockerGearTypes,
   computeLockerSummary,
   getCategoryUnderlyingItemCount,
   findParentSetForGearItem,
@@ -309,8 +310,9 @@ describe('Gear Ledger UI Helpers (utils/gearLedger.ts)', () => {
   })
 
   it('formats compact item/set subtitles, product paths, trips carried on, and consolidated buy links', () => {
-    expect(getGearItemSubtitle({ brand: 'Helle', itemType: 'Knife', categoryKey: 'navigation_tools' })).toBe('Helle - Knife')
-    expect(getGearItemSubtitle({ brand: 'Helle', categoryKey: 'navigation_tools' })).toBe('Helle - Tools & Navigation')
+    expect(getGearItemSubtitle({ brand: 'Helle', gearType: 'Knife' })).toBe('Helle - Knife')
+    expect(getGearItemSubtitle({ brand: 'Helle', gearType: { name: 'Knife' } })).toBe('Helle - Knife')
+    expect(getGearItemSubtitle({ brand: 'Helle' })).toBe('Helle')
     expect(getGearItemProductPath({ id: '42', slug: 'helle-jegermester' })).toBe('/gear/helle-jegermester')
     expect(getGearItemProductPath({ id: '42' })).toBe('/gear/42')
 
@@ -359,6 +361,52 @@ describe('Gear Ledger UI Helpers (utils/gearLedger.ts)', () => {
     expect(links).toHaveLength(2)
     expect(links[0]).toMatchObject({ label: 'Varuste.net', isAffiliate: true, rel: 'sponsored noopener noreferrer' })
     expect(links[1]).toMatchObject({ label: 'PRODUCT SPEC', isAffiliate: false, rel: 'noopener noreferrer' })
+  })
+
+  it('extracts deduplicated gear-type filter tags and filters locker items by gear type, packed, and reviewed status', () => {
+    const typedTent: GearItem = { ...tent, gearType: { id: 'gt-1', name: 'Tent', slug: 'tent' } }
+    const typedPot: GearItem = { ...pot, gearType: { id: 'gt-2', name: 'Pot', slug: 'pot' } }
+    const typedBurner: GearItem = { ...burner, gearType: { id: 'gt-3', name: 'Stove', slug: 'stove' } }
+    const typedSet: GearSet = { ...cookingSet, items: [typedPot, typedBurner, stand] }
+
+    const categories = convertGearItemsToCategories(
+      [typedTent, typedPot, typedBurner, stand, filter],
+      [potReview],
+      [autumnLoadout],
+      [typedSet]
+    )
+
+    const availableTypes = getAvailableLockerGearTypes(categories, [
+      { name: 'Tent', slug: 'tent' },
+      { name: 'Pot', slug: 'pot' },
+      { name: 'Stove', slug: 'stove' },
+      { name: 'Unused', slug: 'unused' }
+    ])
+    expect(availableTypes).toEqual([
+      { key: 'pot', label: 'Pot', count: 1 },
+      { key: 'stove', label: 'Stove', count: 1 },
+      { key: 'tent', label: 'Tent', count: 1 }
+    ])
+
+    // Filter by standalone gear type tag
+    const tentOnly = filterLockerCategories(categories, 'ALL', '', { selectedTypes: ['tent'] })
+    expect(tentOnly).toHaveLength(1)
+    expect(tentOnly[0].items.map(i => i.id)).toEqual(['14'])
+
+    // Filter by set member gear type tag
+    const stoveOnly = filterLockerCategories(categories, 'ALL', '', { selectedTypes: ['stove'] })
+    expect(stoveOnly).toHaveLength(1)
+    expect(stoveOnly[0].items.map(i => i.id)).toEqual(['set-1'])
+
+    // Filter by reviewed status
+    const reviewedOnly = filterLockerCategories(categories, 'ALL', '', { reviewedOnly: true })
+    expect(reviewedOnly).toHaveLength(1)
+    expect(reviewedOnly[0].items.map(i => i.id)).toEqual(['set-1'])
+
+    // Search matches gearType label
+    const byTypeSearch = filterLockerCategories(categories, 'ALL', 'stove')
+    expect(byTypeSearch).toHaveLength(1)
+    expect(byTypeSearch[0].items.map(i => i.id)).toEqual(['set-1'])
   })
 })
 
@@ -420,8 +468,11 @@ describe('Gear Page Accordion UI Contracts (pages/gear/index.vue & pages/gear/[s
     expect(gearVueSource).toContain('v-if="!item.isSet && getInsightsForItem(item).length > 0"')
     expect(gearVueSource).toContain('<span class="tab-badge">{{ gearItems.length }}</span>')
     expect(gearVueSource).toContain('<span class="submode-count">{{ gearItems.length }}</span>')
-    expect(gearVueSource).toContain("selectedLockerCategory.value = 'ALL'")
-    expect(gearVueSource).toContain("lockerSearchQuery.value = ''")
+    expect(gearVueSource).toContain('resetLockerFilters()')
+    expect(gearVueSource).toContain('aria-controls="locker-filter-panel"')
+    expect(gearVueSource).toContain('id="locker-filter-panel"')
+    expect(gearVueSource).not.toContain('lockerCategoryFilters')
     expect(gearVueSource).toContain('findParentSetForGearItem(gearCategories.value, targetId)')
+    expect(gearProductVueSource).toContain('lastResolvedItem')
   })
 })

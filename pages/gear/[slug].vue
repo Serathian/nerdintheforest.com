@@ -34,7 +34,7 @@ await useAsyncData(
   { watch: [slug] }
 )
 
-const currentItem = computed<GearItem | null>(() => {
+const resolvedItem = computed<GearItem | null>(() => {
   const key = slug.value
   if (!key) return null
   return (
@@ -44,12 +44,25 @@ const currentItem = computed<GearItem | null>(() => {
   )
 })
 
+const lastResolvedItem = ref<GearItem | null>(resolvedItem.value)
+watch(resolvedItem, (val) => {
+  if (val) {
+    lastResolvedItem.value = val
+  }
+}, { immediate: true })
+
+// Prevent brief "Gear Item Not Found" flash when navigating away from /gear/[slug]
+// while route.params.slug clears just before the component unmounts.
+const currentItem = computed<GearItem | null>(() => {
+  if (!slug.value) return lastResolvedItem.value
+  return resolvedItem.value
+})
+
 const itemSubtitle = computed(() => {
   if (!currentItem.value) return ''
   return getGearItemSubtitle({
     brand: currentItem.value.brand,
-    itemType: currentItem.value.itemType,
-    categoryKey: currentItem.value.category
+    gearType: currentItem.value.gearType
   })
 })
 

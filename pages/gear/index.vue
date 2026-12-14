@@ -8,6 +8,7 @@ import { useNitfCms } from '~/composables/useNitfCms'
 import {
   LOCKER_CATEGORY_KEYWORDS,
   filterLockerCategories,
+  getAvailableLockerGearTypes,
   computeLockerSummary,
   getCategoryUnderlyingItemCount,
   findParentSetForGearItem,
@@ -24,7 +25,7 @@ import {
 } from '~/utils/gearLedger'
 import { resolveGearOutboundLink } from '~/utils/formatters'
 
-const { gearItems, gearInsights, loadoutKits, gearCategories, error: cmsError, fetchGear } = useNitfCms()
+const { gearItems, gearTypes, gearInsights, loadoutKits, gearCategories, error: cmsError, fetchGear } = useNitfCms()
 
 await useAsyncData('nitf-gear-ledger', () => fetchGear())
 
@@ -129,13 +130,11 @@ function resetInsightFilters() {
 }
 
 const insightFilterRowRef = ref<HTMLElement | null>(null)
-const lockerFilterRowRef = ref<HTMLElement | null>(null)
 const loadoutCardsRowRef = ref<HTMLElement | null>(null)
 const insightScrollPos = ref<'start' | 'mid' | 'end'>('start')
-const lockerScrollPos = ref<'start' | 'mid' | 'end'>('start')
 const loadoutScrollPos = ref<'start' | 'mid' | 'end'>('start')
 
-function updateScrollPos(el: HTMLElement | null, target: 'insight' | 'locker' | 'loadout') {
+function updateScrollPos(el: HTMLElement | null, target: 'insight' | 'loadout') {
   if (!el) return
   const maxScroll = el.scrollWidth - el.clientWidth
   let state: 'start' | 'mid' | 'end' = 'start'
@@ -149,11 +148,10 @@ function updateScrollPos(el: HTMLElement | null, target: 'insight' | 'locker' | 
     state = 'mid'
   }
   if (target === 'insight') insightScrollPos.value = state
-  else if (target === 'locker') lockerScrollPos.value = state
   else loadoutScrollPos.value = state
 }
 
-function nudgeHorizontalScroll(el: HTMLElement | null, direction: 'left' | 'right' = 'right', target?: 'insight' | 'locker' | 'loadout') {
+function nudgeHorizontalScroll(el: HTMLElement | null, direction: 'left' | 'right' = 'right', target?: 'insight' | 'loadout') {
   if (!el || typeof el.scrollBy !== 'function') return
   const amount = direction === 'right' ? 200 : -200
   el.scrollBy({ left: amount, behavior: 'smooth' })
@@ -254,11 +252,48 @@ function openReviewForItem(item: any) {
 type GearSubMode = 'locker' | 'loadouts'
 const gearSubMode = ref<GearSubMode>('locker')
 
-// 1. EQUIPMENT LOCKER STATE (Master Gear Catalog with Category Filter & Search)
-const selectedLockerCategory = ref('ALL')
+// 1. EQUIPMENT LOCKER STATE (Master Gear Catalog with Collapsible Type-Tag Filters & Search)
 const lockerSearchQuery = ref('')
+const isLockerFiltersOpen = ref(false)
+const selectedLockerTypes = ref<string[]>([])
+const lockerPackedOnly = ref(false)
+const lockerReviewedOnly = ref(false)
 const expandedItemLoadouts = ref<Record<string, boolean>>({})
 const selectedSetSeasons = ref<Record<string, string>>({})
+
+const availableLockerTypes = computed(() =>
+  getAvailableLockerGearTypes(gearCategories.value, gearTypes.value)
+)
+
+const activeLockerFilterCount = computed(
+  () =>
+    selectedLockerTypes.value.length +
+    (lockerPackedOnly.value ? 1 : 0) +
+    (lockerReviewedOnly.value ? 1 : 0)
+)
+
+function toggleLockerType(typeKey: string) {
+  const idx = selectedLockerTypes.value.indexOf(typeKey)
+  if (idx >= 0) {
+    selectedLockerTypes.value = selectedLockerTypes.value.filter(k => k !== typeKey)
+  } else {
+    selectedLockerTypes.value = [...selectedLockerTypes.value, typeKey]
+  }
+}
+
+function getLockerTypeLabel(typeKey: string): string {
+  const found = availableLockerTypes.value.find(t => t.key === typeKey)
+  if (found) return found.label
+  const cmsFound = gearTypes.value.find(t => t.slug === typeKey)
+  return cmsFound?.name || typeKey
+}
+
+function resetLockerFilters() {
+  selectedLockerTypes.value = []
+  lockerPackedOnly.value = false
+  lockerReviewedOnly.value = false
+  lockerSearchQuery.value = ''
+}
 
 function getSetSeasonSelection(setRowId: string | number): string {
   return selectedSetSeasons.value[String(setRowId)] || 'all'
@@ -284,17 +319,18 @@ function getCategoryWeightFormatted(items: any[]): string {
   }
   return `${Math.round(grams)} G`
 }
-const lockerCategoryFilters = [
-  { id: 'ALL', label: 'All Gear' },
-  { id: 'PACKED', label: 'Packed' },
-  ...GEAR_CATEGORY_FILTERS
-]
 
 const filteredLockerCategories = computed(() =>
   filterLockerCategories(
     gearCategories.value,
-    selectedLockerCategory.value,
-    lockerSearchQuery.value
+    'ALL',
+    lockerSearchQuery.value,
+    {
+      selectedTypes: selectedLockerTypes.value,
+      packedOnly: lockerPackedOnly.value,
+      reviewedOnly: lockerReviewedOnly.value,
+      isItemReviewed: (item) => getInsightsForItem(item).length > 0
+    }
   )
 )
 
@@ -325,8 +361,7 @@ async function navigateToGearItem(gearItemId?: string) {
   closeInsight()
   activeMainTab.value = 'loadouts'
   gearSubMode.value = 'locker'
-  selectedLockerCategory.value = 'ALL'
-  lockerSearchQuery.value = ''
+  resetLockerFilters()
 
   const targetId = String(gearItemId)
   const parentSet = findParentSetForGearItem(gearCategories.value, targetId)
@@ -735,7 +770,7 @@ async function copyLoadoutManifest() {
         <!-- =============================================================== -->
         <template v-if="gearSubMode === 'locker'">
           <div class="locker-controls-card">
-            <!-- Top Row: Search Bar + Concise Summary Pill -->
+            <!-- Minimal Top Row: Search Bar + Filters Toggle + Item Count -->
             <div class="locker-search-row">
               <div class="insight-search-bar locker-search-bar">
                 <span class="material-symbols-outlined search-icon">search</span>
@@ -743,7 +778,7 @@ async function copyLoadoutManifest() {
                   v-model="lockerSearchQuery"
                   type="search"
                   class="insight-search-input font-mono"
-                  placeholder="Search gear by name, brand, or spec..."
+                  placeholder="Search gear by name, brand, or type..."
                   aria-label="Search equipment locker"
                 />
                 <button
@@ -757,52 +792,130 @@ async function copyLoadoutManifest() {
                 </button>
               </div>
 
-              <div class="locker-summary-pill font-mono">
-                <strong>{{ totalLockerItemsCount }}</strong> {{ totalLockerItemsCount === 1 ? 'ITEM' : 'ITEMS' }}
+              <div class="locker-search-actions">
+                <button
+                  type="button"
+                  :class="['locker-filter-toggle-btn font-mono', { active: isLockerFiltersOpen || activeLockerFilterCount > 0 }]"
+                  :aria-expanded="isLockerFiltersOpen"
+                  aria-controls="locker-filter-panel"
+                  @click="isLockerFiltersOpen = !isLockerFiltersOpen"
+                >
+                  <span class="material-symbols-outlined text-[15px]" aria-hidden="true">tune</span>
+                  <span>FILTERS</span>
+                  <span v-if="activeLockerFilterCount > 0" class="locker-filter-badge">{{ activeLockerFilterCount }}</span>
+                </button>
+
+                <div class="locker-summary-pill font-mono">
+                  <strong>{{ totalLockerItemsCount }}</strong> {{ totalLockerItemsCount === 1 ? 'ITEM' : 'ITEMS' }}
+                </div>
               </div>
             </div>
 
-            <!-- Category Filter Chips -->
-            <div class="filter-scroll-shell">
+            <!-- Compact Active Filter Summary (when panel is collapsed) -->
+            <div
+              v-if="!isLockerFiltersOpen && activeLockerFilterCount > 0"
+              class="locker-active-filters font-mono"
+            >
               <button
-                v-if="lockerScrollPos !== 'start'"
+                v-if="lockerPackedOnly"
                 type="button"
-                class="filter-edge-hint left"
-                aria-label="Scroll filters left"
-                @click="nudgeHorizontalScroll(lockerFilterRowRef, 'left', 'locker')"
+                class="locker-active-chip"
+                @click="lockerPackedOnly = false"
               >
-                <span class="material-symbols-outlined">chevron_left</span>
+                <span>Packed in a kit</span>
+                <span class="material-symbols-outlined text-[13px]" aria-hidden="true">close</span>
               </button>
-              <div
-                ref="lockerFilterRowRef"
-                :class="[
-                  'insight-filter-chips-row scroll-hint-x',
-                  {
-                    'scrolled-mid': lockerScrollPos === 'mid',
-                    'scrolled-end': lockerScrollPos === 'end'
-                  }
-                ]"
-                @scroll="updateScrollPos(lockerFilterRowRef, 'locker')"
+              <button
+                v-if="lockerReviewedOnly"
+                type="button"
+                class="locker-active-chip"
+                @click="lockerReviewedOnly = false"
               >
+                <span>Reviewed</span>
+                <span class="material-symbols-outlined text-[13px]" aria-hidden="true">close</span>
+              </button>
+              <button
+                v-for="typeKey in selectedLockerTypes"
+                :key="typeKey"
+                type="button"
+                class="locker-active-chip"
+                @click="toggleLockerType(typeKey)"
+              >
+                <span>{{ getLockerTypeLabel(typeKey) }}</span>
+                <span class="material-symbols-outlined text-[13px]" aria-hidden="true">close</span>
+              </button>
+              <button
+                type="button"
+                class="locker-clear-inline"
+                @click="resetLockerFilters"
+              >
+                Clear
+              </button>
+            </div>
+
+            <!-- Collapsible Filter Drawer: Quick Status + Gear Type Tags -->
+            <div
+              v-if="isLockerFiltersOpen"
+              id="locker-filter-panel"
+              role="region"
+              aria-label="Equipment locker filters"
+              class="locker-filter-panel"
+            >
+              <div class="locker-filter-panel-head font-mono">
+                <span class="locker-filter-panel-title">FILTER EQUIPMENT</span>
                 <button
-                  v-for="cat in lockerCategoryFilters"
-                  :key="cat.id"
-                  :class="['insight-filter-chip font-mono', { active: selectedLockerCategory === cat.id }]"
+                  v-if="activeLockerFilterCount > 0 || lockerSearchQuery"
                   type="button"
-                  @click="selectedLockerCategory = cat.id"
+                  class="locker-clear-inline"
+                  @click="resetLockerFilters"
                 >
-                  {{ cat.label }}
+                  Clear filters
                 </button>
               </div>
-              <button
-                v-if="lockerScrollPos !== 'end'"
-                type="button"
-                class="filter-edge-hint right"
-                aria-label="Scroll filters right"
-                @click="nudgeHorizontalScroll(lockerFilterRowRef, 'right', 'locker')"
-              >
-                <span class="material-symbols-outlined">chevron_right</span>
-              </button>
+
+              <div class="locker-filter-group">
+                <span class="locker-filter-group-label font-mono">STATUS</span>
+                <div class="locker-filter-chips-wrap">
+                  <button
+                    type="button"
+                    :aria-pressed="lockerPackedOnly"
+                    :class="['locker-type-chip font-mono', { active: lockerPackedOnly }]"
+                    @click="lockerPackedOnly = !lockerPackedOnly"
+                  >
+                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">backpack</span>
+                    <span>Packed in a kit</span>
+                  </button>
+                  <button
+                    type="button"
+                    :aria-pressed="lockerReviewedOnly"
+                    :class="['locker-type-chip font-mono', { active: lockerReviewedOnly }]"
+                    @click="lockerReviewedOnly = !lockerReviewedOnly"
+                  >
+                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+                    <span>Reviewed</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="locker-filter-group">
+                <span class="locker-filter-group-label font-mono">GEAR TYPE</span>
+                <div v-if="availableLockerTypes.length > 0" class="locker-filter-chips-wrap">
+                  <button
+                    v-for="gearType in availableLockerTypes"
+                    :key="gearType.key"
+                    type="button"
+                    :aria-pressed="selectedLockerTypes.includes(gearType.key)"
+                    :class="['locker-type-chip font-mono', { active: selectedLockerTypes.includes(gearType.key) }]"
+                    @click="toggleLockerType(gearType.key)"
+                  >
+                    <span>{{ gearType.label }}</span>
+                    <span class="locker-type-count">{{ gearType.count }}</span>
+                  </button>
+                </div>
+                <p v-else class="locker-filter-empty-hint font-serif">
+                  No gear types assigned in Basecamp CMS yet. Tag items with a Gear Type (e.g. Tent, Tarp, Knife) to filter here.
+                </p>
+              </div>
             </div>
           </div>
 
@@ -822,14 +935,14 @@ async function copyLoadoutManifest() {
                   ? (cmsError
                       ? 'Master locker inventory will sync when Basecamp CMS is online.'
                       : 'Master locker equipment items will appear here once published.')
-                  : 'Try clearing your locker search or switching to All Gear.'
+                  : 'Try clearing your search or active locker filters.'
               }}
             </p>
             <button
               v-if="gearItems.length > 0"
               type="button"
               class="reset-filter-btn font-mono"
-              @click="selectedLockerCategory = 'ALL'; lockerSearchQuery = ''"
+              @click="resetLockerFilters"
             >
               RESET LOCKER FILTERS
             </button>
@@ -2290,6 +2403,189 @@ async function copyLoadoutManifest() {
   border-color: rgba(27, 46, 36, 0.24);
 }
 
+.locker-search-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.locker-filter-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 6px;
+  border: 1px solid rgba(27, 46, 36, 0.28);
+  background-color: #f6f2e9;
+  color: #1b2e24;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.locker-filter-toggle-btn:hover {
+  background-color: #ebe3d2;
+  border-color: rgba(27, 46, 36, 0.45);
+}
+
+.locker-filter-toggle-btn.active {
+  background-color: #1b2e24;
+  border-color: #1b2e24;
+  color: #ffffff;
+}
+
+.locker-filter-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background-color: #d9531e;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.locker-active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.locker-active-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 9999px;
+  border: 1px solid rgba(27, 46, 36, 0.24);
+  background-color: #eedfc5;
+  color: #1b2e24;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.locker-active-chip:hover {
+  border-color: #d9531e;
+  color: #c24414;
+}
+
+.locker-clear-inline {
+  background: transparent;
+  border: none;
+  padding: 2px 6px;
+  color: #c24414;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.locker-clear-inline:hover {
+  text-decoration: underline;
+}
+
+.locker-filter-panel {
+  border-top: 1px solid rgba(27, 46, 36, 0.12);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.locker-filter-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.locker-filter-panel-title {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #4a5950;
+}
+
+.locker-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.locker-filter-group-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  color: #5c6a61;
+}
+
+.locker-filter-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.locker-type-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  border: 1px solid rgba(27, 46, 36, 0.24);
+  background-color: #f6f2e9;
+  color: #1b2e24;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.locker-type-chip:hover:not(.active) {
+  background-color: #ebe3d2;
+  border-color: rgba(27, 46, 36, 0.45);
+}
+
+.locker-type-chip.active {
+  background-color: #1b2e24;
+  border-color: #1b2e24;
+  color: #ffffff;
+}
+
+.locker-type-count {
+  font-size: 9px;
+  padding: 1px 5px;
+  border-radius: 9999px;
+  background-color: rgba(27, 46, 36, 0.1);
+  color: inherit;
+}
+
+.locker-type-chip.active .locker-type-count {
+  background-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.locker-filter-empty-hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: #5c6a61;
+  line-height: 1.45;
+}
+
 .locker-summary-pill {
   flex-shrink: 0;
   display: inline-flex;
@@ -2319,9 +2615,18 @@ async function copyLoadoutManifest() {
     flex-direction: column;
     align-items: stretch;
   }
+  .locker-search-actions {
+    display: flex;
+    justify-content: space-between;
+  }
+  .locker-filter-toggle-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    height: 34px;
+  }
   .locker-summary-pill {
     justify-content: center;
-    height: 30px;
+    height: 34px;
   }
 }
 

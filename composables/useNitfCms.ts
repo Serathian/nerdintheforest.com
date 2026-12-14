@@ -20,6 +20,7 @@ import type {
   LocationAmenity,
   LocationCategory,
   GearItem,
+  GearType,
   GearSet,
   GearSetSeasonalItem,
   GearSetExtraItem,
@@ -472,9 +473,26 @@ export function transformLocationToFieldNote(
 }
 
 /**
+ * Normalizes a raw Payload CMS GearType doc into the client GearType interface
+ */
+export function transformCmsGearType(doc: any): GearType | undefined {
+  if (!doc || typeof doc !== 'object') return undefined
+  const name = typeof doc.name === 'string' ? doc.name.trim() : ''
+  if (!name) return undefined
+  const rawSlug = typeof doc.slug === 'string' && doc.slug.trim()
+    ? doc.slug.trim()
+    : name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+  return {
+    id: String(doc.id ?? rawSlug),
+    name,
+    slug: rawSlug || String(doc.id ?? name.toLowerCase())
+  }
+}
+
+/**
  * Transforms a raw Payload CMS GearItem doc into the client GearItem interface
  */
-export function transformCmsGearItem(doc: any): GearItem {
+export function transformCmsGearItem(doc: any, knownGearTypes: GearType[] = []): GearItem {
   const rawGallery = Array.isArray(doc.gallery) ? doc.gallery : []
   const gallery = rawGallery
     .map((entry: any) => {
@@ -510,14 +528,21 @@ export function transformCmsGearItem(doc: any): GearItem {
     })
     .filter((entry: any): entry is NonNullable<typeof entry> => entry !== null)
 
+  const rawGearType = doc.gear_type ?? doc.gearType
+  let resolvedGearType: GearType | undefined
+  if (rawGearType && typeof rawGearType === 'object') {
+    resolvedGearType = transformCmsGearType(rawGearType)
+  } else if (rawGearType != null && rawGearType !== '') {
+    const rawKey = String(rawGearType)
+    resolvedGearType = knownGearTypes.find(t => String(t.id) === rawKey || t.slug === rawKey)
+  }
+
   return {
     id: String(doc.id || doc.slug || ''),
     slug: typeof doc.slug === 'string' && doc.slug.trim() ? doc.slug.trim() : undefined,
     name: doc.name || 'Backcountry Equipment',
     brand: doc.brand || 'Field Gear',
-    itemType: typeof (doc.item_type ?? doc.itemType) === 'string' && String(doc.item_type ?? doc.itemType).trim()
-      ? String(doc.item_type ?? doc.itemType).trim()
-      : undefined,
+    ...(resolvedGearType ? { gearType: resolvedGearType } : {}),
     category: (doc.category || 'shelter') as GearCategory,
     weightGrams: Number(doc.weight_grams ?? doc.weightGrams ?? 0),
     specNote: doc.spec_note || doc.specNote || undefined,
@@ -855,6 +880,7 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
   const lockedLocationTeasers = sharedRef<LockedLocationTeaser[]>('nitf-locked-location-teasers', () => [])
   const areas = sharedRef<Area[]>('nitf-areas', () => [])
   const gearItems = sharedRef<GearItem[]>('nitf-gear-items', () => [])
+  const gearTypes = sharedRef<GearType[]>('nitf-gear-types', () => [])
   const gearSets = sharedRef<GearSet[]>('nitf-gear-sets', () => [])
   const gearReviews = sharedRef<GearReview[]>('nitf-gear-reviews', () => [])
   const loadouts = sharedRef<Loadout[]>('nitf-loadouts', () => [])
@@ -1124,12 +1150,29 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
     gearCategories.value = convertGearItemsToCategories(gearItems.value, gearReviews.value, loadouts.value, gearSets.value)
   }
 
+  async function fetchGearTypes(): Promise<{ docs: GearType[] }> {
+    try {
+      const base = getResolvedApiBase()
+      const data = await fetchFromCms<{ docs: any[] }>('/nitf_gear_types?limit=200', base, getCapturedCookieArg())
+      if (data && Array.isArray(data.docs)) {
+        gearTypes.value = data.docs
+          .map(transformCmsGearType)
+          .filter((t): t is GearType => Boolean(t))
+        return { docs: gearTypes.value }
+      }
+    } catch {
+      // Graceful degradation (e.g., 404 on older CMS): keep gearTypes empty
+      gearTypes.value = []
+    }
+    return { docs: gearTypes.value }
+  }
+
   async function fetchGearItems(): Promise<{ docs: GearItem[] }> {
     try {
       const base = getResolvedApiBase()
       const data = await fetchFromCms<{ docs: any[] }>('/nitf_gear_items?depth=2&limit=200', base, getCapturedCookieArg())
       if (data && Array.isArray(data.docs)) {
-        gearItems.value = data.docs.map(transformCmsGearItem)
+        gearItems.value = data.docs.map(doc => transformCmsGearItem(doc, gearTypes.value))
         rebuildGearViews()
         return { docs: gearItems.value }
       }
@@ -1193,6 +1236,7 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
     isLoading.value = true
     error.value = null
     try {
+      await fetchGearTypes()
       await fetchGearItems()
       await Promise.all([fetchGearSets(), fetchGearReviews(), fetchLoadouts(), fetchPosts()])
       rebuildGearViews()
@@ -1203,6 +1247,7 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
     }
     return {
       gearItems: gearItems.value,
+      gearTypes: gearTypes.value,
       gearSets: gearSets.value,
       gearReviews: gearReviews.value,
       loadouts: loadouts.value,
@@ -1221,6 +1266,7 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
     lockedLocationTeasers,
     areas,
     gearItems,
+    gearTypes,
     gearSets,
     gearReviews,
     loadouts,
@@ -1237,6 +1283,7 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
     fetchWaypoints,
     fetchLocationBySlug,
     fetchDispatchBySlug,
+    fetchGearTypes,
     fetchGearItems,
     fetchGearSets,
     fetchGearReviews,

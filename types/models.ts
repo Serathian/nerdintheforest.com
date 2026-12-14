@@ -167,12 +167,18 @@ export interface GearBuyLink {
   isAffiliate?: boolean
 }
 
+export interface GearType {
+  id: string
+  name: string
+  slug: string
+}
+
 export interface GearItem {
   id: string
   slug?: string           // e.g. "hilleberg-akto-1p-tent"
   name: string            // e.g. "Akto 1P"
   brand: string           // e.g. "Hilleberg"
-  itemType?: string       // e.g. "Tent", "Knife", "Headlamp"
+  gearType?: GearType     // e.g. { id, name: "Tent", slug: "tent" }
   category: GearCategory
   weightGrams: number     // single source of truth (e.g. 1700)
   specNote?: string       // e.g. "Kerlon 1200 • 4-Season Solo Tunnel"
