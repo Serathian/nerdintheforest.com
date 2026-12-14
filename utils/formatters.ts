@@ -310,7 +310,8 @@ const AMENITY_MAP: Record<LocationAmenity, { label: string; icon: string }> = {
   tent_pitch: { label: 'Tent Pitch', icon: 'camping' },
   large_tent_pitch: { label: 'Large Tent Pitch', icon: 'camping' },
   outhouse: { label: 'Outhouse', icon: 'wc' },
-  parking: { label: 'Parking / Trailhead', icon: 'directions_car' }
+  parking: { label: 'Parking / Trailhead', icon: 'directions_car' },
+  picnic_table: { label: 'Picnic Table', icon: 'deck' }
 }
 
 export function getAmenityMeta(amenity: LocationAmenity): { label: string; icon: string } {

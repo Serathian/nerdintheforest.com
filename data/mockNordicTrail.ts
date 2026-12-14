@@ -1366,6 +1366,7 @@ export const mockLocations: Location[] = mockFieldNotes.map(note => {
     else if (l.includes('water')) amenityList.push('lake_water')
     else if (l.includes('tent') || l.includes('pitch')) amenityList.push('tent_pitch')
     else if (l.includes('parking') || l.includes('trailhead')) amenityList.push('parking')
+    else if (l.includes('picnic')) amenityList.push('picnic_table')
   })
 
   // Trailhead self-referencing Location (or the location itself if it has parking)

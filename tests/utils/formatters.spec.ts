@@ -75,6 +75,10 @@ describe('utils/formatters Specification', () => {
     const hearth = getAmenityMeta('stone_hearth')
     expect(hearth.label).toBe('Fire Pit')
     expect(hearth.icon).toBe('local_fire_department')
+
+    const picnicTable = getAmenityMeta('picnic_table')
+    expect(picnicTable.label).toBe('Picnic Table')
+    expect(picnicTable.icon).toBe('deck')
   })
 
   it('supports multi-location dispatches registering visits to all linked locations', () => {
