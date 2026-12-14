@@ -710,24 +710,21 @@ function toLoadoutRef(loadout: Loadout): GearItemLoadoutRef {
   }
 }
 
-export function convertGearItemsToCategories(
+/**
+ * Converts all non-empty Gear Sets into standalone Locker rows for the dedicated collapsible Gear Kits section.
+ */
+export function convertGearSetsToCategoryItems(
+  gearSets: GearSet[] = [],
   items: ModelGearItem[] = [],
   reviews: GearReview[] = [],
-  loadouts: Loadout[] = [],
-  gearSets: GearSet[] = []
-): LoadoutCategory[] {
+  loadouts: Loadout[] = []
+): LoadoutCategoryItem[] {
   const itemsById = new Map<string, ModelGearItem>()
   items.forEach(item => {
     itemsById.set(String(item.id), item)
   })
 
-  // Resolve and deduplicate set members (core + all seasonal entries); omit empty sets
-  const resolvedSets: Array<{
-    set: GearSet
-    members: ModelGearItem[]
-    metaByItemId: Map<string, { seasons?: LoadoutSeason[]; note?: string }>
-  }> = []
-  const groupedItemIds = new Set<string>()
+  const setRows: LoadoutCategoryItem[] = []
 
   gearSets.forEach(set => {
     if (!set) return
@@ -752,17 +749,8 @@ export function convertGearItemsToCategories(
 
     if (resolvedMembers.length === 0 && getValidExtraItems(set).length === 0) return
 
-    resolvedMembers.forEach(m => groupedItemIds.add(String(m.id)))
-    resolvedSets.push({ set, members: resolvedMembers, metaByItemId })
-  })
-
-  const buildSetCategoryItem = (
-    set: GearSet,
-    members: ModelGearItem[],
-    metaByItemId: Map<string, { seasons?: LoadoutSeason[]; note?: string }>
-  ): LoadoutCategoryItem => {
     const catName = CATEGORY_NAMES[set.category] || 'MISC'
-    const trackedMemberViews: GearSetMemberView[] = members.map(member => {
+    const trackedMemberViews: GearSetMemberView[] = resolvedMembers.map(member => {
       const matchingReviews = getMatchingReviewsForItem(member, reviews)
       const matchingLoadouts = getMatchingLoadoutsForItem(member, loadouts, gearSets)
       const seasonalMeta = metaByItemId.get(String(member.id))
@@ -821,7 +809,7 @@ export function convertGearItemsToCategories(
     const totalWeightGrams = memberViews.reduce((sum, m) => sum + (Number(m.weightGrams) || 0), 0)
     const hasSeasonalItems = memberViews.some(m => Array.isArray(m.seasons) && m.seasons.length > 0)
 
-    return {
+    setRows.push({
       id: `set-${set.id}`,
       setId: String(set.id),
       setSlug: set.slug,
@@ -841,11 +829,22 @@ export function convertGearItemsToCategories(
       loadouts: setLoadouts,
       members: memberViews,
       totalSetItemsCount: memberViews.length
-    }
-  }
+    })
+  })
 
+  return setRows
+}
+
+/**
+ * Groups ALL Gear Items into their respective Locker categories regardless of whether they also appear in a Gear Kit.
+ */
+export function convertGearItemsToCategories(
+  items: ModelGearItem[] = [],
+  reviews: GearReview[] = [],
+  loadouts: Loadout[] = [],
+  gearSets: GearSet[] = []
+): LoadoutCategory[] {
   const catMap = new Map<string, LoadoutCategoryItem[]>()
-  const emittedSetIds = new Set<string>()
 
   const pushToCategory = (catName: string, entry: LoadoutCategoryItem) => {
     if (!catMap.has(catName)) {
@@ -854,20 +853,8 @@ export function convertGearItemsToCategories(
     catMap.get(catName)!.push(entry)
   }
 
-  // Walk items in catalog order so category order stays natural; emit matching category sets once encountered
   items.forEach(item => {
     const itemId = String(item.id)
-    if (groupedItemIds.has(itemId)) {
-      resolvedSets.forEach(({ set, members, metaByItemId }) => {
-        if (emittedSetIds.has(String(set.id))) return
-        if (set.category === item.category && members.some(m => String(m.id) === itemId)) {
-          emittedSetIds.add(String(set.id))
-          pushToCategory(CATEGORY_NAMES[set.category] || 'MISC', buildSetCategoryItem(set, members, metaByItemId))
-        }
-      })
-      return
-    }
-
     const catName = CATEGORY_NAMES[item.category] || 'MISC'
     const matchingReviews = getMatchingReviewsForItem(item, reviews)
     const matchingLoadouts = getMatchingLoadoutsForItem(item, loadouts, gearSets)
@@ -893,13 +880,6 @@ export function convertGearItemsToCategories(
       loadouts: matchingLoadouts,
       ...pickGearLinkFields(item)
     })
-  })
-
-  // Emit any remaining non-empty sets (e.g. cross-category sets whose set.category had no items or embedded items only)
-  resolvedSets.forEach(({ set, members, metaByItemId }) => {
-    if (emittedSetIds.has(String(set.id))) return
-    emittedSetIds.add(String(set.id))
-    pushToCategory(CATEGORY_NAMES[set.category] || 'MISC', buildSetCategoryItem(set, members, metaByItemId))
   })
 
   return Array.from(catMap.entries()).map(([name, catItems]) => ({ name, items: catItems }))

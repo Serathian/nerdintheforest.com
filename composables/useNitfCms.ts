@@ -6,11 +6,13 @@ import type {
 } from '../data/mockNordicTrail'
 import {
   convertGearItemsToCategories,
+  convertGearSetsToCategoryItems,
   convertLoadoutToKit,
   convertReviewToInsight,
   type GearInsight,
   type LoadoutKit,
-  type LoadoutCategory
+  type LoadoutCategory,
+  type LoadoutCategoryItem
 } from '../data/mockGearData'
 import type {
   Location,
@@ -887,6 +889,7 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
   const gearInsights = sharedRef<GearInsight[]>('nitf-gear-insights', () => [])
   const loadoutKits = sharedRef<LoadoutKit[]>('nitf-loadout-kits', () => [])
   const gearCategories = sharedRef<LoadoutCategory[]>('nitf-gear-categories', () => [])
+  const lockerGearSets = sharedRef<LoadoutCategoryItem[]>('nitf-locker-gear-sets', () => [])
   let rawLoadoutDocs: any[] = []
   const isLoading = ref(false)
   const error = ref<string | null>(null)
@@ -1148,6 +1151,7 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
     gearInsights.value = gearReviews.value.map(convertReviewToInsight)
     loadoutKits.value = loadouts.value.map(l => convertLoadoutToKit(l, gearReviews.value, dispatches.value, gearSets.value))
     gearCategories.value = convertGearItemsToCategories(gearItems.value, gearReviews.value, loadouts.value, gearSets.value)
+    lockerGearSets.value = convertGearSetsToCategoryItems(gearSets.value, gearItems.value, gearReviews.value, loadouts.value)
   }
 
   async function fetchGearTypes(): Promise<{ docs: GearType[] }> {
@@ -1253,7 +1257,8 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
       loadouts: loadouts.value,
       gearInsights: gearInsights.value,
       loadoutKits: loadoutKits.value,
-      gearCategories: gearCategories.value
+      gearCategories: gearCategories.value,
+      lockerGearSets: lockerGearSets.value
     }
   }
 
@@ -1273,6 +1278,7 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
     gearInsights,
     loadoutKits,
     gearCategories,
+    lockerGearSets,
     totalLockedCount,
     isLoading,
     error,

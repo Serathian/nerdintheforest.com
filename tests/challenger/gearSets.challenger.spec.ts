@@ -6,6 +6,7 @@ import { createSSRApp, defineComponent, h, ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import {
   convertGearItemsToCategories,
+  convertGearSetsToCategoryItems,
   convertLoadoutToKit,
   type GearItem,
   type GearSet,
@@ -131,10 +132,17 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
       [],
       [rawSet, emptyItemsSet, unresolvedOnlySet]
     )
+    const kitRows = convertGearSetsToCategoryItems(
+      [rawSet, emptyItemsSet, unresolvedOnlySet],
+      [pot, tent],
+      [],
+      []
+    )
 
-    // Only COOK (with deduplicated 1-item Sparse Set) and SHELTER (standalone tent) should exist
+    // Regular categories keep both pot and tent; only the non-empty deduplicated 1-item Sparse Set appears in kitRows
     expect(categories.map(c => c.name)).toEqual(['COOK', 'SHELTER'])
-    const sparseRow = categories[0].items[0]
+    expect(kitRows).toHaveLength(1)
+    const sparseRow = kitRows[0]
     expect(sparseRow.id).toBe('set-77')
     expect(sparseRow.members).toHaveLength(1)
     expect(sparseRow.totalSetItemsCount).toBe(1)
@@ -314,21 +322,25 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
       [],
       [expeditionPackSet]
     )
+    // All individual items remain in their own categories regardless of kit membership
+    expect(categories.map(c => c.name).sort()).toEqual(['COOK', 'ELECTRONICS', 'SHELTER', 'WATER'])
 
-    // Cross-category set lives under PACK; SHELTER/WATER/ELECTRONICS standalone categories are suppressed
-    expect(categories.map(c => c.name).sort()).toEqual(['COOK', 'PACK'])
+    const kitsCategory = [{
+      name: 'GEAR KITS',
+      items: convertGearSetsToCategoryItems([expeditionPackSet], [tent, filter, headlamp, pot], [], [])
+    }]
 
-    // Filtering by ELECTRONICS, WATER, or SHELTER must surface the PACK set
-    expect(filterLockerCategories(categories, 'ELECTRONICS', '').map(c => c.items[0].id)).toEqual(['set-exp-pack'])
-    expect(filterLockerCategories(categories, 'WATER', '').map(c => c.items[0].id)).toEqual(['set-exp-pack'])
-    expect(filterLockerCategories(categories, 'SHELTER', '').map(c => c.items[0].id)).toEqual(['set-exp-pack'])
+    // Filtering Gear Kits by ELECTRONICS, WATER, or SHELTER surfaces the cross-category kit
+    expect(filterLockerCategories(kitsCategory, 'ELECTRONICS', '').map(c => c.items[0].id)).toEqual(['set-exp-pack'])
+    expect(filterLockerCategories(kitsCategory, 'WATER', '').map(c => c.items[0].id)).toEqual(['set-exp-pack'])
+    expect(filterLockerCategories(kitsCategory, 'SHELTER', '').map(c => c.items[0].id)).toEqual(['set-exp-pack'])
 
     // Multi-term search spanning set name + member brand + member category keyword
-    expect(filterLockerCategories(categories, 'ALL', 'Expedition Katadyn').map(c => c.items[0].id)).toEqual(['set-exp-pack'])
-    expect(filterLockerCategories(categories, 'WATER', 'headlamp').map(c => c.items[0].id)).toEqual(['set-exp-pack'])
-    expect(filterLockerCategories(categories, 'COOK', 'headlamp')).toEqual([])
+    expect(filterLockerCategories(kitsCategory, 'ALL', 'Expedition Katadyn').map(c => c.items[0].id)).toEqual(['set-exp-pack'])
+    expect(filterLockerCategories(kitsCategory, 'WATER', 'headlamp').map(c => c.items[0].id)).toEqual(['set-exp-pack'])
+    expect(filterLockerCategories(kitsCategory, 'COOK', 'headlamp')).toEqual([])
 
-    expect(findParentSetForGearItem(categories, '105')?.id).toBe('set-exp-pack')
+    expect(findParentSetForGearItem(kitsCategory, '105')?.id).toBe('set-exp-pack')
   })
 
   it('handles out-of-order fetchLoadouts() and fetchGearSets() resolution in fetchGear()', async () => {
@@ -375,7 +387,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     })
     vi.stubGlobal('fetch', fetchMock)
 
-    const { gearCategories, loadoutKits, fetchGear } = useNitfCms()
+    const { gearCategories, lockerGearSets, loadoutKits, fetchGear } = useNitfCms()
     const pending = fetchGear()
 
     // Let microtasks flush so fetchLoadouts finishes before fetchGearSets
@@ -396,7 +408,8 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     })
     await pending
 
-    expect(gearCategories.value[0].items[0].id).toBe('set-55')
+    expect(gearCategories.value[0].items.map(i => i.id)).toEqual(['101', '102'])
+    expect(lockerGearSets.value[0].id).toBe('set-55')
     expect(loadoutKits.value[0].totalItemsCount).toBe(2)
     expect(loadoutKits.value[0].categories[0].items[0].id).toBe('set-55')
     expect(loadoutKits.value[0].categories[0].items[0].members).toHaveLength(2)
@@ -464,7 +477,14 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
       [loadout],
       [cookSet]
     )
+    const kitRows = convertGearSetsToCategoryItems(
+      [cookSet],
+      [tent, pot, burner, stand],
+      [review],
+      [loadout]
+    )
     const kit = convertLoadoutToKit(loadout, [review], [], [cookSet])
+    const isGearKitsOpen = ref(false)
 
     // Render using the compiled template render function against real reactive state matching gear.vue's bindings
     const vueRuntime = await import('vue')
@@ -588,6 +608,10 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
           getCategoryWeightFormatted: (items: any[]) => `${items.reduce((s, i) => s + i.weightGrams, 0)} G`,
           lockerCategoryFilters: [],
           filteredLockerCategories,
+          lockerGearSets: ref(kitRows),
+          filteredLockerGearKits: ref(kitRows),
+          isGearKitsOpen,
+          isGearKitsExpanded: isGearKitsOpen,
           totalLockerItemsCount,
           lockerTotalWeightKg,
           navigateToGearItem: () => {},
@@ -624,29 +648,34 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
       render: renderFn
     })
 
-    // 1. Locker collapsed by default: Cooking Set row rendered, member list NOT rendered, no standalone pot/burner/stand
+    // 1. Locker: Gear Kits section collapsed by default while all individual items (101/102/103) appear in their categories
     const collapsedLockerHtml = await renderToString(createSSRApp(TestGearHarness))
-    expect(collapsedLockerHtml).toContain('Cooking Set')
-    expect(collapsedLockerHtml).toContain('Set - 3 items')
-    expect(collapsedLockerHtml).toContain('aria-expanded="false"')
-    expect(collapsedLockerHtml).toContain('aria-controls="locker-drawer-set-1"')
+    expect(collapsedLockerHtml).toContain('Gear Kits')
+    expect(collapsedLockerHtml).toContain('1 Kit')
+    expect(collapsedLockerHtml).toContain('id="gear-item-101"')
+    expect(collapsedLockerHtml).toContain('id="gear-item-102"')
+    expect(collapsedLockerHtml).toContain('id="gear-item-103"')
+    expect(collapsedLockerHtml).not.toContain('id="locker-gear-kits-panel"')
     expect(collapsedLockerHtml).not.toContain('set-members-list')
-    expect(collapsedLockerHtml).not.toContain('id="gear-item-101"')
-    expect(collapsedLockerHtml).not.toContain('id="gear-item-102"')
-    expect(collapsedLockerHtml).not.toContain('id="gear-item-103"')
-    expect(collapsedLockerHtml).not.toContain('review-quick-btn')
-    expect(collapsedLockerHtml).not.toContain('linked-review-pill')
 
-    // 2. Locker expanded: drawer region & member list rendered with member review pill
+    // 2. Expanding Gear Kits section reveals Cooking Set collapsed row; expanding Cooking Set reveals its members
+    isGearKitsOpen.value = true
+    const kitsOpenCollapsedSetHtml = await renderToString(createSSRApp(TestGearHarness))
+    expect(kitsOpenCollapsedSetHtml).toContain('id="locker-gear-kits-panel"')
+    expect(kitsOpenCollapsedSetHtml).toContain('Cooking Set')
+    expect(kitsOpenCollapsedSetHtml).toContain('Set - 3 items')
+    expect(kitsOpenCollapsedSetHtml).toContain('aria-controls="locker-drawer-set-1"')
+    expect(kitsOpenCollapsedSetHtml).not.toContain('set-members-list')
+
     expanded.value['set-1'] = true
     const expandedLockerHtml = await renderToString(createSSRApp(TestGearHarness))
     expect(expandedLockerHtml).toContain('aria-expanded="true"')
     expect(expandedLockerHtml).toContain('id="locker-drawer-set-1"')
     expect(expandedLockerHtml).toContain('SET CONTENTS (3 ITEMS)')
     expect(expandedLockerHtml).toContain('class="set-members-list"')
-    expect(expandedLockerHtml).toContain('id="gear-item-101"')
-    expect(expandedLockerHtml).toContain('id="gear-item-102"')
-    expect(expandedLockerHtml).toContain('id="gear-item-103"')
+    expect(expandedLockerHtml).toContain('id="kit-member-set-1-101"')
+    expect(expandedLockerHtml).toContain('id="kit-member-set-1-102"')
+    expect(expandedLockerHtml).toContain('id="kit-member-set-1-103"')
     expect(expandedLockerHtml).toContain('Soto WindMaster Review')
 
     // 3. Field Loadouts collapsed & expanded partial set with mixed status
@@ -732,10 +761,17 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
       [summerLoadout, autumnLoadout],
       [hammockSet]
     )
+    const hammockKitRows = convertGearSetsToCategoryItems(
+      [hammockSet],
+      [hammock, tarp, underquilt, foamPad],
+      [],
+      [summerLoadout, autumnLoadout]
+    )
     const summerKit = convertLoadoutToKit(summerLoadout, [], [], [hammockSet])
     const autumnKit = convertLoadoutToKit(autumnLoadout, [], [], [hammockSet])
 
     const expanded = ref<Record<string, boolean>>({ 'set-hammock': true })
+    const isHammockKitsOpen = ref(true)
     const selectedSetSeasons = ref<Record<string, string>>({})
     const gearSubMode = ref<'locker' | 'loadouts'>('locker')
     const activeLoadout = ref(summerKit)
@@ -834,6 +870,10 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
           getCategoryWeightFormatted: () => '2.03 KG',
           lockerCategoryFilters: [],
           filteredLockerCategories,
+          lockerGearSets: ref(hammockKitRows),
+          filteredLockerGearKits: ref(hammockKitRows),
+          isGearKitsOpen: isHammockKitsOpen,
+          isGearKitsExpanded: isHammockKitsOpen,
           totalLockerItemsCount: ref(lockerSummary.itemCount),
           lockerTotalWeightKg: ref(lockerSummary.totalWeightKg),
           navigateToGearItem: () => {},
@@ -883,12 +923,12 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     expect(allSeasonsHtml).toContain('WINTER')
     expect(allSeasonsHtml).toContain('SUMMER')
 
-    // 2. Locker seasonal toggle ('summer'): shows Foam Pad (1.49kg), hides Underquilt
+    // 2. Locker seasonal toggle ('summer'): Hammock Setup shows Foam Pad (h4, 1.5 kg) and hides Underquilt (h3) inside its kit drawer
     selectedSetSeasons.value['set-hammock'] = 'summer'
     const summerPreviewHtml = await renderToString(createSSRApp(SeasonalGearHarness))
     expect(summerPreviewHtml).toContain('SEASONAL VARIATIONS (SUMMER • 1)')
-    expect(summerPreviewHtml).toContain('Z Lite Foam Pad')
-    expect(summerPreviewHtml).not.toContain('Revolt Underquilt')
+    expect(summerPreviewHtml).toContain('id="kit-member-set-hammock-h4"')
+    expect(summerPreviewHtml).not.toContain('id="kit-member-set-hammock-h3"')
     expect(summerPreviewHtml).toContain('1.5 kg')
 
     // 3. Field Loadouts auto-scope Hammock Setup to the active loadout's season

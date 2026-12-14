@@ -178,24 +178,20 @@ describe('Acceptance: Gear Sets End-to-End CMS-to-UI Pipeline', () => {
     return fetchMock
   }
 
-  it('groups Cooking Set into a single accordion row in both Equipment Locker and Field Loadouts with zero standalone duplicates', async () => {
+  it('separates gear kits into lockerGearSets while keeping all items in categories and grouping sets in Field Loadouts', async () => {
     stubCmsFetch(buildRealisticCmsResponses())
 
-    const { gearItems, gearSets, gearCategories, loadoutKits, error, fetchGear } = useNitfCms()
+    const { gearItems, gearSets, gearCategories, lockerGearSets, loadoutKits, error, fetchGear } = useNitfCms()
     await fetchGear()
 
     expect(error.value).toBeNull()
     expect(gearItems.value).toHaveLength(6)
     expect(gearSets.value).toHaveLength(2)
 
-    // --- 1. EQUIPMENT LOCKER ---
-    const cookCat = gearCategories.value.find(c => c.name === 'COOK')
-    expect(cookCat).toBeDefined()
-    // Pot (101), Gas Burner (102), Gas Stand (103) are in Cooking Set; Mug (106) is in Trail Hydration & Brew Kit.
-    // Therefore COOK must have ONLY the single Cooking Set row and NO standalone rows!
-    expect(cookCat!.items).toHaveLength(1)
-    const lockerCookSet = cookCat!.items[0]
-    expect(lockerCookSet.id).toBe('set-101')
+    // --- 1. EQUIPMENT LOCKER: DEDICATED GEAR KITS + ALL ITEMS PER CATEGORY ---
+    expect(lockerGearSets.value).toHaveLength(2)
+    const lockerCookSet = lockerGearSets.value.find(s => s.id === 'set-101')!
+    expect(lockerCookSet).toBeDefined()
     expect(lockerCookSet.isSet).toBe(true)
     expect(lockerCookSet.name).toBe('Cooking Set')
     expect(lockerCookSet.weightGrams).toBe(230) // 110 + 80 + 40
@@ -206,25 +202,24 @@ describe('Acceptance: Gear Sets End-to-End CMS-to-UI Pipeline', () => {
     ])
     expect(getSetBadgeLabel(lockerCookSet)).toBe('SET • 3 ITEMS')
     expect(getSetSectionLabel(lockerCookSet)).toBe('SET CONTENTS (3 ITEMS)')
-    // Set row itself has no review triggers; member retains its review link
     expect(lockerCookSet.insightIds).toEqual([])
     expect(lockerCookSet.members![1].insightIds).toEqual(['soto-windmaster-field-report'])
-    expect(getCategoryUnderlyingItemCount(cookCat!.items)).toBe(3)
 
-    // Standalone item (Akto 1P Tent) remains as a normal standalone entry
+    const lockerBrewSet = lockerGearSets.value.find(s => s.id === 'set-102')!
+    expect(lockerBrewSet).toBeDefined()
+    expect(lockerBrewSet.members?.map(m => m.id)).toEqual(['105', '106'])
+
+    // Every individual item appears in its own category regardless of kit membership
+    const cookCat = gearCategories.value.find(c => c.name === 'COOK')
+    expect(cookCat?.items.map(i => i.id)).toEqual(['101', '102', '103', '106'])
+    expect(getCategoryUnderlyingItemCount(cookCat!.items)).toBe(4)
+
     const shelterCat = gearCategories.value.find(c => c.name === 'SHELTER')
-    expect(shelterCat).toBeDefined()
-    expect(shelterCat!.items).toHaveLength(1)
-    expect(shelterCat!.items[0].id).toBe('104')
-    expect(shelterCat!.items[0].isSet).toBeUndefined()
+    expect(shelterCat?.items.map(i => i.id)).toEqual(['104'])
     expect(shelterCat!.items[0].name).toBe('Akto 1P Tent')
 
-    // Cross-category set in WATER suppresses Mug from COOK and Filter from WATER standalone
     const waterCat = gearCategories.value.find(c => c.name === 'WATER')
-    expect(waterCat).toBeDefined()
-    expect(waterCat!.items).toHaveLength(1)
-    expect(waterCat!.items[0].id).toBe('set-102')
-    expect(waterCat!.items[0].members?.map(m => m.id)).toEqual(['105', '106'])
+    expect(waterCat?.items.map(i => i.id)).toEqual(['105'])
 
     // Zero double-counting in Locker summary: 110+80+40+1700+63+70 = 2063g = 2.06 KG, 6 items
     expect(computeLockerSummary(gearCategories.value)).toEqual({
@@ -279,30 +274,40 @@ describe('Acceptance: Gear Sets End-to-End CMS-to-UI Pipeline', () => {
   it('supports cross-category filtering, search across nested members, and deep-link parent set resolution', async () => {
     stubCmsFetch(buildRealisticCmsResponses())
 
-    const { gearCategories, fetchGear } = useNitfCms()
+    const { gearCategories, lockerGearSets, fetchGear } = useNitfCms()
     await fetchGear()
 
-    // Filtering Equipment Locker by 'COOK' must still surface the WATER set because Snow Peak Mug (category: 'cook') is inside it
-    const cookFiltered = filterLockerCategories(gearCategories.value, 'COOK', '')
-    expect(cookFiltered.map(c => c.name)).toEqual(['COOK', 'WATER'])
-    expect(cookFiltered[0].items[0].id).toBe('set-101')
-    expect(cookFiltered[1].items[0].id).toBe('set-102')
+    const kitsSection = [{ name: 'GEAR KITS', items: lockerGearSets.value }]
 
-    // Searching by nested member brand/name ('WindMaster') matches Cooking Set
+    // Filtering Equipment Locker by 'COOK' returns all 4 cook items directly, and filtering Gear Kits surfaces both sets containing COOK members
+    const cookFiltered = filterLockerCategories(gearCategories.value, 'COOK', '')
+    expect(cookFiltered.map(c => c.name)).toEqual(['COOK'])
+    expect(cookFiltered[0].items.map(i => i.id)).toEqual(['101', '102', '103', '106'])
+
+    const cookKitsFiltered = filterLockerCategories(kitsSection, 'COOK', '')
+    expect(cookKitsFiltered[0].items.map(i => i.id)).toEqual(['set-101', 'set-102'])
+
+    // Searching by brand/name ('WindMaster') matches both the item directly and Cooking Set in Gear Kits
     const searchWindmaster = filterLockerCategories(gearCategories.value, 'ALL', 'WindMaster')
     expect(searchWindmaster).toHaveLength(1)
-    expect(searchWindmaster[0].items[0].id).toBe('set-101')
+    expect(searchWindmaster[0].items[0].id).toBe('102')
 
-    // Filtering by 'PACKED' finds Autumn Taiga Solo items (Tent + Cooking Set) and excludes unpacked Hydration set
+    const searchKitsWindmaster = filterLockerCategories(kitsSection, 'ALL', 'WindMaster')
+    expect(searchKitsWindmaster[0].items[0].id).toBe('set-101')
+
+    // Filtering by 'PACKED' finds Autumn Taiga Solo items (Tent + Pot/Burner/Stand) and excludes unpacked items/kits
     const packedFiltered = filterLockerCategories(gearCategories.value, 'PACKED', '')
     expect(packedFiltered.map(c => c.name)).toEqual(['COOK', 'SHELTER'])
-    expect(packedFiltered[0].items[0].id).toBe('set-101')
+    expect(packedFiltered[0].items.map(i => i.id)).toEqual(['101', '102', '103'])
     expect(packedFiltered[1].items[0].id).toBe('104')
 
-    // Deep-link from gear review of Gas Burner (102) resolves parent set 'set-101'
-    const parentSet = findParentSetForGearItem(gearCategories.value, '102')
+    const packedKitsFiltered = filterLockerCategories(kitsSection, 'PACKED', '')
+    expect(packedKitsFiltered[0].items.map(i => i.id)).toEqual(['set-101'])
+
+    // Parent set resolution works against lockerGearSets
+    const parentSet = findParentSetForGearItem(kitsSection, '102')
     expect(parentSet).not.toBeNull()
     expect(parentSet!.id).toBe('set-101')
-    expect(findParentSetForGearItem(gearCategories.value, '104')).toBeNull()
+    expect(findParentSetForGearItem(kitsSection, '104')).toBeNull()
   })
 })

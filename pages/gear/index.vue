@@ -30,7 +30,7 @@ import {
 } from '~/utils/gearLedger'
 import { resolveGearOutboundLink } from '~/utils/formatters'
 
-const { gearItems, gearTypes, gearInsights, loadoutKits, gearCategories, error: cmsError, fetchGear } = useNitfCms()
+const { gearItems, gearTypes, gearInsights, loadoutKits, gearCategories, lockerGearSets, error: cmsError, fetchGear } = useNitfCms()
 
 await useAsyncData('nitf-gear-ledger', () => fetchGear())
 
@@ -380,6 +380,30 @@ const filteredLockerCategories = computed(() =>
   )
 )
 
+const isGearKitsOpen = ref(false)
+
+const filteredLockerGearKits = computed(() => {
+  if (!lockerGearSets.value.length) return []
+  const filtered = filterLockerCategories(
+    [{ name: 'GEAR KITS', items: lockerGearSets.value }],
+    'ALL',
+    lockerSearchQuery.value,
+    {
+      selectedTypes: selectedLockerTypes.value,
+      packedOnly: lockerPackedOnly.value,
+      reviewedOnly: lockerReviewedOnly.value,
+      isItemReviewed: (item) => getInsightsForItem(item).length > 0
+    }
+  )
+  return filtered[0]?.items || []
+})
+
+const isGearKitsExpanded = computed(
+  () =>
+    isGearKitsOpen.value ||
+    (filteredLockerCategories.value.length === 0 && filteredLockerGearKits.value.length > 0)
+)
+
 const lockerSummary = computed(() => computeLockerSummary(filteredLockerCategories.value))
 
 const totalLockerItemsCount = computed(() => lockerSummary.value.itemCount)
@@ -410,12 +434,7 @@ async function navigateToGearItem(gearItemId?: string) {
   resetLockerFilters()
 
   const targetId = String(gearItemId)
-  const parentSet = findParentSetForGearItem(gearCategories.value, targetId)
-  if (parentSet) {
-    expandedItemLoadouts.value[String(parentSet.id)] = true
-  } else {
-    expandedItemLoadouts.value[targetId] = true
-  }
+  expandedItemLoadouts.value[targetId] = true
   highlightedGearItemId.value = targetId
 
   await nextTick()
@@ -983,7 +1002,7 @@ async function copyLoadoutManifest() {
           </div>
 
           <!-- Categorized Master Equipment Inventory -->
-          <div v-if="filteredLockerCategories.length === 0" class="insights-empty-state font-mono">
+          <div v-if="filteredLockerCategories.length === 0 && filteredLockerGearKits.length === 0" class="insights-empty-state font-mono">
             <span class="material-symbols-outlined empty-icon">inventory_2</span>
             <p class="empty-title">
               {{
@@ -1011,6 +1030,307 @@ async function copyLoadoutManifest() {
             </button>
           </div>
           <div v-else class="kits-list">
+            <!-- Dedicated Collapsible Gear Kits Section -->
+            <section
+              v-if="filteredLockerGearKits.length > 0"
+              :class="[
+                'kit-category-section',
+                'gear-kits-section',
+                {
+                  'is-collapsed': !isGearKitsExpanded,
+                  'sort-menu-open': openSortMenuKey === 'locker-gear-kits'
+                }
+              ]"
+            >
+              <div class="category-header font-mono">
+                <button
+                  type="button"
+                  class="category-collapse-trigger font-mono"
+                  :aria-expanded="isGearKitsExpanded"
+                  aria-controls="locker-gear-kits-panel"
+                  @click="isGearKitsOpen = !isGearKitsOpen"
+                >
+                  <span class="material-symbols-outlined gear-kits-icon" aria-hidden="true">layers</span>
+                  <h3 class="category-title">Gear Kits</h3>
+                  <span class="category-header-sep" aria-hidden="true">-</span>
+                  <span class="category-item-count">
+                    {{ filteredLockerGearKits.length }} {{ filteredLockerGearKits.length === 1 ? 'Kit' : 'Kits' }}
+                  </span>
+                </button>
+
+                <div class="category-header-right">
+                  <div v-if="isGearKitsExpanded" class="category-sort-control" @click.stop>
+                    <button
+                      type="button"
+                      :class="['category-sort-btn font-mono', { open: openSortMenuKey === 'locker-gear-kits' }]"
+                      aria-haspopup="listbox"
+                      :aria-expanded="openSortMenuKey === 'locker-gear-kits'"
+                      aria-label="Sort Gear Kits"
+                      @click="toggleSortMenu('locker-gear-kits')"
+                    >
+                      <span class="material-symbols-outlined category-sort-icon" aria-hidden="true">swap_vert</span>
+                      <span class="category-sort-label">{{ getCategorySortLabel(getCategorySort('locker-gear-kits')) }}</span>
+                      <span :class="['material-symbols-outlined category-sort-chevron', { rotated: openSortMenuKey === 'locker-gear-kits' }]" aria-hidden="true">expand_more</span>
+                    </button>
+
+                    <Transition name="sort-menu">
+                      <div
+                        v-if="openSortMenuKey === 'locker-gear-kits'"
+                        class="category-sort-menu font-mono"
+                        role="listbox"
+                        aria-label="Sort Gear Kits options"
+                      >
+                        <button
+                          v-for="opt in CATEGORY_SORT_OPTIONS"
+                          :key="opt.id"
+                          type="button"
+                          role="option"
+                          :aria-selected="getCategorySort('locker-gear-kits') === opt.id"
+                          :class="['category-sort-option', { active: getCategorySort('locker-gear-kits') === opt.id }]"
+                          @click="selectCategorySort('locker-gear-kits', opt.id)"
+                        >
+                          <span>{{ opt.label }}</span>
+                          <span v-if="getCategorySort('locker-gear-kits') === opt.id" class="material-symbols-outlined category-sort-check" aria-hidden="true">check</span>
+                        </button>
+                      </div>
+                    </Transition>
+                  </div>
+
+                  <button
+                    type="button"
+                    class="category-collapse-icon-btn"
+                    :aria-expanded="isGearKitsExpanded"
+                    aria-controls="locker-gear-kits-panel"
+                    :aria-label="isGearKitsExpanded ? 'Collapse Gear Kits' : 'Expand Gear Kits'"
+                    @click="isGearKitsOpen = !isGearKitsOpen"
+                  >
+                    <span :class="['material-symbols-outlined category-collapse-chevron', { rotated: isGearKitsExpanded }]" aria-hidden="true">expand_more</span>
+                  </button>
+                </div>
+              </div>
+
+              <div v-if="isGearKitsExpanded" id="locker-gear-kits-panel" class="items-table">
+                <div
+                  v-for="item in sortCategoryItems(filteredLockerGearKits, getCategorySort('locker-gear-kits'))"
+                  :id="`gear-item-${item.id}`"
+                  :key="item.id"
+                  :class="[
+                    'gear-item-row',
+                    'is-set',
+                    {
+                      'gear-item-highlighted': highlightedGearItemId === String(item.id),
+                      'is-expanded': isItemLoadoutsExpanded(item.id)
+                    }
+                  ]"
+                >
+                  <div class="gear-row-main">
+                    <button
+                      :id="`locker-trigger-${item.id}`"
+                      type="button"
+                      class="gear-row-trigger"
+                      :aria-expanded="isItemLoadoutsExpanded(item.id)"
+                      :aria-controls="`locker-drawer-${item.id}`"
+                      @click="toggleItemLoadouts(item.id)"
+                    >
+                      <div class="item-primary">
+                        <div class="item-name-row">
+                          <span class="material-symbols-outlined set-layers-icon" aria-hidden="true">layers</span>
+                          <span class="item-name font-serif">{{ item.name }}</span>
+                          <span
+                            v-if="item.loadouts && item.loadouts.length > 0"
+                            class="row-icon-badge packed"
+                            title="Packed in a kit"
+                            aria-label="Packed in a kit"
+                          >
+                            <span class="material-symbols-outlined" aria-hidden="true">backpack</span>
+                          </span>
+                        </div>
+                        <div class="item-subtitle-row">
+                          <span class="set-subtitle-badge font-mono">{{ getCompactSetSubtitle(item) }}</span>
+                          <span
+                            v-if="item.hasSeasonalItems"
+                            class="seasonal-set-badge font-mono"
+                            title="Contains seasonal conditional items"
+                          >
+                            SEASONAL
+                          </span>
+                        </div>
+                      </div>
+
+                      <div class="item-side">
+                        <div class="item-weight font-mono">
+                          {{ item.hasSeasonalItems ? getSetConfiguredWeightFormatted(item, getSetSeasonSelection(item.id)) : item.weight }}
+                        </div>
+                        <span
+                          :class="['material-symbols-outlined row-expand-chevron', { rotated: isItemLoadoutsExpanded(item.id) }]"
+                          aria-hidden="true"
+                        >
+                          expand_more
+                        </span>
+                      </div>
+                    </button>
+                  </div>
+
+                  <div
+                    v-if="isItemLoadoutsExpanded(item.id)"
+                    :id="`locker-drawer-${item.id}`"
+                    role="region"
+                    :aria-labelledby="`locker-trigger-${item.id}`"
+                    class="item-expanded-drawer"
+                  >
+                    <p v-if="item.note" class="item-note font-serif">
+                      {{ item.note }}
+                    </p>
+                    <template
+                      v-for="section in getLockerSetSections(item, getSetSeasonSelection(item.id))"
+                      :key="section.id"
+                    >
+                      <div v-if="item.hasSeasonalItems && section.isSeasonal" class="set-season-toolbar font-mono">
+                        <div class="set-season-toggle-group" role="group" aria-label="Filter seasonal items by season">
+                          <button
+                            v-for="s in GEAR_SET_SEASON_FILTERS"
+                            :key="s.id"
+                            type="button"
+                            :aria-pressed="getSetSeasonSelection(item.id) === s.id"
+                            :class="['set-season-btn', { active: getSetSeasonSelection(item.id) === s.id }]"
+                            @click="setSetSeasonSelection(item.id, s.id)"
+                          >
+                            {{ s.label }}
+                          </button>
+                        </div>
+                        <span class="set-season-weight-readout">
+                          KIT WEIGHT: <strong>{{ getSetConfiguredWeightFormatted(item, getSetSeasonSelection(item.id)) }}</strong>
+                        </span>
+                      </div>
+
+                      <div class="set-drawer-section">
+                        <div :class="['set-drawer-label font-mono', { 'is-seasonal-label': section.isSeasonal }]">
+                          <span class="material-symbols-outlined icon-xs text-secondary" aria-hidden="true">{{ section.icon }}</span>
+                          <span>{{ section.label }}</span>
+                        </div>
+                        <ul :class="['set-members-list', { 'is-seasonal-list': section.isSeasonal }]" role="list">
+                          <li
+                            v-for="member in section.members"
+                            :id="`kit-member-${item.id}-${member.id}`"
+                            :key="member.id"
+                            :class="[
+                              'set-member-row',
+                              {
+                                'is-seasonal-member': section.isSeasonal
+                              }
+                            ]"
+                          >
+                            <div class="set-member-main">
+                              <img
+                                v-if="member.image"
+                                :src="member.image"
+                                :alt="member.name"
+                                class="set-member-thumb"
+                                width="36"
+                                height="36"
+                                loading="lazy"
+                                decoding="async"
+                              />
+                              <div class="set-member-info">
+                                <div class="set-member-name-row">
+                                  <span class="set-member-name font-serif">{{ member.name }}</span>
+                                  <span v-if="member.category" class="set-member-cat font-mono">{{ member.category }}</span>
+                                  <span
+                                    v-for="seasonKey in member.seasons || []"
+                                    :key="seasonKey"
+                                    :class="['season-member-pill font-mono', `season-${seasonKey}`]"
+                                  >
+                                    {{ formatMemberSeasonLabel(seasonKey) }}
+                                  </span>
+                                </div>
+                                <div v-if="member.spec" class="set-member-spec font-mono">{{ member.spec }}</div>
+                                <p v-if="member.note" class="set-member-note font-serif">{{ member.note }}</p>
+                              </div>
+                              <div class="set-member-weight font-mono">{{ member.weight }}</div>
+                            </div>
+
+                            <div
+                              v-if="getInsightsForItem(member).length > 0 || resolveGearOutboundLink(member)"
+                              class="set-member-actions"
+                            >
+                              <button
+                                v-for="rev in getInsightsForItem(member)"
+                                :key="rev.id"
+                                type="button"
+                                class="linked-review-pill font-mono"
+                                @click="openInsight(rev)"
+                              >
+                                <span class="material-symbols-outlined icon-xs text-secondary" aria-hidden="true">rate_review</span>
+                                <span class="pill-topic">REVIEW</span>
+                                <span class="pill-sep">·</span>
+                                <span class="pill-title">{{ rev.title }}</span>
+                                <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_outward</span>
+                              </button>
+                              <a
+                                v-if="resolveGearOutboundLink(member)"
+                                :href="resolveGearOutboundLink(member)?.url"
+                                :rel="resolveGearOutboundLink(member)?.rel"
+                                target="_blank"
+                                class="affiliate-link-pill font-mono"
+                              >
+                                <span class="material-symbols-outlined icon-xs" aria-hidden="true">shopping_bag</span>
+                                <span>{{ resolveGearOutboundLink(member)?.label }}</span>
+                                <span v-if="resolveGearOutboundLink(member)?.isAffiliate" class="affiliate-tag">AFFILIATE</span>
+                                <span class="material-symbols-outlined icon-xs" aria-hidden="true">open_in_new</span>
+                              </a>
+                            </div>
+                          </li>
+                        </ul>
+                      </div>
+                    </template>
+
+                    <template
+                      v-if="item.hasSeasonalItems && getSetSeasonSelection(item.id) !== 'all' && getLockerSetSections(item, getSetSeasonSelection(item.id)).every(s => !s.isSeasonal)"
+                    >
+                      <div class="set-season-toolbar font-mono">
+                        <div class="set-season-toggle-group" role="group" aria-label="Filter seasonal items by season">
+                          <button
+                            v-for="s in GEAR_SET_SEASON_FILTERS"
+                            :key="s.id"
+                            type="button"
+                            :aria-pressed="getSetSeasonSelection(item.id) === s.id"
+                            :class="['set-season-btn', { active: getSetSeasonSelection(item.id) === s.id }]"
+                            @click="setSetSeasonSelection(item.id, s.id)"
+                          >
+                            {{ s.label }}
+                          </button>
+                        </div>
+                        <span class="set-season-weight-readout">
+                          KIT WEIGHT: <strong>{{ getSetConfiguredWeightFormatted(item, getSetSeasonSelection(item.id)) }}</strong>
+                        </span>
+                      </div>
+                      <p class="set-season-empty-note font-mono">
+                        No seasonal additions for {{ formatMemberSeasonLabel(getSetSeasonSelection(item.id)) }} — core kit only.
+                      </p>
+                    </template>
+
+                    <div v-if="item.loadouts && item.loadouts.length > 0" class="expanded-actions-row">
+                      <span class="expanded-meta-label font-mono">PACKED IN:</span>
+                      <button
+                        v-for="ld in item.loadouts"
+                        :key="ld.id"
+                        type="button"
+                        class="linked-loadout-chip font-mono"
+                        :title="`Open ${ld.title} loadout`"
+                        @click="selectLoadoutById(ld.id)"
+                      >
+                        <span class="pill-topic">{{ ld.season }}</span>
+                        <span class="pill-sep">·</span>
+                        <span class="pill-title">{{ ld.title }}</span>
+                        <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_forward</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Regular Equipment Categories (All Individual Items) -->
             <section
               v-for="cat in filteredLockerCategories"
               :key="cat.name"
@@ -1072,7 +1392,6 @@ async function copyLoadoutManifest() {
                   :class="[
                     'gear-item-row',
                     {
-                      'is-set': item.isSet,
                       'gear-item-highlighted': highlightedGearItemId === String(item.id),
                       'is-expanded': isItemLoadoutsExpanded(item.id)
                     }
@@ -1089,13 +1408,6 @@ async function copyLoadoutManifest() {
                     >
                       <div class="item-primary">
                         <div class="item-name-row">
-                          <span
-                            v-if="item.isSet"
-                            class="material-symbols-outlined set-layers-icon"
-                            aria-hidden="true"
-                          >
-                            layers
-                          </span>
                           <span class="item-name font-serif">{{ item.name }}</span>
                           <span
                             v-if="item.loadouts && item.loadouts.length > 0"
@@ -1106,7 +1418,7 @@ async function copyLoadoutManifest() {
                             <span class="material-symbols-outlined" aria-hidden="true">backpack</span>
                           </span>
                           <span
-                            v-if="!item.isSet && getInsightsForItem(item).length > 0"
+                            v-if="getInsightsForItem(item).length > 0"
                             class="row-icon-badge reviewed"
                             title="Field reviewed"
                             aria-label="Field reviewed"
@@ -1114,24 +1426,14 @@ async function copyLoadoutManifest() {
                             <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
                           </span>
                         </div>
-                        <div v-if="item.isSet" class="item-subtitle-row">
-                          <span class="set-subtitle-badge font-mono">{{ getCompactSetSubtitle(item) }}</span>
-                          <span
-                            v-if="item.hasSeasonalItems"
-                            class="seasonal-set-badge font-mono"
-                            title="Contains seasonal conditional items"
-                          >
-                            SEASONAL
-                          </span>
-                        </div>
-                        <div v-else-if="getGearItemSubtitle(item)" class="item-subtitle font-mono">
+                        <div v-if="getGearItemSubtitle(item)" class="item-subtitle font-mono">
                           {{ getGearItemSubtitle(item) }}
                         </div>
                       </div>
 
                       <div class="item-side">
                         <div class="item-weight font-mono">
-                          {{ item.isSet && item.hasSeasonalItems ? getSetConfiguredWeightFormatted(item, getSetSeasonSelection(item.id)) : item.weight }}
+                          {{ item.weight }}
                         </div>
 
                         <span
@@ -1144,7 +1446,6 @@ async function copyLoadoutManifest() {
                     </button>
                   </div>
 
-                  <!-- Progressive Disclosure: Expanded Field Notes, Set Members, Loadout Links & Reviews -->
                   <div
                     v-if="isItemLoadoutsExpanded(item.id)"
                     :id="`locker-drawer-${item.id}`"
@@ -1152,158 +1453,7 @@ async function copyLoadoutManifest() {
                     :aria-labelledby="`locker-trigger-${item.id}`"
                     class="item-expanded-drawer"
                   >
-                    <template v-if="item.isSet && item.members?.length">
-                      <p v-if="item.note" class="item-note font-serif">
-                        {{ item.note }}
-                      </p>
-                      <template
-                        v-for="section in getLockerSetSections(item, getSetSeasonSelection(item.id))"
-                        :key="section.id"
-                      >
-                        <div v-if="item.hasSeasonalItems && section.isSeasonal" class="set-season-toolbar font-mono">
-                          <div class="set-season-toggle-group" role="group" aria-label="Filter seasonal items by season">
-                            <button
-                              v-for="s in GEAR_SET_SEASON_FILTERS"
-                              :key="s.id"
-                              type="button"
-                              :aria-pressed="getSetSeasonSelection(item.id) === s.id"
-                              :class="['set-season-btn', { active: getSetSeasonSelection(item.id) === s.id }]"
-                              @click="setSetSeasonSelection(item.id, s.id)"
-                            >
-                              {{ s.label }}
-                            </button>
-                          </div>
-                          <span class="set-season-weight-readout">
-                            KIT WEIGHT: <strong>{{ getSetConfiguredWeightFormatted(item, getSetSeasonSelection(item.id)) }}</strong>
-                          </span>
-                        </div>
-
-                        <div class="set-drawer-section">
-                          <div :class="['set-drawer-label font-mono', { 'is-seasonal-label': section.isSeasonal }]">
-                            <span class="material-symbols-outlined icon-xs text-secondary" aria-hidden="true">{{ section.icon }}</span>
-                            <span>{{ section.label }}</span>
-                          </div>
-                          <ul :class="['set-members-list', { 'is-seasonal-list': section.isSeasonal }]" role="list">
-                            <li
-                              v-for="member in section.members"
-                              :id="`gear-item-${member.id}`"
-                              :key="member.id"
-                              :class="[
-                                'set-member-row',
-                                {
-                                  'gear-item-highlighted': highlightedGearItemId === String(member.id),
-                                  'is-seasonal-member': section.isSeasonal
-                                }
-                              ]"
-                            >
-                              <div class="set-member-main">
-                                <img
-                                  v-if="member.image"
-                                  :src="member.image"
-                                  :alt="member.name"
-                                  class="set-member-thumb"
-                                  width="36"
-                                  height="36"
-                                  loading="lazy"
-                                  decoding="async"
-                                />
-                                <div class="set-member-info">
-                                  <div class="set-member-name-row">
-                                    <span class="set-member-name font-serif">{{ member.name }}</span>
-                                    <span v-if="member.category" class="set-member-cat font-mono">{{ member.category }}</span>
-                                    <span
-                                      v-for="seasonKey in member.seasons || []"
-                                      :key="seasonKey"
-                                      :class="['season-member-pill font-mono', `season-${seasonKey}`]"
-                                    >
-                                      {{ formatMemberSeasonLabel(seasonKey) }}
-                                    </span>
-                                  </div>
-                                  <div v-if="member.spec" class="set-member-spec font-mono">{{ member.spec }}</div>
-                                  <p v-if="member.note" class="set-member-note font-serif">{{ member.note }}</p>
-                                </div>
-                                <div class="set-member-weight font-mono">{{ member.weight }}</div>
-                              </div>
-
-                              <div
-                                v-if="getInsightsForItem(member).length > 0 || resolveGearOutboundLink(member)"
-                                class="set-member-actions"
-                              >
-                                <button
-                                  v-for="rev in getInsightsForItem(member)"
-                                  :key="rev.id"
-                                  type="button"
-                                  class="linked-review-pill font-mono"
-                                  @click="openInsight(rev)"
-                                >
-                                  <span class="material-symbols-outlined icon-xs text-secondary" aria-hidden="true">rate_review</span>
-                                  <span class="pill-topic">REVIEW</span>
-                                  <span class="pill-sep">·</span>
-                                  <span class="pill-title">{{ rev.title }}</span>
-                                  <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_outward</span>
-                                </button>
-                                <a
-                                  v-if="resolveGearOutboundLink(member)"
-                                  :href="resolveGearOutboundLink(member)?.url"
-                                  :rel="resolveGearOutboundLink(member)?.rel"
-                                  target="_blank"
-                                  class="affiliate-link-pill font-mono"
-                                >
-                                  <span class="material-symbols-outlined icon-xs" aria-hidden="true">shopping_bag</span>
-                                  <span>{{ resolveGearOutboundLink(member)?.label }}</span>
-                                  <span v-if="resolveGearOutboundLink(member)?.isAffiliate" class="affiliate-tag">AFFILIATE</span>
-                                  <span class="material-symbols-outlined icon-xs" aria-hidden="true">open_in_new</span>
-                                </a>
-                              </div>
-                            </li>
-                          </ul>
-                        </div>
-                      </template>
-
-                      <template
-                        v-if="item.hasSeasonalItems && getSetSeasonSelection(item.id) !== 'all' && getLockerSetSections(item, getSetSeasonSelection(item.id)).every(s => !s.isSeasonal)"
-                      >
-                        <div class="set-season-toolbar font-mono">
-                          <div class="set-season-toggle-group" role="group" aria-label="Filter seasonal items by season">
-                            <button
-                              v-for="s in GEAR_SET_SEASON_FILTERS"
-                              :key="s.id"
-                              type="button"
-                              :aria-pressed="getSetSeasonSelection(item.id) === s.id"
-                              :class="['set-season-btn', { active: getSetSeasonSelection(item.id) === s.id }]"
-                              @click="setSetSeasonSelection(item.id, s.id)"
-                            >
-                              {{ s.label }}
-                            </button>
-                          </div>
-                          <span class="set-season-weight-readout">
-                            KIT WEIGHT: <strong>{{ getSetConfiguredWeightFormatted(item, getSetSeasonSelection(item.id)) }}</strong>
-                          </span>
-                        </div>
-                        <p class="set-season-empty-note font-mono">
-                          No seasonal additions for {{ formatMemberSeasonLabel(getSetSeasonSelection(item.id)) }} — core kit only.
-                        </p>
-                      </template>
-
-                      <div v-if="item.loadouts && item.loadouts.length > 0" class="expanded-actions-row">
-                        <span class="expanded-meta-label font-mono">PACKED IN:</span>
-                        <button
-                          v-for="ld in item.loadouts"
-                          :key="ld.id"
-                          type="button"
-                          class="linked-loadout-chip font-mono"
-                          :title="`Open ${ld.title} loadout`"
-                          @click="selectLoadoutById(ld.id)"
-                        >
-                          <span class="pill-topic">{{ ld.season }}</span>
-                          <span class="pill-sep">·</span>
-                          <span class="pill-title">{{ ld.title }}</span>
-                          <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_forward</span>
-                        </button>
-                      </div>
-                    </template>
-
-                    <div v-else :class="['item-drawer-overview', { 'has-media': Boolean(item.image) }]">
+                    <div :class="['item-drawer-overview', { 'has-media': Boolean(item.image) }]">
                       <img
                         v-if="item.image"
                         :src="item.image"
@@ -3164,6 +3314,63 @@ async function copyLoadoutManifest() {
 .kit-category-section.sort-menu-open {
   position: relative;
   z-index: 25;
+}
+
+.gear-kits-section.is-collapsed .category-header {
+  border-radius: 6.5px;
+  border-bottom-color: transparent;
+}
+
+.category-collapse-trigger {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gear-kits-icon {
+  font-size: 15px;
+  line-height: 1;
+  color: #ff8552;
+  flex-shrink: 0;
+}
+
+.category-collapse-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #c6d1c9;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.category-collapse-icon-btn:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.category-collapse-chevron {
+  font-size: 18px;
+  line-height: 1;
+  transition: transform 0.16s ease;
+}
+
+.category-collapse-chevron.rotated {
+  transform: rotate(180deg);
 }
 
 .category-header {
