@@ -765,23 +765,6 @@ async function copyLoadoutManifest() {
           </button>
         </div>
 
-        <!-- Minimal Status Badge Legend -->
-        <div class="gear-badge-legend font-mono" aria-label="Gear status badge legend">
-          <span class="gear-legend-item">
-            <span class="row-icon-badge packed" aria-hidden="true">
-              <span class="material-symbols-outlined">backpack</span>
-            </span>
-            <span>Packed in a kit</span>
-          </span>
-          <span class="gear-legend-sep" aria-hidden="true">·</span>
-          <span class="gear-legend-item">
-            <span class="row-icon-badge reviewed" aria-hidden="true">
-              <span class="material-symbols-outlined">check_circle</span>
-            </span>
-            <span>Reviewed</span>
-          </span>
-        </div>
-
         <!-- =============================================================== -->
         <!-- SUB-MODE A: EQUIPMENT LOCKER (MASTER CATALOG & CATEGORY FILTER) -->
         <!-- =============================================================== -->
@@ -934,6 +917,23 @@ async function copyLoadoutManifest() {
                 </p>
               </div>
             </div>
+          </div>
+
+          <!-- Minimal Status Badge Legend -->
+          <div class="gear-badge-legend font-mono" aria-label="Gear status badge legend">
+            <span class="gear-legend-item">
+              <span class="row-icon-badge packed" aria-hidden="true">
+                <span class="material-symbols-outlined">backpack</span>
+              </span>
+              <span>Packed in a kit</span>
+            </span>
+            <span class="gear-legend-sep" aria-hidden="true">·</span>
+            <span class="gear-legend-item">
+              <span class="row-icon-badge reviewed" aria-hidden="true">
+                <span class="material-symbols-outlined">check_circle</span>
+              </span>
+              <span>Reviewed</span>
+            </span>
           </div>
 
           <!-- Categorized Master Equipment Inventory -->
@@ -2350,9 +2350,10 @@ async function copyLoadoutManifest() {
 .gear-badge-legend {
   display: flex;
   align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: -6px 2px 12px;
+  gap: 10px;
+  margin: -8px 0 14px;
   font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.03em;
