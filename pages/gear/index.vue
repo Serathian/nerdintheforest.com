@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import {
   type LoadoutKit,
   type GearInsight
@@ -188,6 +188,10 @@ function closeInsight() {
 }
 
 onMounted(async () => {
+  if (typeof document !== 'undefined') {
+    document.addEventListener('click', closeSortMenus)
+    document.addEventListener('keydown', handleSortMenuKeydown)
+  }
   await fetchGear()
   if (route.query.tab === 'gear') {
     activeMainTab.value = 'loadouts'
@@ -202,6 +206,13 @@ onMounted(async () => {
     if (match) {
       openInsight(match)
     }
+  }
+})
+
+onUnmounted(() => {
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('click', closeSortMenus)
+    document.removeEventListener('keydown', handleSortMenuKeydown)
   }
 })
 
@@ -266,6 +277,7 @@ const lockerReviewedOnly = ref(false)
 const expandedItemLoadouts = ref<Record<string, boolean>>({})
 const selectedSetSeasons = ref<Record<string, string>>({})
 const categorySortOrders = ref<Record<string, CategorySortOption>>({})
+const openSortMenuKey = ref<string | null>(null)
 
 function getCategorySort(key: string): CategorySortOption {
   return categorySortOrders.value[key] || 'weight-asc'
@@ -276,10 +288,22 @@ function setCategorySort(key: string, value: string) {
   categorySortOrders.value[key] = valid ? (value as CategorySortOption) : 'weight-asc'
 }
 
-function onCategorySortChange(key: string, event: Event) {
-  const target = event.target as HTMLSelectElement | null
-  if (target) {
-    setCategorySort(key, target.value)
+function toggleSortMenu(key: string) {
+  openSortMenuKey.value = openSortMenuKey.value === key ? null : key
+}
+
+function selectCategorySort(key: string, value: CategorySortOption) {
+  setCategorySort(key, value)
+  openSortMenuKey.value = null
+}
+
+function closeSortMenus() {
+  openSortMenuKey.value = null
+}
+
+function handleSortMenuKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && openSortMenuKey.value !== null) {
+    openSortMenuKey.value = null
   }
 }
 
@@ -990,7 +1014,7 @@ async function copyLoadoutManifest() {
             <section
               v-for="cat in filteredLockerCategories"
               :key="cat.name"
-              class="kit-category-section"
+              :class="['kit-category-section', { 'sort-menu-open': openSortMenuKey === `locker-${cat.name}` }]"
             >
               <div class="category-header font-mono">
                 <div class="category-header-left">
@@ -1001,26 +1025,39 @@ async function copyLoadoutManifest() {
                   </span>
                 </div>
                 <div class="category-header-right">
-                  <div class="category-sort-control">
-                    <span class="category-sort-display font-mono" aria-hidden="true">
-                      <span class="material-symbols-outlined category-sort-icon">swap_vert</span>
-                      <span class="category-sort-label">{{ getCategorySortLabel(getCategorySort(`locker-${cat.name}`)) }}</span>
-                      <span class="material-symbols-outlined category-sort-chevron">expand_more</span>
-                    </span>
-                    <select
-                      :value="getCategorySort(`locker-${cat.name}`)"
-                      class="category-sort-select"
+                  <div class="category-sort-control" @click.stop>
+                    <button
+                      type="button"
+                      :class="['category-sort-btn font-mono', { open: openSortMenuKey === `locker-${cat.name}` }]"
+                      aria-haspopup="listbox"
+                      :aria-expanded="openSortMenuKey === `locker-${cat.name}`"
                       :aria-label="`Sort ${formatCategoryHeaderTitle(cat.name)} items`"
-                      @change="onCategorySortChange(`locker-${cat.name}`, $event)"
+                      @click="toggleSortMenu(`locker-${cat.name}`)"
                     >
-                      <option
+                      <span class="material-symbols-outlined category-sort-icon" aria-hidden="true">swap_vert</span>
+                      <span class="category-sort-label">{{ getCategorySortLabel(getCategorySort(`locker-${cat.name}`)) }}</span>
+                      <span :class="['material-symbols-outlined category-sort-chevron', { rotated: openSortMenuKey === `locker-${cat.name}` }]" aria-hidden="true">expand_more</span>
+                    </button>
+
+                    <div
+                      v-if="openSortMenuKey === `locker-${cat.name}`"
+                      class="category-sort-menu font-mono"
+                      role="listbox"
+                      :aria-label="`Sort ${formatCategoryHeaderTitle(cat.name)} options`"
+                    >
+                      <button
                         v-for="opt in CATEGORY_SORT_OPTIONS"
                         :key="opt.id"
-                        :value="opt.id"
+                        type="button"
+                        role="option"
+                        :aria-selected="getCategorySort(`locker-${cat.name}`) === opt.id"
+                        :class="['category-sort-option', { active: getCategorySort(`locker-${cat.name}`) === opt.id }]"
+                        @click="selectCategorySort(`locker-${cat.name}`, opt.id)"
                       >
-                        {{ opt.label }}
-                      </option>
-                    </select>
+                        <span>{{ opt.menuLabel }}</span>
+                        <span v-if="getCategorySort(`locker-${cat.name}`) === opt.id" class="material-symbols-outlined category-sort-check" aria-hidden="true">check</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1497,7 +1534,7 @@ async function copyLoadoutManifest() {
             <section
               v-for="cat in activeLoadout.categories"
               :key="cat.name"
-              class="kit-category-section"
+              :class="['kit-category-section', { 'sort-menu-open': openSortMenuKey === `loadout-${activeLoadout.id}-${cat.name}` }]"
             >
               <div class="category-header font-mono">
                 <div class="category-header-left">
@@ -1508,26 +1545,39 @@ async function copyLoadoutManifest() {
                   </span>
                 </div>
                 <div class="category-header-right">
-                  <div class="category-sort-control">
-                    <span class="category-sort-display font-mono" aria-hidden="true">
-                      <span class="material-symbols-outlined category-sort-icon">swap_vert</span>
-                      <span class="category-sort-label">{{ getCategorySortLabel(getCategorySort(`loadout-${activeLoadout.id}-${cat.name}`)) }}</span>
-                      <span class="material-symbols-outlined category-sort-chevron">expand_more</span>
-                    </span>
-                    <select
-                      :value="getCategorySort(`loadout-${activeLoadout.id}-${cat.name}`)"
-                      class="category-sort-select"
+                  <div class="category-sort-control" @click.stop>
+                    <button
+                      type="button"
+                      :class="['category-sort-btn font-mono', { open: openSortMenuKey === `loadout-${activeLoadout.id}-${cat.name}` }]"
+                      aria-haspopup="listbox"
+                      :aria-expanded="openSortMenuKey === `loadout-${activeLoadout.id}-${cat.name}`"
                       :aria-label="`Sort ${formatCategoryHeaderTitle(cat.name)} items`"
-                      @change="onCategorySortChange(`loadout-${activeLoadout.id}-${cat.name}`, $event)"
+                      @click="toggleSortMenu(`loadout-${activeLoadout.id}-${cat.name}`)"
                     >
-                      <option
+                      <span class="material-symbols-outlined category-sort-icon" aria-hidden="true">swap_vert</span>
+                      <span class="category-sort-label">{{ getCategorySortLabel(getCategorySort(`loadout-${activeLoadout.id}-${cat.name}`)) }}</span>
+                      <span :class="['material-symbols-outlined category-sort-chevron', { rotated: openSortMenuKey === `loadout-${activeLoadout.id}-${cat.name}` }]" aria-hidden="true">expand_more</span>
+                    </button>
+
+                    <div
+                      v-if="openSortMenuKey === `loadout-${activeLoadout.id}-${cat.name}`"
+                      class="category-sort-menu font-mono"
+                      role="listbox"
+                      :aria-label="`Sort ${formatCategoryHeaderTitle(cat.name)} options`"
+                    >
+                      <button
                         v-for="opt in CATEGORY_SORT_OPTIONS"
                         :key="opt.id"
-                        :value="opt.id"
+                        type="button"
+                        role="option"
+                        :aria-selected="getCategorySort(`loadout-${activeLoadout.id}-${cat.name}`) === opt.id"
+                        :class="['category-sort-option', { active: getCategorySort(`loadout-${activeLoadout.id}-${cat.name}`) === opt.id }]"
+                        @click="selectCategorySort(`loadout-${activeLoadout.id}-${cat.name}`, opt.id)"
                       >
-                        {{ opt.label }}
-                      </option>
-                    </select>
+                        <span>{{ opt.menuLabel }}</span>
+                        <span v-if="getCategorySort(`loadout-${activeLoadout.id}-${cat.name}`) === opt.id" class="material-symbols-outlined category-sort-check" aria-hidden="true">check</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -3103,8 +3153,13 @@ async function copyLoadoutManifest() {
   background-color: #ffffff;
   border: 1.5px solid rgba(27, 46, 36, 0.24);
   border-radius: 8px;
-  overflow: hidden;
+  overflow: visible;
   box-shadow: 0 3px 12px rgba(27, 46, 36, 0.07);
+}
+
+.kit-category-section.sort-menu-open {
+  position: relative;
+  z-index: 25;
 }
 
 .category-header {
@@ -3115,6 +3170,7 @@ async function copyLoadoutManifest() {
   padding: 9px 14px;
   background-color: #1b2e24;
   color: #ffffff;
+  border-radius: 6.5px 6.5px 0 0;
   border-bottom: 2px solid #d9531e;
 }
 
@@ -3150,31 +3206,30 @@ async function copyLoadoutManifest() {
   position: relative;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+}
+
+.category-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   height: 26px;
-  min-width: 96px;
+  padding: 0 7px 0 8px;
+  border-radius: 5px;
   background-color: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 5px;
-  color: #f4ecda;
+  color: #ffffff;
+  cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.category-sort-control:hover,
-.category-sort-control:focus-within {
+.category-sort-btn:hover {
   background-color: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.42);
+  border-color: rgba(255, 255, 255, 0.4);
 }
 
-.category-sort-display {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: 100%;
-  height: 100%;
-  padding: 0 6px 0 7px;
-  pointer-events: none;
+.category-sort-btn.open {
+  background-color: rgba(255, 255, 255, 0.18);
+  border-color: #ff8552;
 }
 
 .category-sort-icon {
@@ -3185,8 +3240,6 @@ async function copyLoadoutManifest() {
 }
 
 .category-sort-label {
-  flex: 1 1 auto;
-  text-align: center;
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.03em;
@@ -3200,21 +3253,64 @@ async function copyLoadoutManifest() {
   line-height: 1;
   color: #c6d1c9;
   flex-shrink: 0;
+  transition: transform 0.15s ease;
 }
 
-.category-sort-select {
+.category-sort-chevron.rotated {
+  transform: rotate(180deg);
+}
+
+.category-sort-menu {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  margin: 0;
-  cursor: pointer;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  min-width: 156px;
+  padding: 4px;
+  border-radius: 7px;
+  background-color: #ffffff;
+  border: 1.5px solid rgba(27, 46, 36, 0.24);
+  box-shadow: 0 10px 24px rgba(17, 31, 24, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.category-sort-select option {
+.category-sort-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
   color: #1b2e24;
-  background-color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.category-sort-option:hover {
+  background-color: #f6f2e9;
+}
+
+.category-sort-option.active {
+  background-color: #f4ecda;
+  color: #111f18;
+  font-weight: 700;
+}
+
+.category-sort-check {
+  font-size: 14px;
+  line-height: 1;
+  color: #d9531e;
+  flex-shrink: 0;
 }
 
 .category-weight-badge {
@@ -3238,6 +3334,8 @@ async function copyLoadoutManifest() {
   display: flex;
   flex-direction: column;
   background-color: #ffffff;
+  border-radius: 0 0 6.5px 6.5px;
+  overflow: hidden;
 }
 
 .gear-item-row {
