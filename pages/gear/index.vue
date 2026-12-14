@@ -3165,16 +3165,21 @@ async function copyLoadoutManifest() {
 }
 
 .category-sort-select {
-  appearance: none;
-  -webkit-appearance: none;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  display: block;
   background: transparent;
+  background-image: none !important;
   border: none;
   color: #ffffff;
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.03em;
+  line-height: 26px;
   height: 26px;
   padding: 0 22px 0 23px;
+  margin: 0;
   cursor: pointer;
   outline: none;
 }
