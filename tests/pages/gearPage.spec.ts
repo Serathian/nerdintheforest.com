@@ -487,11 +487,12 @@ describe('Gear Page Accordion UI Contracts (pages/gear/index.vue & pages/gear/[s
     expect(gearVueSource).toContain('class="member-product-btn font-mono"')
     expect(gearVueSource).toContain('getGearItemProductPath(item)')
     expect(gearVueSource).toContain('loading="lazy"')
-    expect(gearVueSource).toContain('v-if="member.spec" class="set-member-spec font-mono"')
+    expect(gearVueSource).toContain('getGearItemSubtitle(member)')
+    expect(gearVueSource).toContain('IN KITS:')
 
-    // Dedicated product page renders trips, kits, reviews, gallery, and where-to-buy sections
+    // Dedicated product page renders trips, loadouts, reviews, gallery, and where-to-buy sections
     expect(gearProductVueSource).toContain('TRIPS CARRIED ON')
-    expect(gearProductVueSource).toContain('PACKED IN KITS')
+    expect(gearProductVueSource).toContain('PACKED IN LOADOUTS')
     expect(gearProductVueSource).toContain('WHERE TO BUY')
     expect(gearProductVueSource).toContain('FIELD REVIEWS')
     expect(gearProductVueSource).toContain('product-thumb-strip')

@@ -426,6 +426,19 @@ const lockerReviewedCount = computed(() => {
 
 const lockerTotalWeightKg = computed(() => lockerSummary.value.totalWeightKg)
 
+async function openGearKitInLocker(kitId: string) {
+  isGearKitsOpen.value = true
+  const rowKey = `set-${kitId}`
+  expandedItemLoadouts.value[rowKey] = true
+  await nextTick()
+  if (typeof document !== 'undefined') {
+    const el = document.getElementById(`gear-item-${rowKey}`)
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }
+}
+
 async function navigateToGearItem(gearItemId?: string) {
   if (!gearItemId) return
   closeInsight()
@@ -1397,6 +1410,22 @@ async function copyLoadoutManifest() {
                         decoding="async"
                       />
                       <div class="item-drawer-details">
+                        <div v-if="item.gearSets && item.gearSets.length > 0" class="expanded-actions-row">
+                          <span class="expanded-meta-label font-mono">IN KITS:</span>
+                          <button
+                            v-for="kit in item.gearSets"
+                            :key="kit.id"
+                            type="button"
+                            class="linked-loadout-chip font-mono"
+                            :title="`Open ${kit.name} kit`"
+                            @click="openGearKitInLocker(kit.id)"
+                          >
+                            <span class="material-symbols-outlined icon-xs" aria-hidden="true">layers</span>
+                            <span class="pill-title">{{ kit.name }}</span>
+                            <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_upward</span>
+                          </button>
+                        </div>
+
                         <div v-if="item.loadouts && item.loadouts.length > 0" class="expanded-actions-row">
                           <span class="expanded-meta-label font-mono">PACKED IN:</span>
                           <button
@@ -1751,17 +1780,7 @@ async function copyLoadoutManifest() {
                           :key="member.id"
                           class="set-member-row"
                         >
-                          <div class="set-member-main">
-                            <img
-                              v-if="member.image"
-                              :src="member.image"
-                              :alt="member.name"
-                              class="set-member-thumb"
-                              width="36"
-                              height="36"
-                              loading="lazy"
-                              decoding="async"
-                            />
+                          <div class="set-member-main set-member-main-compact">
                             <div class="set-member-info">
                               <div class="set-member-name-row">
                                 <span class="set-member-name font-serif">{{ member.name }}</span>
@@ -1779,38 +1798,24 @@ async function copyLoadoutManifest() {
                                   {{ member.status }}
                                 </span>
                               </div>
-                              <div v-if="member.spec" class="set-member-spec font-mono">{{ member.spec }}</div>
-                              <p v-if="member.note" class="set-member-note font-serif">{{ member.note }}</p>
+                              <div v-if="getGearItemSubtitle(member)" class="set-member-subtitle font-mono">
+                                {{ getGearItemSubtitle(member) }}
+                              </div>
                             </div>
-                            <div class="set-member-weight font-mono">{{ member.weight }}</div>
-                          </div>
 
-                          <div v-if="getInsightsForItem(member).length > 0 || resolveGearOutboundLink(member)" class="set-member-actions">
-                            <button
-                              v-for="rev in getInsightsForItem(member)"
-                              :key="rev.id"
-                              type="button"
-                              class="linked-review-pill font-mono"
-                              @click="openInsight(rev)"
-                            >
-                              <span class="material-symbols-outlined icon-xs text-secondary" aria-hidden="true">rate_review</span>
-                              <span class="pill-topic">REVIEW</span>
-                              <span class="pill-sep">·</span>
-                              <span class="pill-title">{{ rev.title }}</span>
-                              <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_outward</span>
-                            </button>
-                            <a
-                              v-if="resolveGearOutboundLink(member)"
-                              :href="resolveGearOutboundLink(member)?.url"
-                              :rel="resolveGearOutboundLink(member)?.rel"
-                              target="_blank"
-                              class="affiliate-link-pill font-mono"
-                            >
-                              <span class="material-symbols-outlined icon-xs" aria-hidden="true">shopping_bag</span>
-                              <span>{{ resolveGearOutboundLink(member)?.label }}</span>
-                              <span v-if="resolveGearOutboundLink(member)?.isAffiliate" class="affiliate-tag">AFFILIATE</span>
-                              <span class="material-symbols-outlined icon-xs" aria-hidden="true">open_in_new</span>
-                            </a>
+                            <div class="set-member-side">
+                              <div class="set-member-weight font-mono">{{ member.weight }}</div>
+                              <NuxtLink
+                                v-if="!member.isExtraItem"
+                                :to="getGearItemProductPath(member)"
+                                class="member-product-btn font-mono"
+                                :aria-label="`Open product page for ${member.name}`"
+                                title="Open product page"
+                              >
+                                <span>VIEW</span>
+                                <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                              </NuxtLink>
+                            </div>
                           </div>
                         </li>
                       </ul>

@@ -695,7 +695,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     expect(expandedLoadoutHtml).toContain('aria-expanded="true"')
     expect(expandedLoadoutHtml).toContain('PACKED FROM SET (2 OF 3)')
     expect(expandedLoadoutHtml).not.toContain('VIEW IN EQUIPMENT LOCKER')
-    expect(expandedLoadoutHtml).toContain('Essential piezo')
+    expect(expandedLoadoutHtml).toContain('Soto')
     expect(expandedLoadoutHtml).toContain('ESSENTIAL')
   })
 

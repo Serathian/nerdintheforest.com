@@ -264,7 +264,7 @@ useHead(() => {
             </p>
 
             <div v-if="parentSets.length > 0" class="parent-sets-row font-mono">
-              <span class="meta-label">PART OF SET:</span>
+              <span class="meta-label">IN KITS:</span>
               <span
                 v-for="set in parentSets"
                 :key="set.id"
@@ -290,7 +290,7 @@ useHead(() => {
             <div class="telemetry-sep" />
             <div class="telemetry-stat">
               <span class="telemetry-label">IN KITS</span>
-              <span class="telemetry-value">{{ itemLoadouts.length }}</span>
+              <span class="telemetry-value">{{ parentSets.length }}</span>
             </div>
             <div class="telemetry-sep" />
             <div class="telemetry-stat">
@@ -392,9 +392,9 @@ useHead(() => {
           </p>
         </section>
 
-        <!-- Packed In Kits -->
+        <!-- Packed In Loadouts -->
         <section class="product-section">
-          <h2 class="section-heading font-mono">PACKED IN KITS ({{ itemLoadouts.length }})</h2>
+          <h2 class="section-heading font-mono">PACKED IN LOADOUTS ({{ itemLoadouts.length }})</h2>
           <div v-if="itemLoadouts.length > 0" class="kits-chip-list">
             <NuxtLink
               v-for="ld in itemLoadouts"
@@ -409,7 +409,7 @@ useHead(() => {
             </NuxtLink>
           </div>
           <p v-else class="section-empty font-serif">
-            Stored in the Equipment Locker — not currently assigned to a seasonal kit.
+            Stored in the Equipment Locker — not currently assigned to a field loadout.
           </p>
         </section>
       </main>
