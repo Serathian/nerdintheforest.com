@@ -14,6 +14,9 @@ import {
   getAvailableLockerGearTypes,
   computeLockerSummary,
   getCategoryUnderlyingItemCount,
+  CATEGORY_SORT_OPTIONS,
+  formatCategoryHeaderTitle,
+  sortCategoryItems,
   findParentSetForGearItem,
   getSetBadgeLabel,
   getGearItemSubtitle,
@@ -408,6 +411,33 @@ describe('Gear Ledger UI Helpers (utils/gearLedger.ts)', () => {
     expect(byTypeSearch).toHaveLength(1)
     expect(byTypeSearch[0].items.map(i => i.id)).toEqual(['set-1'])
   })
+
+  it('formats category headers in title case and sorts category items by weight or name without mutating input', () => {
+    expect(formatCategoryHeaderTitle('ELECTRONICS')).toBe('Electronics')
+    expect(formatCategoryHeaderTitle('FIELD REPAIR & HYGIENE')).toBe('Field Repair & Hygiene')
+    expect(formatCategoryHeaderTitle('NAVIGATION & TOOLS')).toBe('Navigation & Tools')
+    expect(CATEGORY_SORT_OPTIONS.map(o => o.id)).toEqual([
+      'weight-asc',
+      'weight-desc',
+      'name-asc',
+      'name-desc'
+    ])
+
+    const categories = convertGearItemsToCategories([tent, pot, burner, stand], [], [], [])
+    const cookItems = categories.find(c => c.name === 'COOK')!.items
+    const originalIds = cookItems.map(i => i.id)
+
+    // Default: weight-asc (40g stand, 80g burner, 110g pot)
+    expect(sortCategoryItems(cookItems).map(i => i.id)).toEqual(['12', '11', '10'])
+    // weight-desc (110g pot, 80g burner, 40g stand)
+    expect(sortCategoryItems(cookItems, 'weight-desc').map(i => i.id)).toEqual(['10', '11', '12'])
+    // name-asc (Primus, Soto, Toaks)
+    expect(sortCategoryItems(cookItems, 'name-asc').map(i => i.id)).toEqual(['12', '11', '10'])
+    // name-desc (Toaks, Soto, Primus)
+    expect(sortCategoryItems(cookItems, 'name-desc').map(i => i.id)).toEqual(['10', '11', '12'])
+    // Non-mutating
+    expect(cookItems.map(i => i.id)).toEqual(originalIds)
+  })
 })
 
 describe('Gear Page Accordion UI Contracts (pages/gear/index.vue & pages/gear/[slug].vue)', () => {
@@ -471,6 +501,10 @@ describe('Gear Page Accordion UI Contracts (pages/gear/index.vue & pages/gear/[s
     expect(gearVueSource).toContain('class="gear-badge-legend font-mono"')
     expect(gearVueSource).toContain('Packed in a kit')
     expect(gearVueSource).toContain('Reviewed')
+    expect(gearVueSource).toContain('formatCategoryHeaderTitle(cat.name)')
+    expect(gearVueSource).toContain('CATEGORY_SORT_OPTIONS')
+    expect(gearVueSource).toContain('category-sort-select')
+    expect(gearVueSource).toContain('sortCategoryItems(')
     expect(gearVueSource).toContain('resetLockerFilters()')
     expect(gearVueSource).toContain('aria-controls="locker-filter-panel"')
     expect(gearVueSource).toContain('id="locker-filter-panel"')

@@ -265,6 +265,52 @@ export function getCategoryUnderlyingItemCount(items: LoadoutCategoryItem[] = []
   )
 }
 
+export type CategorySortOption = 'weight-asc' | 'weight-desc' | 'name-asc' | 'name-desc'
+
+export const CATEGORY_SORT_OPTIONS: ReadonlyArray<{ id: CategorySortOption; label: string }> = [
+  { id: 'weight-asc', label: 'Weight ↑' },
+  { id: 'weight-desc', label: 'Weight ↓' },
+  { id: 'name-asc', label: 'Name A–Z' },
+  { id: 'name-desc', label: 'Name Z–A' }
+]
+
+/**
+ * Formats an uppercase category header name into clean Title Case while preserving '&'.
+ * e.g. "ELECTRONICS" -> "Electronics", "FIELD REPAIR & HYGIENE" -> "Field Repair & Hygiene".
+ */
+export function formatCategoryHeaderTitle(name: string): string {
+  const trimmed = (name || '').trim()
+  if (!trimmed) return ''
+  return trimmed
+    .toLowerCase()
+    .split(/\s+/)
+    .map(word => (word === '&' ? '&' : word.charAt(0).toUpperCase() + word.slice(1)))
+    .join(' ')
+}
+
+/**
+ * Returns a new array of category items sorted by weight or name (default: weight ascending).
+ */
+export function sortCategoryItems(
+  items: LoadoutCategoryItem[] = [],
+  sortBy: CategorySortOption = 'weight-asc'
+): LoadoutCategoryItem[] {
+  const copy = [...(items || [])]
+  return copy.sort((a, b) => {
+    const aName = (a.name || '').trim()
+    const bName = (b.name || '').trim()
+    const nameAsc = aName.localeCompare(bName, undefined, { sensitivity: 'base' })
+
+    if (sortBy === 'name-asc') return nameAsc
+    if (sortBy === 'name-desc') return -nameAsc
+
+    const aWeight = Number(a.weightGrams) || 0
+    const bWeight = Number(b.weightGrams) || 0
+    const weightDiff = sortBy === 'weight-desc' ? bWeight - aWeight : aWeight - bWeight
+    return weightDiff !== 0 ? weightDiff : nameAsc
+  })
+}
+
 /**
  * Finds the parent GearSet row containing a given gear item ID in unfiltered locker categories.
  */

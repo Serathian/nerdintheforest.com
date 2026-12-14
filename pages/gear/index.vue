@@ -11,6 +11,10 @@ import {
   getAvailableLockerGearTypes,
   computeLockerSummary,
   getCategoryUnderlyingItemCount,
+  CATEGORY_SORT_OPTIONS,
+  formatCategoryHeaderTitle,
+  sortCategoryItems,
+  type CategorySortOption,
   findParentSetForGearItem,
   getSetBadgeLabel,
   getGearItemSubtitle,
@@ -260,6 +264,23 @@ const lockerPackedOnly = ref(false)
 const lockerReviewedOnly = ref(false)
 const expandedItemLoadouts = ref<Record<string, boolean>>({})
 const selectedSetSeasons = ref<Record<string, string>>({})
+const categorySortOrders = ref<Record<string, CategorySortOption>>({})
+
+function getCategorySort(key: string): CategorySortOption {
+  return categorySortOrders.value[key] || 'weight-asc'
+}
+
+function setCategorySort(key: string, value: string) {
+  const valid = CATEGORY_SORT_OPTIONS.some(opt => opt.id === value)
+  categorySortOrders.value[key] = valid ? (value as CategorySortOption) : 'weight-asc'
+}
+
+function onCategorySortChange(key: string, event: Event) {
+  const target = event.target as HTMLSelectElement | null
+  if (target) {
+    setCategorySort(key, target.value)
+  }
+}
 
 const availableLockerTypes = computed(() =>
   getAvailableLockerGearTypes(gearCategories.value, gearTypes.value)
@@ -972,18 +993,37 @@ async function copyLoadoutManifest() {
             >
               <div class="category-header font-mono">
                 <div class="category-header-left">
-                  <h3 class="category-title">{{ cat.name }}</h3>
+                  <h3 class="category-title">{{ formatCategoryHeaderTitle(cat.name) }}</h3>
+                  <span class="category-header-sep" aria-hidden="true">-</span>
+                  <span class="category-item-count">
+                    {{ getCategoryUnderlyingItemCount(cat.items) }} {{ getCategoryUnderlyingItemCount(cat.items) === 1 ? 'Item' : 'Items' }}
+                  </span>
                 </div>
                 <div class="category-header-right">
-                  <span class="category-item-count">
-                    {{ getCategoryUnderlyingItemCount(cat.items) }} {{ getCategoryUnderlyingItemCount(cat.items) === 1 ? 'ITEM' : 'ITEMS' }}
-                  </span>
+                  <div class="category-sort-control">
+                    <span class="material-symbols-outlined category-sort-icon" aria-hidden="true">swap_vert</span>
+                    <select
+                      :value="getCategorySort(`locker-${cat.name}`)"
+                      class="category-sort-select font-mono"
+                      :aria-label="`Sort ${formatCategoryHeaderTitle(cat.name)} items`"
+                      @change="onCategorySortChange(`locker-${cat.name}`, $event)"
+                    >
+                      <option
+                        v-for="opt in CATEGORY_SORT_OPTIONS"
+                        :key="opt.id"
+                        :value="opt.id"
+                      >
+                        {{ opt.label }}
+                      </option>
+                    </select>
+                    <span class="material-symbols-outlined category-sort-chevron" aria-hidden="true">expand_more</span>
+                  </div>
                 </div>
               </div>
 
               <div class="items-table">
                 <div
-                  v-for="item in cat.items"
+                  v-for="item in sortCategoryItems(cat.items, getCategorySort(`locker-${cat.name}`))"
                   :id="`gear-item-${item.id}`"
                   :key="item.id"
                   :class="[
@@ -1457,18 +1497,37 @@ async function copyLoadoutManifest() {
             >
               <div class="category-header font-mono">
                 <div class="category-header-left">
-                  <h3 class="category-title">{{ cat.name }}</h3>
+                  <h3 class="category-title">{{ formatCategoryHeaderTitle(cat.name) }}</h3>
+                  <span class="category-header-sep" aria-hidden="true">-</span>
+                  <span class="category-item-count">
+                    {{ getCategoryUnderlyingItemCount(cat.items) }} {{ getCategoryUnderlyingItemCount(cat.items) === 1 ? 'Item' : 'Items' }}
+                  </span>
                 </div>
                 <div class="category-header-right">
-                  <span class="category-item-count">
-                    {{ getCategoryUnderlyingItemCount(cat.items) }} {{ getCategoryUnderlyingItemCount(cat.items) === 1 ? 'ITEM' : 'ITEMS' }}
-                  </span>
+                  <div class="category-sort-control">
+                    <span class="material-symbols-outlined category-sort-icon" aria-hidden="true">swap_vert</span>
+                    <select
+                      :value="getCategorySort(`loadout-${activeLoadout.id}-${cat.name}`)"
+                      class="category-sort-select font-mono"
+                      :aria-label="`Sort ${formatCategoryHeaderTitle(cat.name)} items`"
+                      @change="onCategorySortChange(`loadout-${activeLoadout.id}-${cat.name}`, $event)"
+                    >
+                      <option
+                        v-for="opt in CATEGORY_SORT_OPTIONS"
+                        :key="opt.id"
+                        :value="opt.id"
+                      >
+                        {{ opt.label }}
+                      </option>
+                    </select>
+                    <span class="material-symbols-outlined category-sort-chevron" aria-hidden="true">expand_more</span>
+                  </div>
                 </div>
               </div>
 
               <div class="items-table">
                 <div
-                  v-for="item in cat.items"
+                  v-for="item in sortCategoryItems(cat.items, getCategorySort(`loadout-${activeLoadout.id}-${cat.name}`))"
                   :key="item.id"
                   :class="[
                     'gear-item-row',
@@ -3045,7 +3104,8 @@ async function copyLoadoutManifest() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 11px 16px;
+  gap: 10px;
+  padding: 9px 14px;
   background-color: #1b2e24;
   color: #ffffff;
   border-bottom: 2px solid #d9531e;
@@ -3053,23 +3113,83 @@ async function copyLoadoutManifest() {
 
 .category-header-left {
   display: flex;
-  align-items: center;
-  gap: 9px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
 }
 
 .category-title {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  letter-spacing: 0.03em;
   color: #ffffff;
   margin: 0;
+}
+
+.category-header-sep {
+  font-size: 11px;
+  color: rgba(198, 209, 201, 0.65);
 }
 
 .category-header-right {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
+}
+
+.category-sort-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  background-color: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 5px;
+  color: #f4ecda;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.category-sort-control:hover,
+.category-sort-control:focus-within {
+  background-color: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+.category-sort-icon {
+  position: absolute;
+  left: 7px;
+  font-size: 13px;
+  color: #ff8552;
+  pointer-events: none;
+}
+
+.category-sort-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: none;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  height: 26px;
+  padding: 0 22px 0 23px;
+  cursor: pointer;
+  outline: none;
+}
+
+.category-sort-select option {
+  color: #1b2e24;
+  background-color: #ffffff;
+}
+
+.category-sort-chevron {
+  position: absolute;
+  right: 5px;
+  font-size: 14px;
+  color: #c6d1c9;
+  pointer-events: none;
 }
 
 .category-weight-badge {
@@ -3083,9 +3203,10 @@ async function copyLoadoutManifest() {
 }
 
 .category-item-count {
-  font-size: 9.5px;
-  font-weight: 600;
+  font-size: 10.5px;
+  font-weight: 500;
   color: #c6d1c9;
+  white-space: nowrap;
 }
 
 .items-table {
