@@ -3,7 +3,7 @@ import { ref, watch, computed } from 'vue'
 import { useNitfCms } from '~/composables/useNitfCms'
 import { useFieldPass } from '~/composables/useFieldPass'
 import { filterFieldNotes } from '~/utils/fieldNoteFilters'
-import { LOCATION_CATEGORY_LIST } from '~/utils/formatters'
+import { LOCATION_CATEGORY_LIST, getAmenityMeta } from '~/utils/formatters'
 import CategoryIcon from '~/components/atoms/CategoryIcon.vue'
 
 export interface FilterState {
@@ -113,12 +113,12 @@ const distances = [
 ]
 
 const availableAmenities = [
-  { id: 'Water', label: 'Potable Water', icon: 'water_drop' },
-  { id: 'Fire Pit', label: 'Fire Pit', icon: 'local_fire_department' },
-  { id: 'Wood Shed', label: 'Wood Shed', icon: 'cabin' },
-  { id: 'Outhouse', label: 'Outhouse', icon: 'wc' },
-  { id: 'Large Tent Pitch', label: 'Large Tent Pitch', icon: 'camping' },
-  { id: 'Parking', label: 'Parking / Trailhead', icon: 'directions_car' }
+  { id: 'Water', label: 'Potable Water', icon: getAmenityMeta('potable_water').icon },
+  { id: 'Fire Pit', ...getAmenityMeta('stone_hearth') },
+  { id: 'Wood Shed', ...getAmenityMeta('timber_shelter') },
+  { id: 'Outhouse', ...getAmenityMeta('outhouse') },
+  { id: 'Large Tent Pitch', ...getAmenityMeta('large_tent_pitch') },
+  { id: 'Parking', ...getAmenityMeta('parking') }
 ]
 
 const hasActiveFilters = computed(() => {
@@ -287,7 +287,7 @@ function handleApply() {
               <span class="section-line" />
             </div>
 
-            <div class="flex flex-wrap gap-2">
+            <div class="grid grid-cols-3 gap-2">
               <button
                 v-for="cat in categories"
                 :key="cat.id"
@@ -323,7 +323,7 @@ function handleApply() {
               <span class="section-line" />
             </div>
 
-            <div class="flex flex-wrap gap-2">
+            <div class="grid grid-cols-3 gap-2">
               <button
                 v-for="area in areas"
                 :key="area.id"
@@ -643,17 +643,21 @@ function handleApply() {
 
 /* 1. Category Pills */
 .category-pill {
-  height: 30px;
-  padding: 0 12px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
   border-radius: 9999px;
-  font-size: 10.5px;
+  font-size: 10px;
   line-height: 1;
   font-weight: 500;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   background-color: #f4ecda;
   border: 1px solid rgba(115, 120, 116, 0.3);
   color: var(--color-on-surface-variant);

@@ -183,7 +183,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-2',
     slug: 'korsvatnet-hearth',
-    numberTag: '#15 HEARTH',
+    numberTag: '#15 FIRE PIT',
     title: 'Korsvatnet Hearth',
     areaId: 'nordmarka',
     area: 'Nordmarka',
@@ -214,7 +214,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-3',
     slug: 'korsbekken-rapids',
-    numberTag: '#02 SPRINGHEAD',
+    numberTag: '#02 WILD CAMP',
     title: 'Korsbekken Rapids',
     areaId: 'nordmarka',
     area: 'Nordmarka',
@@ -291,7 +291,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-4',
     slug: 'bjorgeseterfjellet-summit',
-    numberTag: '#08 SUMMIT',
+    numberTag: '#08 WILD CAMP',
     title: 'Bjørgeseterfjellet (607m)',
     areaId: 'nordmarka',
     area: 'Nordmarka',
@@ -346,7 +346,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-5',
     slug: 'dalasjohogda-summit',
-    numberTag: '#09 SUMMIT',
+    numberTag: '#09 WILD CAMP',
     title: 'Dalasjøhøgda (603m)',
     areaId: 'nordmarka',
     area: 'Nordmarka',
@@ -384,7 +384,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-6',
     slug: 'saeterberget-vista',
-    numberTag: '#11 VIEWPOINT',
+    numberTag: '#11 WILD CAMP',
     title: 'Sæterberget Vista (587m)',
     areaId: 'nordmarka',
     area: 'Nordmarka',
@@ -515,8 +515,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     visitedCount: 1,
     amenities: [
       { icon: 'camping', label: 'Tent Pitches' },
-      { icon: 'local_fire_department', label: 'Fire Pit' },
-      { icon: 'forest', label: 'Dry Wood' }
+      { icon: 'local_fire_department', label: 'Fire Pit' }
     ],
     footerFeature: 'Summit 510m',
     footerIcon: 'camping',
@@ -554,7 +553,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-kikut',
     slug: 'kikut-peak',
-    numberTag: '#12 VIEWPOINT',
+    numberTag: '#12 WILD CAMP',
     title: 'Kikut Peak (604m)',
     areaId: 'nordmarka',
     area: 'Nordmarka',
@@ -600,7 +599,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-fi-1',
     slug: 'helvetinkolu-gapahuk',
-    numberTag: '#21 SHELTER',
+    numberTag: '#21 LEAN-TO',
     title: 'Helvetinkolu Gapahuk & Gorge',
     areaId: 'pirkanmaa',
     area: 'Pirkanmaa',
@@ -655,7 +654,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-fi-2',
     slug: 'kintulammi-kirkkokivi',
-    numberTag: '#22 HEARTH',
+    numberTag: '#22 FIRE PIT',
     title: 'Kintulammi Kirkkokivi Hearth',
     areaId: 'pirkanmaa',
     area: 'Pirkanmaa',
@@ -692,7 +691,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-fi-3',
     slug: 'seitseminen-pitkajarvi',
-    numberTag: '#23 SPRINGHEAD',
+    numberTag: '#23 WILD CAMP',
     title: 'Seitseminen Pitkäjärvi Spring',
     areaId: 'pirkanmaa',
     area: 'Pirkanmaa',
@@ -706,8 +705,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     amenities: [
       { icon: 'water_drop', label: 'Potable Spring' },
       { icon: 'cabin', label: 'Wood Shed' },
-      { icon: 'local_fire_department', label: 'Fire Pit' },
-      { icon: 'forest', label: 'Dry Wood' }
+      { icon: 'local_fire_department', label: 'Fire Pit' }
     ],
     footerFeature: 'Natural spring pool',
     footerIcon: 'filter_alt',
@@ -755,7 +753,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-fi-4',
     slug: 'hervantajarvi-kallio-vista',
-    numberTag: '#24 VIEWPOINT',
+    numberTag: '#24 WILD CAMP',
     title: 'Hervantajärvi Kallio Vista',
     areaId: 'pirkanmaa',
     area: 'Pirkanmaa',
@@ -807,7 +805,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-fi-5',
     slug: 'vaha-riutta-laavu',
-    numberTag: '#25 SHELTER',
+    numberTag: '#25 LEAN-TO',
     title: 'Vähä-Riutan laavu',
     areaId: 'pirkanmaa',
     area: 'Pirkanmaa',
@@ -896,7 +894,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'vaha-kauas-laavu',
     slug: 'vaha-kauas-laavu',
-    numberTag: '#27 SHELTER',
+    numberTag: '#27 LEAN-TO',
     title: 'Vähä-Kauas laavu',
     areaId: 'pirkanmaa',
     area: 'Pirkanmaa',
@@ -981,7 +979,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'pirunkirkko-nakoalapaikka',
     slug: 'pirunkirkko-nakoalapaikka',
-    numberTag: '#29 VIEWPOINT',
+    numberTag: '#29 WILD CAMP',
     title: 'Pirunkirkko näköalapaikka',
     areaId: 'pirkanmaa',
     area: 'Pirkanmaa',
@@ -1022,7 +1020,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'kirskaanniemi-laavu',
     slug: 'kirskaanniemi-laavu',
-    numberTag: '#30 SHELTER',
+    numberTag: '#30 LEAN-TO',
     title: 'Kirskaanniemi laavu',
     areaId: 'pirkanmaa',
     area: 'Pirkanmaa',
