@@ -27,6 +27,7 @@ const BRASS_HALO = 'rgba(212, 163, 56, 0.36)'
 const PINE_INK = '#1b2e24'
 
 export const MARKER_IMAGE_PREFIX = 'nitf-marker-'
+export const CLUSTER_QUIET_BADGE_IMAGE_ID = 'nitf-cluster-quiet-badge'
 
 export const MARKER_STYLES: Record<string, MarkerStyle> = {
   // Gapahuk / lean-to cabin — deep pine
@@ -94,6 +95,63 @@ export function parseMarkerImageId(id: string): { type: string; selected: boolea
   const isFieldPass = rest.endsWith('-fp')
   if (isFieldPass) rest = rest.slice(0, -'-fp'.length)
   return { type: rest, selected, isFieldPass }
+}
+
+/**
+ * Draws a burnished-brass crest badge with a pine-ink checkmark seal centred at (bx, by).
+ */
+function drawQuietCrestSeal(
+  ctx: CanvasRenderingContext2D,
+  bx: number,
+  by: number,
+  br: number,
+  checkStrokeWidth: number
+): void {
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(bx, by, br, 0, Math.PI * 2)
+  ctx.fillStyle = BRASS
+  ctx.fill()
+  ctx.lineWidth = 1.4
+  ctx.strokeStyle = PINE_INK
+  ctx.stroke()
+
+  ctx.beginPath()
+  ctx.moveTo(bx - br * 0.44, by + br * 0.04)
+  ctx.lineTo(bx - br * 0.12, by + br * 0.36)
+  ctx.lineTo(bx + br * 0.48, by - br * 0.32)
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = checkStrokeWidth
+  ctx.strokeStyle = PINE_INK
+  ctx.stroke()
+  ctx.restore()
+}
+
+/**
+ * Draws the standalone burnished-brass checkmark crest badge for map clusters
+ * that contain one or more quiet Field Pass locations.
+ */
+export function createClusterQuietBadgeImage(
+  pixelRatio = 2
+): { width: number; height: number; data: Uint8ClampedArray } | null {
+  if (typeof document === 'undefined') return null
+
+  const br = 6
+  const pad = 2.5
+  const size = Math.ceil((br + pad) * 2)
+
+  const canvas = document.createElement('canvas')
+  canvas.width = size * pixelRatio
+  canvas.height = size * pixelRatio
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  ctx.scale(pixelRatio, pixelRatio)
+
+  drawQuietCrestSeal(ctx, size / 2, size / 2, br, 1.75)
+
+  const img = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  return { width: img.width, height: img.height, data: img.data }
 }
 
 /**
@@ -184,29 +242,7 @@ export function createMarkerImage(
 
   // Top-right burnished brass crest badge with checkmark seal matching the "Pass Active" verified icon
   if (isFieldPass) {
-    const bx = cx + r * 0.72
-    const by = cy - r * 0.72
-    const br = selected ? 6.4 : 5.6
-
-    ctx.save()
-    ctx.beginPath()
-    ctx.arc(bx, by, br, 0, Math.PI * 2)
-    ctx.fillStyle = BRASS
-    ctx.fill()
-    ctx.lineWidth = 1.4
-    ctx.strokeStyle = PINE_INK
-    ctx.stroke()
-
-    ctx.beginPath()
-    ctx.moveTo(bx - br * 0.44, by + br * 0.04)
-    ctx.lineTo(bx - br * 0.12, by + br * 0.36)
-    ctx.lineTo(bx + br * 0.48, by - br * 0.32)
-    ctx.lineCap = 'round'
-    ctx.lineJoin = 'round'
-    ctx.lineWidth = selected ? 1.85 : 1.65
-    ctx.strokeStyle = PINE_INK
-    ctx.stroke()
-    ctx.restore()
+    drawQuietCrestSeal(ctx, cx + r * 0.72, cy - r * 0.72, selected ? 6.4 : 5.6, selected ? 1.85 : 1.65)
   }
 
   const img = ctx.getImageData(0, 0, canvas.width, canvas.height)

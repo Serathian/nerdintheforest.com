@@ -1,9 +1,13 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import {
+  CLUSTER_QUIET_BADGE_IMAGE_ID,
   MARKER_IMAGE_PREFIX,
   markerImageId,
   parseMarkerImageId,
-  createMarkerImage
+  createMarkerImage,
+  createClusterQuietBadgeImage
 } from '../../utils/mapMarkers'
 
 describe('mapMarkers Field Pass visual differentiation', () => {
@@ -92,5 +96,65 @@ describe('mapMarkers Field Pass visual differentiation', () => {
     expect(strokeColors).toContain('rgba(212, 163, 56, 0.36)')
     expect(strokeColors).toContain('#d4a338')
     expect(fillColors).toContain('#d4a338')
+  })
+
+  it('renders the standalone burnished-brass checkmark crest badge for quiet clusters', () => {
+    const strokeColors: string[] = []
+    const fillColors: string[] = []
+    const mockCtx: Record<string, any> = {
+      scale: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      arc: vi.fn(),
+      fill: vi.fn(() => {
+        fillColors.push(String(mockCtx.fillStyle))
+      }),
+      stroke: vi.fn(() => {
+        strokeColors.push(String(mockCtx.strokeStyle))
+      }),
+      getImageData: vi.fn((_x: number, _y: number, w: number, h: number) => ({
+        width: w,
+        height: h,
+        data: new Uint8ClampedArray(w * h * 4)
+      })),
+      fillStyle: '',
+      strokeStyle: '',
+      lineCap: '',
+      lineJoin: '',
+      lineWidth: 1
+    }
+
+    vi.stubGlobal('document', {
+      createElement: () => ({
+        width: 0,
+        height: 0,
+        getContext: () => mockCtx
+      })
+    })
+
+    expect(CLUSTER_QUIET_BADGE_IMAGE_ID).toBe('nitf-cluster-quiet-badge')
+    const badge = createClusterQuietBadgeImage(2)
+    expect(badge).not.toBeNull()
+    expect(badge!.width).toBe(34)
+    expect(badge!.height).toBe(34)
+    expect(fillColors).toContain('#d4a338')
+    expect(strokeColors).toContain('#1b2e24')
+  })
+
+  it('configures MapCanvas clusters to surface quiet Field Pass locations', () => {
+    const mapCanvasSrc = readFileSync(
+      resolve(__dirname, '../../components/atoms/MapCanvas.vue'),
+      'utf8'
+    )
+
+    expect(mapCanvasSrc).toContain("hasQuietLocation: ['any', ['==', ['get', 'isFieldPass'], true]]")
+    expect(mapCanvasSrc).toContain("quietCount: ['+', ['case', ['==', ['get', 'isFieldPass'], true], 1, 0]]")
+    expect(mapCanvasSrc).toContain("id: 'nitf-cluster-quiet-halo'")
+    expect(mapCanvasSrc).toContain("id: 'nitf-cluster-quiet-badge'")
+    expect(mapCanvasSrc).toContain('CLUSTER_QUIET_BADGE_IMAGE_ID')
+    expect(mapCanvasSrc).toContain('clusterStrokeColorExpression')
   })
 })
