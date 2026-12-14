@@ -84,7 +84,7 @@ const isHorizontal = computed(() => props.variant === 'horizontal')
         <text
           x="276"
           y="150"
-          font-family="'Newsreader', Georgia, 'Times New Roman', serif"
+          font-family="'Newsreader Variable', 'Newsreader', Georgia, 'Times New Roman', serif"
           font-size="72"
           font-weight="500"
           letter-spacing="-1.2"

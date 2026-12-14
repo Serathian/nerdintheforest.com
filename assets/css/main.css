@@ -61,7 +61,7 @@
   --margin: 1rem;
 
   /* Fonts */
-  --font-serif: 'Newsreader', Georgia, serif;
+  --font-serif: 'Newsreader Variable', 'Newsreader', Georgia, serif;
   --font-mono: 'JetBrains Mono', monospace;
 }
 
@@ -127,7 +127,7 @@ html, body {
 
 /* Material Symbols Outlined Icon Helper */
 .material-symbols-outlined {
-  font-family: 'Material Symbols Outlined';
+  font-family: 'Material Symbols Outlined Variable', 'Material Symbols Outlined';
   font-weight: normal;
   font-style: normal;
   font-size: 24px;
