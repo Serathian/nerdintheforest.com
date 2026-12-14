@@ -173,4 +173,12 @@ describe('Dedicated Location Page Data Layer (/locations/[slug])', () => {
     expect(pageSrc).toContain('grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)')
     expect(pageSrc).toContain('min-width: 0;')
   })
+
+  it('#27 renders direct-parking fallback and empty-state trailhead hint instead of an empty access panel', () => {
+    const pageSrc = readFileSync(resolve(__dirname, '../../pages/locations/[slug].vue'), 'utf8')
+    expect(pageSrc).toContain('data-testid="trailhead-details-box"')
+    expect(pageSrc).toContain('data-testid="trailhead-direct-parking-box"')
+    expect(pageSrc).toContain('data-testid="trailhead-empty-hint"')
+    expect(pageSrc).toContain('NO LINKED TRAILHEAD — REMOTE BACKCOUNTRY ACCESS OR PENDING FIELD SURVEY')
+  })
 })
