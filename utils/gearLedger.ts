@@ -267,15 +267,11 @@ export function getCategoryUnderlyingItemCount(items: LoadoutCategoryItem[] = []
 
 export type CategorySortOption = 'weight-asc' | 'weight-desc' | 'name-asc' | 'name-desc'
 
-export const CATEGORY_SORT_OPTIONS: ReadonlyArray<{
-  id: CategorySortOption
-  label: string
-  menuLabel: string
-}> = [
-  { id: 'weight-asc', label: 'Weight ↑', menuLabel: 'Weight: Lightest' },
-  { id: 'weight-desc', label: 'Weight ↓', menuLabel: 'Weight: Heaviest' },
-  { id: 'name-asc', label: 'Name A–Z', menuLabel: 'Name: A → Z' },
-  { id: 'name-desc', label: 'Name Z–A', menuLabel: 'Name: Z → A' }
+export const CATEGORY_SORT_OPTIONS: ReadonlyArray<{ id: CategorySortOption; label: string }> = [
+  { id: 'weight-asc', label: 'Weight ↑' },
+  { id: 'weight-desc', label: 'Weight ↓' },
+  { id: 'name-asc', label: 'Name A–Z' },
+  { id: 'name-desc', label: 'Name Z–A' }
 ]
 
 export function getCategorySortLabel(sortBy: CategorySortOption = 'weight-asc'): string {

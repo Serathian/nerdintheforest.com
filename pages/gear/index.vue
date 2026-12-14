@@ -1055,7 +1055,7 @@ async function copyLoadoutManifest() {
                           :class="['category-sort-option', { active: getCategorySort(`locker-${cat.name}`) === opt.id }]"
                           @click="selectCategorySort(`locker-${cat.name}`, opt.id)"
                         >
-                          <span>{{ opt.menuLabel }}</span>
+                          <span>{{ opt.label }}</span>
                           <span v-if="getCategorySort(`locker-${cat.name}`) === opt.id" class="material-symbols-outlined category-sort-check" aria-hidden="true">check</span>
                         </button>
                       </div>
@@ -1577,7 +1577,7 @@ async function copyLoadoutManifest() {
                           :class="['category-sort-option', { active: getCategorySort(`loadout-${activeLoadout.id}-${cat.name}`) === opt.id }]"
                           @click="selectCategorySort(`loadout-${activeLoadout.id}-${cat.name}`, opt.id)"
                         >
-                          <span>{{ opt.menuLabel }}</span>
+                          <span>{{ opt.label }}</span>
                           <span v-if="getCategorySort(`loadout-${activeLoadout.id}-${cat.name}`) === opt.id" class="material-symbols-outlined category-sort-check" aria-hidden="true">check</span>
                         </button>
                       </div>
@@ -3269,7 +3269,7 @@ async function copyLoadoutManifest() {
   top: calc(100% + 6px);
   right: 0;
   z-index: 40;
-  min-width: 156px;
+  min-width: 116px;
   padding: 4px;
   border-radius: 7px;
   background-color: #26392f;
