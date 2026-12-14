@@ -146,7 +146,7 @@ describe('Nitro Field Pass & CMS BFF Server Routes', () => {
       )
       expect(locEvent.node.res.getHeader('cache-control')).toBe('private, no-store')
 
-      // 2. Unauthenticated nitf_loadouts -> no private/no-store forced
+      // 2. Unauthenticated nitf_loadouts & nitf_gear_types -> allowed, no private/no-store forced
       const loadoutEvent = makeEvent({
         method: 'GET',
         url: '/api/cms/nitf_loadouts?depth=2',
@@ -154,6 +154,14 @@ describe('Nitro Field Pass & CMS BFF Server Routes', () => {
       })
       await cmsProxyHandler(loadoutEvent)
       expect(loadoutEvent.node.res.getHeader('cache-control')).toBeUndefined()
+
+      const gearTypesEvent = makeEvent({
+        method: 'GET',
+        url: '/api/cms/nitf_gear_types?limit=200',
+        params: { path: 'nitf_gear_types' }
+      })
+      const gearTypesRes = await cmsProxyHandler(gearTypesEvent)
+      expect(gearTypesRes).toEqual({ docs: [{ id: 1 }] })
 
       // 3. Authenticated nitf_loadouts -> forwards x-field-pass-session and sets private, no-store
       const authLoadoutEvent = makeEvent({

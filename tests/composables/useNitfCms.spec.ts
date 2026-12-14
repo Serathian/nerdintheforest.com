@@ -304,15 +304,16 @@ describe('useNitfCms Composable & Data Transformers', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
 
-    const { gearSets, gearCategories, loadoutKits, error, fetchGear } = useNitfCms()
+    const { gearSets, gearCategories, lockerGearSets, loadoutKits, error, fetchGear } = useNitfCms()
     await fetchGear()
 
     expect(error.value).toBeNull()
     expect(gearSets.value).toHaveLength(1)
     expect(gearCategories.value).toHaveLength(1)
-    expect(gearCategories.value[0].items).toHaveLength(1)
-    expect(gearCategories.value[0].items[0].id).toBe('set-1')
-    expect(gearCategories.value[0].items[0].members).toHaveLength(3)
+    expect(gearCategories.value[0].items).toHaveLength(3)
+    expect(lockerGearSets.value).toHaveLength(1)
+    expect(lockerGearSets.value[0].id).toBe('set-1')
+    expect(lockerGearSets.value[0].members).toHaveLength(3)
 
     expect(loadoutKits.value).toHaveLength(1)
     expect(loadoutKits.value[0].totalItemsCount).toBe(3)

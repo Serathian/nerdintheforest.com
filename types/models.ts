@@ -154,19 +154,42 @@ export type GearCategory =
   | 'electronics'
   | 'hygiene_repair'
 
+export interface GearItemGalleryEntry {
+  id?: string
+  image: Relation<CmsMedia> | string
+  caption?: string
+}
+
+export interface GearBuyLink {
+  id?: string
+  label: string
+  url: string
+  isAffiliate?: boolean
+}
+
+export interface GearType {
+  id: string
+  name: string
+  slug: string
+}
+
 export interface GearItem {
   id: string
+  slug?: string           // e.g. "hilleberg-akto-1p-tent"
   name: string            // e.g. "Akto 1P"
   brand: string           // e.g. "Hilleberg"
+  gearType?: GearType     // e.g. { id, name: "Tent", slug: "tent" }
   category: GearCategory
   weightGrams: number     // single source of truth (e.g. 1700)
   specNote?: string       // e.g. "Kerlon 1200 • 4-Season Solo Tunnel"
   notes?: string          // e.g. "Proven in gale-force winds on exposed crags."
   image?: CmsMedia | string
+  gallery?: GearItemGalleryEntry[]
   productUrl?: string
   affiliateUrl?: string
   merchantName?: string
   isAffiliate?: boolean
+  buyLinks?: GearBuyLink[]
   reviews?: Relation<GearReview>[] // One item can have several linked reviews
 }
 

@@ -6,6 +6,7 @@ import {
   mockGearReviews,
   mockLoadouts,
   convertGearItemsToCategories,
+  convertGearSetsToCategoryItems,
   convertLoadoutToKit,
   getMatchingLoadoutsForItem,
   type GearItem,
@@ -178,7 +179,7 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
     keyTakeaways: ['No warping', 'Nests canister', 'Light']
   }
 
-  it('groups set members into a single locker row with set- prefix and suppresses standalone duplicates', () => {
+  it('builds gear kit rows with set- prefix while keeping all individual items visible in their categories', () => {
     const loadoutViaSet: Loadout = {
       id: 'autumn',
       slug: 'autumn',
@@ -197,21 +198,17 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
       items: ['non-existent-id']
     }
 
-    const categories = convertGearItemsToCategories(
+    const kitRows = convertGearSetsToCategoryItems(
+      [cookingSet, emptySet],
       [tent, pot, burner, stand, filter],
       [potReview],
-      [loadoutViaSet],
-      [cookingSet, emptySet]
+      [loadoutViaSet]
     )
 
     // Empty set must be omitted
-    expect(categories.some(c => c.name === 'PACK')).toBe(false)
+    expect(kitRows).toHaveLength(1)
 
-    const cookCat = categories.find(c => c.name === 'COOK')
-    expect(cookCat).toBeDefined()
-    expect(cookCat!.items).toHaveLength(1)
-
-    const setRow = cookCat!.items[0]
+    const setRow = kitRows[0]
     expect(setRow.id).toBe('set-1') // Mandatory 'set-' prefix prevents collision with item id '1'
     expect(setRow.isSet).toBe(true)
     expect(setRow.setId).toBe('1')
@@ -232,9 +229,22 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
     expect(setRow.members![0].loadouts).toHaveLength(1)
     expect(setRow.members![0].status).toBe('PACKED')
 
-    // Standalone items outside sets remain untouched
+    // All individual items remain visible in their categories even when part of a gear kit
+    const categories = convertGearItemsToCategories(
+      [tent, pot, burner, stand, filter],
+      [potReview],
+      [loadoutViaSet],
+      [cookingSet, emptySet]
+    )
+    const cookCat = categories.find(c => c.name === 'COOK')
+    expect(cookCat?.items.map(i => i.id)).toEqual(['1', '2', '3'])
+    expect(cookCat?.items[0].status).toBe('PACKED')
+    expect(cookCat?.items[0].loadouts).toHaveLength(1)
+    expect(cookCat?.items[0].gearSets).toEqual([{ id: '1', slug: 'cooking-set', name: 'Cooking Set' }])
+
     const waterCat = categories.find(c => c.name === 'WATER')
     expect(waterCat?.items.map(i => i.id)).toEqual(['4'])
+    expect(waterCat?.items[0].gearSets).toEqual([])
 
     // getMatchingLoadoutsForItem detects gearSets membership
     const burnerLoadouts = getMatchingLoadoutsForItem(burner, [loadoutViaSet], [cookingSet])
@@ -242,7 +252,7 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
     expect(burnerLoadouts[0].slug).toBe('autumn')
   })
 
-  it('suppresses cross-category set members from their original standalone category', () => {
+  it('keeps cross-category set members visible in their own categories while listing the kit separately', () => {
     const crossCatSet: GearSet = {
       id: 'hydrate-cook',
       slug: 'hydrate-cook',
@@ -252,11 +262,13 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
     }
 
     const categories = convertGearItemsToCategories([pot, filter], [], [], [crossCatSet])
-    expect(categories.find(c => c.name === 'WATER')).toBeUndefined()
-    const cookCat = categories.find(c => c.name === 'COOK')
-    expect(cookCat?.items).toHaveLength(1)
-    expect(cookCat?.items[0].members?.map(m => m.id)).toEqual(['1', '4'])
-    expect(cookCat?.items[0].members?.[1].categoryKey).toBe('water')
+    expect(categories.find(c => c.name === 'COOK')?.items.map(i => i.id)).toEqual(['1'])
+    expect(categories.find(c => c.name === 'WATER')?.items.map(i => i.id)).toEqual(['4'])
+
+    const kitRows = convertGearSetsToCategoryItems([crossCatSet], [pot, filter], [], [])
+    expect(kitRows).toHaveLength(1)
+    expect(kitRows[0].members?.map(m => m.id)).toEqual(['1', '4'])
+    expect(kitRows[0].members?.[1].categoryKey).toBe('water')
   })
 
   it('supports implicit grouping, partial sets, deduplication, and mixed statuses in convertLoadoutToKit', () => {
@@ -399,15 +411,16 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
       ]
     }
 
-    const lockerCats = convertGearItemsToCategories([pot], [], [], [cookSetWithLighter, utilityKitOnlyExtras])
-    const cookRow = lockerCats.find(c => c.name === 'COOK')!.items[0]
+    const kitRows = convertGearSetsToCategoryItems([cookSetWithLighter, utilityKitOnlyExtras], [pot], [], [])
+    const cookRow = kitRows.find(r => r.setId === 'cook-extra')!
     expect(cookRow.isSet).toBe(true)
     expect(cookRow.weightGrams).toBe(111)
     expect(cookRow.members?.map(m => m.name)).toEqual(['Titanium Pot', 'BIC Mini Lighter'])
     expect(cookRow.members?.[1].isExtraItem).toBe(true)
+    expect(cookRow.members?.[1].spec).toBe('')
     expect(cookRow.members?.[1].weight).toBe('11g')
 
-    const elecRow = lockerCats.find(c => c.name === 'ELECTRONICS')!.items[0]
+    const elecRow = kitRows.find(r => r.setId === 'util-kit')!
     expect(elecRow.isSet).toBe(true)
     expect(elecRow.name).toBe('Utility Cable Kit')
     expect(elecRow.weightGrams).toBe(18)
@@ -486,15 +499,15 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
       gearSets: [{ gearSet: hammockSet, status: 'packed' }]
     }
 
-    // Locker shows all 5 unique members grouped once under Hammock Setup with seasonal metadata
-    const lockerCats = convertGearItemsToCategories(
+    // Gear Kits section shows all 6 unique members under Hammock Setup with seasonal metadata
+    const kitRows = convertGearSetsToCategoryItems(
+      [hammockSet],
       [hammock, tarp, underquilt, foamPad],
       [],
-      [summerLoadout, winterLoadout],
-      [hammockSet]
+      [summerLoadout, winterLoadout]
     )
-    expect(lockerCats).toHaveLength(1) // Sleep items are suppressed from standalone SLEEP row
-    const lockerRow = lockerCats[0].items[0]
+    expect(kitRows).toHaveLength(1)
+    const lockerRow = kitRows[0]
     expect(lockerRow.isSet).toBe(true)
     expect(lockerRow.hasSeasonalItems).toBe(true)
     expect(lockerRow.members?.map(m => m.name)).toEqual([
@@ -507,6 +520,15 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
     ])
     expect(lockerRow.members?.find(m => m.id === 'underquilt')?.seasons).toEqual(['spring', 'autumn', 'winter'])
     expect(lockerRow.members?.find(m => m.id === 'foam-pad')?.seasons).toEqual(['summer'])
+
+    // Regular Locker categories still show both SHELTER and SLEEP items
+    const lockerCats = convertGearItemsToCategories(
+      [hammock, tarp, underquilt, foamPad],
+      [],
+      [summerLoadout, winterLoadout],
+      [hammockSet]
+    )
+    expect(lockerCats.map(c => c.name)).toEqual(['SHELTER', 'SLEEP'])
 
     // getMatchingLoadoutsForItem scopes to matching seasonal loadouts only
     expect(getMatchingLoadoutsForItem(foamPad, [summerLoadout, winterLoadout], [hammockSet]).map(l => l.slug)).toEqual(['summer-hang'])
@@ -539,6 +561,69 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
     expect(overrideSetRow.activeSeasonVariant).toBe('autumn')
     expect(overrideSetRow.members?.map(m => m.name)).toEqual(['Blackbird Hammock', 'SuperLight Tarp', 'Revolt Underquilt', 'Tree Straps'])
     expect(overrideSetRow.weightGrams).toBe(620 + 460 + 540 + 48)
+  })
+
+  it('propagates normalized image URLs and specNote onto items, sets, and set members', () => {
+    const imagedPot: GearItem = {
+      id: 'img-pot',
+      name: 'Toaks 750ml Pot',
+      brand: 'Toaks',
+      category: 'cook',
+      weightGrams: 110,
+      specNote: '750ml Titanium',
+      image: '/api/nitf_media/file/toaks-pot.jpg'
+    }
+    const imagedTent: GearItem = {
+      id: 'img-tent',
+      name: 'Akto 1P',
+      brand: 'Hilleberg',
+      category: 'shelter',
+      weightGrams: 1700,
+      specNote: 'Kerlon 1200',
+      image: { url: 'https://cdn.example.com/akto.jpg' }
+    }
+    const imagedSet: GearSet = {
+      id: 'img-set',
+      slug: 'imaged-cook-set',
+      name: 'Imaged Cook Set',
+      category: 'cook',
+      specNote: 'Compact titanium boiling kit',
+      image: '/api/nitf_media/file/cook-set.jpg',
+      items: [imagedPot]
+    }
+    const loadout: Loadout = {
+      id: 'img-loadout',
+      slug: 'img-loadout',
+      title: 'Imaged Loadout',
+      season: 'autumn',
+      tempRange: '0°C',
+      items: [{ item: imagedTent, status: 'packed' }],
+      gearSets: [{ gearSet: imagedSet, status: 'packed' }]
+    }
+
+    const lockerCats = convertGearItemsToCategories([imagedPot, imagedTent], [], [loadout], [imagedSet])
+    const lockerKitRows = convertGearSetsToCategoryItems([imagedSet], [imagedPot, imagedTent], [], [loadout])
+    const lockerSet = lockerKitRows[0]
+    const lockerPot = lockerCats.find(c => c.name === 'COOK')!.items[0]
+    const lockerTent = lockerCats.find(c => c.name === 'SHELTER')!.items[0]
+
+    expect(lockerSet.image).toBe('/api/cms/nitf_media/file/cook-set.jpg')
+    expect(lockerSet.specNote).toBe('Compact titanium boiling kit')
+    expect(lockerSet.members?.[0].image).toBe('/api/cms/nitf_media/file/toaks-pot.jpg')
+    expect(lockerSet.members?.[0].specNote).toBe('750ml Titanium')
+    expect(lockerPot.image).toBe('/api/cms/nitf_media/file/toaks-pot.jpg')
+    expect(lockerTent.image).toBe('https://cdn.example.com/akto.jpg')
+    expect(lockerTent.specNote).toBe('Kerlon 1200')
+
+    const kit = convertLoadoutToKit(loadout, [], [], [imagedSet])
+    const kitSet = kit.categories.find(c => c.name === 'COOK')!.items[0]
+    const kitTent = kit.categories.find(c => c.name === 'SHELTER')!.items[0]
+
+    expect(kitSet.image).toBe('/api/cms/nitf_media/file/cook-set.jpg')
+    expect(kitSet.specNote).toBe('Compact titanium boiling kit')
+    expect(kitSet.members?.[0].image).toBe('/api/cms/nitf_media/file/toaks-pot.jpg')
+    expect(kitTent.image).toBe('https://cdn.example.com/akto.jpg')
+    expect(kitTent.specNote).toBe('Kerlon 1200')
   })
 })
 

@@ -1,4 +1,5 @@
 import { ref, computed, type Ref } from 'vue'
+import { normalizeCmsMediaUrl, slugifyKebab } from '../utils/formatters'
 import type {
   MockFieldNote,
   MockMapWaypoint,
@@ -6,11 +7,13 @@ import type {
 } from '../data/mockNordicTrail'
 import {
   convertGearItemsToCategories,
+  convertGearSetsToCategoryItems,
   convertLoadoutToKit,
   convertReviewToInsight,
   type GearInsight,
   type LoadoutKit,
-  type LoadoutCategory
+  type LoadoutCategory,
+  type LoadoutCategoryItem
 } from '../data/mockGearData'
 import type {
   Location,
@@ -20,6 +23,7 @@ import type {
   LocationAmenity,
   LocationCategory,
   GearItem,
+  GearType,
   GearSet,
   GearSetSeasonalItem,
   GearSetExtraItem,
@@ -472,22 +476,84 @@ export function transformLocationToFieldNote(
 }
 
 /**
+ * Normalizes a raw Payload CMS GearType doc into the client GearType interface
+ */
+export function transformCmsGearType(doc: any): GearType | undefined {
+  if (!doc || typeof doc !== 'object') return undefined
+  const name = typeof doc.name === 'string' ? doc.name.trim() : ''
+  if (!name) return undefined
+  const rawSlug = typeof doc.slug === 'string' && doc.slug.trim()
+    ? doc.slug.trim()
+    : slugifyKebab(name)
+  return {
+    id: String(doc.id ?? rawSlug),
+    name,
+    slug: rawSlug || String(doc.id ?? name.toLowerCase())
+  }
+}
+
+/**
  * Transforms a raw Payload CMS GearItem doc into the client GearItem interface
  */
-export function transformCmsGearItem(doc: any): GearItem {
+export function transformCmsGearItem(doc: any, knownGearTypes: GearType[] = []): GearItem {
+  const rawGallery = Array.isArray(doc.gallery) ? doc.gallery : []
+  const gallery = rawGallery
+    .map((entry: any) => {
+      if (!entry) return null
+      const normalizedUrl = normalizeCmsMediaUrl(entry.image)
+      if (!normalizedUrl) return null
+      return {
+        id: entry.id != null ? String(entry.id) : undefined,
+        image: normalizedUrl,
+        caption: typeof entry.caption === 'string' && entry.caption.trim() ? entry.caption.trim() : undefined
+      }
+    })
+    .filter((entry: any): entry is NonNullable<typeof entry> => entry !== null)
+
+  const rawBuyLinks = Array.isArray(doc.buy_links)
+    ? doc.buy_links
+    : Array.isArray(doc.buyLinks)
+      ? doc.buyLinks
+      : []
+  const buyLinks = rawBuyLinks
+    .map((entry: any) => {
+      if (!entry || typeof entry.url !== 'string' || !entry.url.trim()) return null
+      const label = typeof entry.label === 'string' && entry.label.trim() ? entry.label.trim() : 'View Product'
+      return {
+        id: entry.id != null ? String(entry.id) : undefined,
+        label,
+        url: entry.url.trim(),
+        isAffiliate: Boolean(entry.is_affiliate ?? entry.isAffiliate)
+      }
+    })
+    .filter((entry: any): entry is NonNullable<typeof entry> => entry !== null)
+
+  const rawGearType = doc.gear_type ?? doc.gearType
+  let resolvedGearType: GearType | undefined
+  if (rawGearType && typeof rawGearType === 'object') {
+    resolvedGearType = transformCmsGearType(rawGearType)
+  } else if (rawGearType != null && rawGearType !== '') {
+    const rawKey = String(rawGearType)
+    resolvedGearType = knownGearTypes.find(t => String(t.id) === rawKey || t.slug === rawKey)
+  }
+
   return {
     id: String(doc.id || doc.slug || ''),
+    slug: typeof doc.slug === 'string' && doc.slug.trim() ? doc.slug.trim() : undefined,
     name: doc.name || 'Backcountry Equipment',
     brand: doc.brand || 'Field Gear',
+    ...(resolvedGearType ? { gearType: resolvedGearType } : {}),
     category: (doc.category || 'shelter') as GearCategory,
     weightGrams: Number(doc.weight_grams ?? doc.weightGrams ?? 0),
     specNote: doc.spec_note || doc.specNote || undefined,
     notes: doc.notes || undefined,
     image: doc.image?.url || doc.image || undefined,
+    ...(gallery.length > 0 ? { gallery } : {}),
     productUrl: doc.product_url || doc.productUrl || undefined,
     affiliateUrl: doc.affiliate_url || doc.affiliateUrl || undefined,
     merchantName: doc.merchant_name || doc.merchantName || undefined,
-    isAffiliate: Boolean(doc.is_affiliate ?? doc.isAffiliate)
+    isAffiliate: Boolean(doc.is_affiliate ?? doc.isAffiliate),
+    ...(buyLinks.length > 0 ? { buyLinks } : {})
   }
 }
 
@@ -814,12 +880,14 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
   const lockedLocationTeasers = sharedRef<LockedLocationTeaser[]>('nitf-locked-location-teasers', () => [])
   const areas = sharedRef<Area[]>('nitf-areas', () => [])
   const gearItems = sharedRef<GearItem[]>('nitf-gear-items', () => [])
+  const gearTypes = sharedRef<GearType[]>('nitf-gear-types', () => [])
   const gearSets = sharedRef<GearSet[]>('nitf-gear-sets', () => [])
   const gearReviews = sharedRef<GearReview[]>('nitf-gear-reviews', () => [])
   const loadouts = sharedRef<Loadout[]>('nitf-loadouts', () => [])
   const gearInsights = sharedRef<GearInsight[]>('nitf-gear-insights', () => [])
   const loadoutKits = sharedRef<LoadoutKit[]>('nitf-loadout-kits', () => [])
   const gearCategories = sharedRef<LoadoutCategory[]>('nitf-gear-categories', () => [])
+  const lockerGearSets = sharedRef<LoadoutCategoryItem[]>('nitf-locker-gear-sets', () => [])
   let rawLoadoutDocs: any[] = []
   const isLoading = ref(false)
   const error = ref<string | null>(null)
@@ -1081,14 +1149,32 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
     gearInsights.value = gearReviews.value.map(convertReviewToInsight)
     loadoutKits.value = loadouts.value.map(l => convertLoadoutToKit(l, gearReviews.value, dispatches.value, gearSets.value))
     gearCategories.value = convertGearItemsToCategories(gearItems.value, gearReviews.value, loadouts.value, gearSets.value)
+    lockerGearSets.value = convertGearSetsToCategoryItems(gearSets.value, gearItems.value, gearReviews.value, loadouts.value)
+  }
+
+  async function fetchGearTypes(): Promise<{ docs: GearType[] }> {
+    try {
+      const base = getResolvedApiBase()
+      const data = await fetchFromCms<{ docs: any[] }>('/nitf_gear_types?limit=200', base, getCapturedCookieArg())
+      if (data && Array.isArray(data.docs)) {
+        gearTypes.value = data.docs
+          .map(transformCmsGearType)
+          .filter((t): t is GearType => Boolean(t))
+        return { docs: gearTypes.value }
+      }
+    } catch {
+      // Graceful degradation (e.g., 404 on older CMS): keep gearTypes empty
+      gearTypes.value = []
+    }
+    return { docs: gearTypes.value }
   }
 
   async function fetchGearItems(): Promise<{ docs: GearItem[] }> {
     try {
       const base = getResolvedApiBase()
-      const data = await fetchFromCms<{ docs: any[] }>('/nitf_gear_items?depth=1&limit=200', base, getCapturedCookieArg())
+      const data = await fetchFromCms<{ docs: any[] }>('/nitf_gear_items?depth=2&limit=200', base, getCapturedCookieArg())
       if (data && Array.isArray(data.docs)) {
-        gearItems.value = data.docs.map(transformCmsGearItem)
+        gearItems.value = data.docs.map(doc => transformCmsGearItem(doc, gearTypes.value))
         rebuildGearViews()
         return { docs: gearItems.value }
       }
@@ -1152,6 +1238,7 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
     isLoading.value = true
     error.value = null
     try {
+      await fetchGearTypes()
       await fetchGearItems()
       await Promise.all([fetchGearSets(), fetchGearReviews(), fetchLoadouts(), fetchPosts()])
       rebuildGearViews()
@@ -1162,12 +1249,14 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
     }
     return {
       gearItems: gearItems.value,
+      gearTypes: gearTypes.value,
       gearSets: gearSets.value,
       gearReviews: gearReviews.value,
       loadouts: loadouts.value,
       gearInsights: gearInsights.value,
       loadoutKits: loadoutKits.value,
-      gearCategories: gearCategories.value
+      gearCategories: gearCategories.value,
+      lockerGearSets: lockerGearSets.value
     }
   }
 
@@ -1180,12 +1269,14 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
     lockedLocationTeasers,
     areas,
     gearItems,
+    gearTypes,
     gearSets,
     gearReviews,
     loadouts,
     gearInsights,
     loadoutKits,
     gearCategories,
+    lockerGearSets,
     totalLockedCount,
     isLoading,
     error,
@@ -1196,6 +1287,7 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
     fetchWaypoints,
     fetchLocationBySlug,
     fetchDispatchBySlug,
+    fetchGearTypes,
     fetchGearItems,
     fetchGearSets,
     fetchGearReviews,

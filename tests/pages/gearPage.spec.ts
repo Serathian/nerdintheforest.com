@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import {
   convertGearItemsToCategories,
+  convertGearSetsToCategoryItems,
   convertLoadoutToKit,
   type GearItem,
   type GearSet,
@@ -11,10 +12,19 @@ import {
 } from '../../data/mockGearData'
 import {
   filterLockerCategories,
+  getAvailableLockerGearTypes,
   computeLockerSummary,
   getCategoryUnderlyingItemCount,
+  CATEGORY_SORT_OPTIONS,
+  formatCategoryHeaderTitle,
+  sortCategoryItems,
   findParentSetForGearItem,
   getSetBadgeLabel,
+  getGearItemSubtitle,
+  getCompactSetSubtitle,
+  getGearItemProductPath,
+  getTripsForGearItem,
+  resolveAllGearBuyLinks,
   getSetSectionLabel,
   formatLoadoutManifestMarkdown
 } from '../../utils/gearLedger'
@@ -139,51 +149,47 @@ describe('Gear Ledger UI Helpers (utils/gearLedger.ts)', () => {
     )
     const packedOnly = filterLockerCategories(mixedCategories, 'PACKED', '')
     expect(packedOnly.find(c => c.name === 'SHELTER')?.items.map(i => i.id)).toEqual(['14'])
-    expect(packedOnly.find(c => c.name === 'COOK')?.items.map(i => i.id)).toEqual(['set-1'])
+    expect(packedOnly.find(c => c.name === 'COOK')?.items.map(i => i.id)).toEqual(['10', '11', '12'])
 
-    // Cross-category member discovery: filtering by WATER scans all categories and finds COOK set containing filter
-    const crossCategories = convertGearItemsToCategories(
-      [tent, pot, filter],
-      [],
-      [],
-      [crossCategorySet]
-    )
-    const waterMatches = filterLockerCategories(crossCategories, 'WATER', '')
+    // Cross-category kit discovery: filtering Gear Kits by WATER finds Boil & Purify System containing filter
+    const crossKitsCategory = [{
+      name: 'GEAR KITS',
+      items: convertGearSetsToCategoryItems([crossCategorySet], [tent, pot, filter], [], [])
+    }]
+    const waterMatches = filterLockerCategories(crossKitsCategory, 'WATER', '')
     expect(waterMatches).toHaveLength(1)
-    expect(waterMatches[0].name).toBe('COOK')
+    expect(waterMatches[0].name).toBe('GEAR KITS')
     expect(waterMatches[0].items[0].id).toBe('set-2')
 
     // Filtering by categoryKey ('water') also works
-    const waterKeyMatches = filterLockerCategories(crossCategories, 'water', '')
+    const waterKeyMatches = filterLockerCategories(crossKitsCategory, 'water', '')
     expect(waterKeyMatches).toHaveLength(1)
     expect(waterKeyMatches[0].items[0].id).toBe('set-2')
   })
 
-  it('matches search queries across set fields and nested member fields', () => {
-    const categories = convertGearItemsToCategories(
-      [tent, pot, burner, stand, filter],
-      [],
-      [autumnLoadout],
-      [cookingSet]
-    )
+  it('matches search queries across set fields and nested member fields in Gear Kits', () => {
+    const kitsCategory = [{
+      name: 'GEAR KITS',
+      items: convertGearSetsToCategoryItems([cookingSet], [tent, pot, burner, stand, filter], [], [autumnLoadout])
+    }]
 
     // Match by set name
-    const bySetName = filterLockerCategories(categories, 'ALL', 'Cooking Set')
+    const bySetName = filterLockerCategories(kitsCategory, 'ALL', 'Cooking Set')
     expect(bySetName).toHaveLength(1)
     expect(bySetName[0].items[0].id).toBe('set-1')
 
     // Match by member brand/name inside collapsed set
-    const byMemberBrand = filterLockerCategories(categories, 'ALL', 'Soto WindMaster')
+    const byMemberBrand = filterLockerCategories(kitsCategory, 'ALL', 'Soto WindMaster')
     expect(byMemberBrand).toHaveLength(1)
     expect(byMemberBrand[0].items[0].id).toBe('set-1')
 
     // Match by member specNote
-    const byMemberSpec = filterLockerCategories(categories, 'ALL', 'Stabilizer')
+    const byMemberSpec = filterLockerCategories(kitsCategory, 'ALL', 'Stabilizer')
     expect(byMemberSpec).toHaveLength(1)
     expect(byMemberSpec[0].items[0].id).toBe('set-1')
 
     // Match combined category + search query
-    const byCatAndMember = filterLockerCategories(categories, 'COOK', 'Toaks')
+    const byCatAndMember = filterLockerCategories(kitsCategory, 'COOK', 'Toaks')
     expect(byCatAndMember).toHaveLength(1)
     expect(byCatAndMember[0].items[0].id).toBe('set-1')
   })
@@ -218,18 +224,22 @@ describe('Gear Ledger UI Helpers (utils/gearLedger.ts)', () => {
       totalWeightKg: '1.93'
     })
 
-    // Category underlying count counts members for sets + 1 for standalone
+    // Regular category holds all 3 cook items directly
     const cookCat = categories.find(c => c.name === 'COOK')!
-    expect(getCategoryUnderlyingItemCount(cookCat.items)).toBe(4) // 2 + 2 in raw category rows
+    expect(getCategoryUnderlyingItemCount(cookCat.items)).toBe(3)
+
+    // Gear Kits rows deduplicate shared items when passed to computeLockerSummary
+    const kitRows = convertGearSetsToCategoryItems([setA, setB], [tent, pot, burner, stand], [], [])
+    expect(getCategoryUnderlyingItemCount(kitRows)).toBe(4) // 2 + 2 across both sets
+    expect(computeLockerSummary([{ name: 'GEAR KITS', items: kitRows }])).toEqual({
+      itemCount: 3,
+      totalWeightKg: '0.23'
+    })
   })
 
   it('resolves parent set for deep-linking from reviews or loadouts', () => {
-    const categories = convertGearItemsToCategories(
-      [tent, pot, burner, stand],
-      [potReview],
-      [autumnLoadout],
-      [cookingSet]
-    )
+    const kitRows = convertGearSetsToCategoryItems([cookingSet], [tent, pot, burner, stand], [potReview], [autumnLoadout])
+    const categories = [{ name: 'GEAR KITS', items: kitRows }]
 
     const parent = findParentSetForGearItem(categories, '11')
     expect(parent).not.toBeNull()
@@ -275,16 +285,173 @@ describe('Gear Ledger UI Helpers (utils/gearLedger.ts)', () => {
     expect(markdown).toContain('  - Primus Folding Gas Stand (40g) — Tri-leg Stabilizer')
     expect(markdown).toContain('- [PACKED] Akto 1P Tent (1.7 kg) — Kerlon 1200')
     expect(markdown).toContain('- [ESSENTIAL] Katadyn BeFree 1.0L (63g) — 0.1 Micron Hollow Fiber')
+
+    const setWithExtra: GearSet = {
+      id: 'extra-only',
+      slug: 'hygiene-kit',
+      name: 'Hygiene Kit',
+      category: 'hygiene_repair',
+      items: [],
+      extraItems: [{ id: 'tp', name: 'Toilet paper' }]
+    }
+    const extraKit = convertLoadoutToKit(
+      {
+        id: 'extra-ld',
+        slug: 'extra-ld',
+        title: 'Extra Loadout',
+        season: 'summer',
+        tempRange: '12°C',
+        items: [],
+        gearSets: [{ gearSet: setWithExtra, status: 'packed' }]
+      },
+      [],
+      [],
+      [setWithExtra]
+    )
+    const extraMd = formatLoadoutManifestMarkdown(extraKit)
+    expect(extraMd).toContain('  - Toilet paper (—)')
+    expect(extraMd).not.toContain('  - Toilet paper (—) —')
+  })
+
+  it('formats compact item/set subtitles, product paths, trips carried on, and consolidated buy links', () => {
+    expect(getGearItemSubtitle({ brand: 'Helle', gearType: 'Knife' })).toBe('Helle - Knife')
+    expect(getGearItemSubtitle({ brand: 'Helle', gearType: { name: 'Knife' } })).toBe('Helle - Knife')
+    expect(getGearItemSubtitle({ brand: 'Helle' })).toBe('Helle')
+    expect(getGearItemProductPath({ id: '42', slug: 'helle-jegermester' })).toBe('/gear/helle-jegermester')
+    expect(getGearItemProductPath({ id: '42' })).toBe('/gear/42')
+
+    const fullKit = convertLoadoutToKit(autumnLoadout, [potReview], [], [cookingSet])
+    const fullSetEntry = fullKit.categories.find(c => c.name === 'COOK')!.items[0]
+    expect(getCompactSetSubtitle(fullSetEntry)).toBe('Set - 3 items')
+
+    const trips = getTripsForGearItem(
+      pot,
+      [autumnLoadout],
+      [cookingSet],
+      [
+        {
+          id: 'd1',
+          slug: 'autumn-ridge',
+          title: 'Autumn Ridge',
+          publishedAt: '2026-10-15T08:00:00.000Z',
+          status: 'published',
+          locations: [],
+          loadout: autumnLoadout,
+          excerpt: 'Carried cooking set',
+          content: 'Trip body'
+        },
+        {
+          id: 'd2',
+          slug: 'draft-trip',
+          title: 'Draft Trip',
+          publishedAt: '2026-11-01T08:00:00.000Z',
+          status: 'draft',
+          locations: [],
+          loadout: autumnLoadout,
+          excerpt: 'Draft',
+          content: 'Draft'
+        }
+      ]
+    )
+    expect(trips.map(t => t.slug)).toEqual(['autumn-ridge'])
+
+    const links = resolveAllGearBuyLinks({
+      buyLinks: [
+        { label: 'Varuste.net', url: 'https://varuste.net/toaks', isAffiliate: true },
+        { label: 'Bad JS', url: 'javascript:alert(1)', isAffiliate: false }
+      ],
+      productUrl: 'https://toaksoutdoor.com/pot-750'
+    })
+    expect(links).toHaveLength(2)
+    expect(links[0]).toMatchObject({ label: 'Varuste.net', isAffiliate: true, rel: 'sponsored noopener noreferrer' })
+    expect(links[1]).toMatchObject({ label: 'PRODUCT SPEC', isAffiliate: false, rel: 'noopener noreferrer' })
+  })
+
+  it('extracts deduplicated gear-type filter tags and filters locker items by gear type, packed, and reviewed status', () => {
+    const typedTent: GearItem = { ...tent, gearType: { id: 'gt-1', name: 'Tent', slug: 'tent' } }
+    const typedPot: GearItem = { ...pot, gearType: { id: 'gt-2', name: 'Pot', slug: 'pot' } }
+    const typedBurner: GearItem = { ...burner, gearType: { id: 'gt-3', name: 'Stove', slug: 'stove' } }
+    const typedSet: GearSet = { ...cookingSet, items: [typedPot, typedBurner, stand] }
+
+    const categories = convertGearItemsToCategories(
+      [typedTent, typedPot, typedBurner, stand, filter],
+      [potReview],
+      [autumnLoadout],
+      [typedSet]
+    )
+
+    const availableTypes = getAvailableLockerGearTypes(categories, [
+      { name: 'Tent', slug: 'tent' },
+      { name: 'Pot', slug: 'pot' },
+      { name: 'Stove', slug: 'stove' },
+      { name: 'Unused', slug: 'unused' }
+    ])
+    expect(availableTypes).toEqual([
+      { key: 'pot', label: 'Pot', count: 1 },
+      { key: 'stove', label: 'Stove', count: 1 },
+      { key: 'tent', label: 'Tent', count: 1 }
+    ])
+
+    // Filter by standalone gear type tag
+    const tentOnly = filterLockerCategories(categories, 'ALL', '', { selectedTypes: ['tent'] })
+    expect(tentOnly).toHaveLength(1)
+    expect(tentOnly[0].items.map(i => i.id)).toEqual(['14'])
+
+    // Filter by gear type tag on an item that also belongs to a kit
+    const stoveOnly = filterLockerCategories(categories, 'ALL', '', { selectedTypes: ['stove'] })
+    expect(stoveOnly).toHaveLength(1)
+    expect(stoveOnly[0].items.map(i => i.id)).toEqual(['11'])
+
+    // Filter by reviewed status
+    const reviewedOnly = filterLockerCategories(categories, 'ALL', '', { reviewedOnly: true })
+    expect(reviewedOnly).toHaveLength(1)
+    expect(reviewedOnly[0].items.map(i => i.id)).toEqual(['10'])
+
+    // Search matches gearType label
+    const byTypeSearch = filterLockerCategories(categories, 'ALL', 'stove')
+    expect(byTypeSearch).toHaveLength(1)
+    expect(byTypeSearch[0].items.some(i => i.id === '11')).toBe(true)
+  })
+
+  it('formats category headers in title case and sorts category items by weight or name without mutating input', () => {
+    expect(formatCategoryHeaderTitle('ELECTRONICS')).toBe('Electronics')
+    expect(formatCategoryHeaderTitle('FIELD REPAIR & HYGIENE')).toBe('Field Repair & Hygiene')
+    expect(formatCategoryHeaderTitle('NAVIGATION & TOOLS')).toBe('Navigation & Tools')
+    expect(CATEGORY_SORT_OPTIONS.map(o => o.id)).toEqual([
+      'weight-asc',
+      'weight-desc',
+      'name-asc',
+      'name-desc'
+    ])
+
+    const categories = convertGearItemsToCategories([tent, pot, burner, stand], [], [], [])
+    const cookItems = categories.find(c => c.name === 'COOK')!.items
+    const originalIds = cookItems.map(i => i.id)
+
+    // Default: weight-asc (40g stand, 80g burner, 110g pot)
+    expect(sortCategoryItems(cookItems).map(i => i.id)).toEqual(['12', '11', '10'])
+    // weight-desc (110g pot, 80g burner, 40g stand)
+    expect(sortCategoryItems(cookItems, 'weight-desc').map(i => i.id)).toEqual(['10', '11', '12'])
+    // name-asc (Primus, Soto, Toaks)
+    expect(sortCategoryItems(cookItems, 'name-asc').map(i => i.id)).toEqual(['12', '11', '10'])
+    // name-desc (Toaks, Soto, Primus)
+    expect(sortCategoryItems(cookItems, 'name-desc').map(i => i.id)).toEqual(['10', '11', '12'])
+    // Non-mutating
+    expect(cookItems.map(i => i.id)).toEqual(originalIds)
   })
 })
 
-describe('Gear Page Accordion UI Contracts (pages/gear.vue)', () => {
+describe('Gear Page Accordion UI Contracts (pages/gear/index.vue & pages/gear/[slug].vue)', () => {
   const gearVueSource = readFileSync(
-    resolve(__dirname, '../../pages/gear.vue'),
+    resolve(__dirname, '../../pages/gear/index.vue'),
+    'utf-8'
+  )
+  const gearProductVueSource = readFileSync(
+    resolve(__dirname, '../../pages/gear/[slug].vue'),
     'utf-8'
   )
 
-  it('uses native accessible accordion triggers without nested buttons and sibling region drawers', () => {
+  it('uses native accessible accordion triggers without nested buttons and renders compact rows with icon badges', () => {
     expect(gearVueSource).toContain('class="gear-row-trigger"')
     expect(gearVueSource).toContain(':aria-expanded="isItemLoadoutsExpanded')
     expect(gearVueSource).toContain(':aria-controls="`locker-drawer-${item.id}`"')
@@ -293,7 +460,6 @@ describe('Gear Page Accordion UI Contracts (pages/gear.vue)', () => {
     expect(gearVueSource).toContain('class="set-member-row"')
     expect(gearVueSource).not.toContain('VIEW IN EQUIPMENT LOCKER')
 
-    // Ensure trigger button closes before review-quick-btn and expanded drawer (no nested <button>s)
     const triggerBlocks = gearVueSource
       .split('<button')
       .slice(1)
@@ -301,12 +467,35 @@ describe('Gear Page Accordion UI Contracts (pages/gear.vue)', () => {
       .filter(chunk => chunk.slice(0, chunk.indexOf('>')).includes('class="gear-row-trigger"'))
       .map(chunk => chunk.slice(0, chunk.indexOf('</button>') + '</button>'.length))
 
-    expect(triggerBlocks).toHaveLength(2)
+    expect(triggerBlocks).toHaveLength(3)
     for (const block of triggerBlocks) {
-      expect(block).not.toContain('review-quick-btn')
       expect(block).not.toContain('item-expanded-drawer')
+      expect(block).not.toContain('item.spec')
+      expect(block).not.toContain('item-spec')
+      expect(block).toContain('row-icon-badge packed')
       expect(block.match(/<button\b/g)).toHaveLength(1)
     }
+    expect(gearVueSource).toContain('row-icon-badge reviewed')
+    expect(gearVueSource).toContain('getGearItemSubtitle(item)')
+    expect(gearVueSource).toContain('getCompactSetSubtitle(item)')
+    expect(gearVueSource).toContain('gear-kits-section')
+    expect(gearVueSource).toContain('id="locker-gear-kits-panel"')
+
+    // Expanded standalone drawer holds optional large image + Product Page link; empty member specs stay hidden
+    expect(gearVueSource).toContain('class="item-drawer-image"')
+    expect(gearVueSource).toContain('class="product-page-btn font-mono"')
+    expect(gearVueSource).toContain('class="member-product-btn font-mono"')
+    expect(gearVueSource).toContain('getGearItemProductPath(item)')
+    expect(gearVueSource).toContain('loading="lazy"')
+    expect(gearVueSource).toContain('getGearItemSubtitle(member)')
+    expect(gearVueSource).toContain('IN KITS:')
+
+    // Dedicated product page renders trips, loadouts, reviews, gallery, and where-to-buy sections
+    expect(gearProductVueSource).toContain('TRIPS CARRIED ON')
+    expect(gearProductVueSource).toContain('PACKED IN LOADOUTS')
+    expect(gearProductVueSource).toContain('WHERE TO BUY')
+    expect(gearProductVueSource).toContain('FIELD REVIEWS')
+    expect(gearProductVueSource).toContain('product-thumb-strip')
   })
 
   it('guards set-level review triggers and keeps MY GEAR badge equal to gearItems.length', () => {
@@ -314,8 +503,26 @@ describe('Gear Page Accordion UI Contracts (pages/gear.vue)', () => {
     expect(gearVueSource).toContain('v-if="!item.isSet && getInsightsForItem(item).length > 0"')
     expect(gearVueSource).toContain('<span class="tab-badge">{{ gearItems.length }}</span>')
     expect(gearVueSource).toContain('<span class="submode-count">{{ gearItems.length }}</span>')
-    expect(gearVueSource).toContain("selectedLockerCategory.value = 'ALL'")
-    expect(gearVueSource).toContain("lockerSearchQuery.value = ''")
-    expect(gearVueSource).toContain('findParentSetForGearItem(gearCategories.value, targetId)')
+    expect(gearVueSource).toContain('class="gear-badge-legend font-mono"')
+    expect(gearVueSource).toContain('row-icon-badge in-kit')
+    expect(gearVueSource).toContain('<span>Packed</span>')
+    expect(gearVueSource).toContain('<span>In kit</span>')
+    expect(gearVueSource).toContain('<span>Reviewed</span>')
+    expect(gearVueSource).toContain('formatCategoryHeaderTitle(cat.name)')
+    const sortDropdownVueSource = readFileSync(
+      resolve(__dirname, '../../components/gear/CategorySortDropdown.vue'),
+      'utf-8'
+    )
+    expect(gearVueSource).toContain('CategorySortDropdown')
+    expect(sortDropdownVueSource).toContain('CATEGORY_SORT_OPTIONS')
+    expect(sortDropdownVueSource).toContain('category-sort-btn')
+    expect(sortDropdownVueSource).toContain('category-sort-menu')
+    expect(gearVueSource).toContain('sortCategoryItems(')
+    expect(gearVueSource).toContain('resetLockerFilters()')
+    expect(gearVueSource).toContain('aria-controls="locker-filter-panel"')
+    expect(gearVueSource).toContain('id="locker-filter-panel"')
+    expect(gearVueSource).not.toContain('lockerCategoryFilters')
+    expect(gearVueSource).toContain('expandedItemLoadouts.value[targetId] = true')
+    expect(gearProductVueSource).toContain('lastResolvedItem')
   })
 })

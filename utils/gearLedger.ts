@@ -1,5 +1,15 @@
-import type { GearSetMemberView, LoadoutCategory, LoadoutCategoryItem, LoadoutKit } from '../data/mockGearData'
-import { formatWeight } from './formatters'
+import {
+  getMatchingLoadoutsForItem,
+  type GearItem,
+  type GearSet,
+  type GearSetMemberView,
+  type Loadout,
+  type LoadoutCategory,
+  type LoadoutCategoryItem,
+  type LoadoutKit
+} from '../data/mockGearData'
+import type { Dispatch } from '../types/models'
+import { formatWeight, resolveGearOutboundLink, slugifyKebab } from './formatters'
 
 export const LOCKER_CATEGORY_KEYWORDS: Record<string, string[]> = {
   SHELTER: ['tent', 'tents', 'shelter', 'bivy', 'tarp', 'stake', 'peg', 'poles', 'footprint'],
@@ -13,20 +23,57 @@ export const LOCKER_CATEGORY_KEYWORDS: Record<string, string[]> = {
   'FIELD REPAIR & HYGIENE': ['repair', 'patch', 'tape', 'glue', 'seam', 'kit', 'first aid', 'medical', 'hygiene', 'trowel', 'soap', 'multi-tool']
 }
 
+export interface LockerFilterOptions {
+  selectedTypes?: string[]
+  packedOnly?: boolean
+  reviewedOnly?: boolean
+  isItemReviewed?: (item: LoadoutCategoryItem | GearSetMemberView) => boolean
+}
+
+export interface LockerGearTypeOption {
+  key: string
+  label: string
+  count: number
+}
+
+function normalizeGearTypeKey(slug?: string, name?: string): string {
+  return slugifyKebab(slug || name || '')
+}
+
+function defaultIsItemReviewed(item: LoadoutCategoryItem | GearSetMemberView): boolean {
+  return Boolean(item.insightId) || (item.insightIds?.length || 0) > 0
+}
+
 /**
- * Filters Equipment Locker categories by category/PACKED selection and search query.
- * Scans all categories so cross-category set members remain discoverable under their member category filter.
+ * Filters Equipment Locker categories by category/PACKED selection, gear-type tags,
+ * packed/reviewed toggles, and search query.
+ * Scans all categories so cross-category set members remain discoverable under their member filters.
  */
 export function filterLockerCategories(
   categories: LoadoutCategory[] = [],
   selectedCategory: string = 'ALL',
-  searchQuery: string = ''
+  searchQuery: string = '',
+  options?: LockerFilterOptions
 ): LoadoutCategory[] {
   const selected = (selectedCategory || 'ALL').trim()
   const query = (searchQuery || '').trim().toLowerCase()
   const terms = query ? query.split(/\s+/).filter(Boolean) : []
+  const selectedTypeKeys = new Set(
+    (options?.selectedTypes || [])
+      .map(t => normalizeGearTypeKey(t))
+      .filter(Boolean)
+  )
+  const packedOnly = Boolean(options?.packedOnly) || selected === 'PACKED'
+  const reviewedOnly = Boolean(options?.reviewedOnly)
+  const checkReviewed = options?.isItemReviewed || defaultIsItemReviewed
 
-  if (selected === 'ALL' && terms.length === 0) {
+  if (
+    (selected === 'ALL' || selected === 'PACKED') &&
+    !packedOnly &&
+    !reviewedOnly &&
+    selectedTypeKeys.size === 0 &&
+    terms.length === 0
+  ) {
     return categories
   }
 
@@ -34,18 +81,36 @@ export function filterLockerCategories(
     .map(cat => {
       const catKeywords = LOCKER_CATEGORY_KEYWORDS[cat.name] || []
       const matchedItems = (cat.items || []).filter(entry => {
-        if (selected === 'PACKED') {
+        if (packedOnly) {
           const entryPacked = (entry.loadouts?.length || 0) > 0 || entry.status === 'PACKED'
           const memberPacked = entry.members?.some(
             m => (m.loadouts?.length || 0) > 0 || m.status === 'PACKED'
           ) ?? false
           if (!entryPacked && !memberPacked) return false
-        } else if (selected !== 'ALL') {
+        }
+
+        if (reviewedOnly) {
+          const entryReviewed = checkReviewed(entry)
+          const memberReviewed = entry.members?.some(m => checkReviewed(m)) ?? false
+          if (!entryReviewed && !memberReviewed) return false
+        }
+
+        if (selected !== 'ALL' && selected !== 'PACKED') {
           const matchesEntry = entry.category === selected || entry.categoryKey === selected
           const matchesMember = entry.members?.some(
             m => m.category === selected || m.categoryKey === selected
           ) ?? false
           if (!matchesEntry && !matchesMember) return false
+        }
+
+        if (selectedTypeKeys.size > 0) {
+          const entryTypeKey = normalizeGearTypeKey(entry.gearTypeSlug, entry.gearType)
+          const matchesEntryType = Boolean(entryTypeKey && selectedTypeKeys.has(entryTypeKey))
+          const matchesMemberType = entry.members?.some(m => {
+            const memberTypeKey = normalizeGearTypeKey(m.gearTypeSlug, m.gearType)
+            return Boolean(memberTypeKey && selectedTypeKeys.has(memberTypeKey))
+          }) ?? false
+          if (!matchesEntryType && !matchesMemberType) return false
         }
 
         if (terms.length === 0) return true
@@ -54,6 +119,7 @@ export function filterLockerCategories(
         const memberTokens = (entry.members || []).flatMap(m => [
           m.name,
           m.brand,
+          m.gearType,
           m.spec,
           m.note,
           m.category,
@@ -66,6 +132,7 @@ export function filterLockerCategories(
         const searchableText = [
           entry.name,
           entry.brand,
+          entry.gearType,
           entry.spec,
           entry.note,
           entry.status,
@@ -86,6 +153,55 @@ export function filterLockerCategories(
       return { ...cat, items: matchedItems }
     })
     .filter(cat => cat.items.length > 0)
+}
+
+/**
+ * Extracts available Gear Type tag filters from the locker catalog with deduplicated item counts.
+ */
+export function getAvailableLockerGearTypes(
+  categories: LoadoutCategory[] = [],
+  cmsGearTypes: Array<{ name: string; slug: string }> = []
+): LockerGearTypeOption[] {
+  const labelByKey = new Map<string, string>()
+  for (const t of cmsGearTypes || []) {
+    const key = normalizeGearTypeKey(t.slug, t.name)
+    if (key && t.name?.trim()) {
+      labelByKey.set(key, t.name.trim())
+    }
+  }
+
+  const itemIdsByType = new Map<string, Set<string>>()
+  const register = (itemId: string, slug?: string, name?: string) => {
+    const key = normalizeGearTypeKey(slug, name)
+    if (!key) return
+    if (!labelByKey.has(key) && name?.trim()) {
+      labelByKey.set(key, name.trim())
+    }
+    if (!itemIdsByType.has(key)) {
+      itemIdsByType.set(key, new Set())
+    }
+    itemIdsByType.get(key)!.add(itemId)
+  }
+
+  for (const cat of categories || []) {
+    for (const entry of cat.items || []) {
+      if (entry.isSet && Array.isArray(entry.members)) {
+        for (const m of entry.members) {
+          register(String(m.id), m.gearTypeSlug, m.gearType)
+        }
+      } else {
+        register(String(entry.id), entry.gearTypeSlug, entry.gearType)
+      }
+    }
+  }
+
+  return Array.from(itemIdsByType.entries())
+    .map(([key, ids]) => ({
+      key,
+      label: labelByKey.get(key) || key,
+      count: ids.size
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label))
 }
 
 /**
@@ -135,6 +251,56 @@ export function getCategoryUnderlyingItemCount(items: LoadoutCategoryItem[] = []
   )
 }
 
+export type CategorySortOption = 'weight-asc' | 'weight-desc' | 'name-asc' | 'name-desc'
+
+export const CATEGORY_SORT_OPTIONS: ReadonlyArray<{ id: CategorySortOption; label: string }> = [
+  { id: 'weight-asc', label: 'Weight ↑' },
+  { id: 'weight-desc', label: 'Weight ↓' },
+  { id: 'name-asc', label: 'Name A–Z' },
+  { id: 'name-desc', label: 'Name Z–A' }
+]
+
+export function getCategorySortLabel(sortBy: CategorySortOption = 'weight-asc'): string {
+  return CATEGORY_SORT_OPTIONS.find(opt => opt.id === sortBy)?.label || 'Weight ↑'
+}
+
+/**
+ * Formats an uppercase category header name into clean Title Case while preserving '&'.
+ * e.g. "ELECTRONICS" -> "Electronics", "FIELD REPAIR & HYGIENE" -> "Field Repair & Hygiene".
+ */
+export function formatCategoryHeaderTitle(name: string): string {
+  const trimmed = (name || '').trim()
+  if (!trimmed) return ''
+  return trimmed
+    .toLowerCase()
+    .split(/\s+/)
+    .map(word => (word === '&' ? '&' : word.charAt(0).toUpperCase() + word.slice(1)))
+    .join(' ')
+}
+
+/**
+ * Returns a new array of category items sorted by weight or name (default: weight ascending).
+ */
+export function sortCategoryItems(
+  items: LoadoutCategoryItem[] = [],
+  sortBy: CategorySortOption = 'weight-asc'
+): LoadoutCategoryItem[] {
+  const copy = [...(items || [])]
+  return copy.sort((a, b) => {
+    const aName = (a.name || '').trim()
+    const bName = (b.name || '').trim()
+    const nameAsc = aName.localeCompare(bName, undefined, { sensitivity: 'base' })
+
+    if (sortBy === 'name-asc') return nameAsc
+    if (sortBy === 'name-desc') return -nameAsc
+
+    const aWeight = Number(a.weightGrams) || 0
+    const bWeight = Number(b.weightGrams) || 0
+    const weightDiff = sortBy === 'weight-desc' ? bWeight - aWeight : aWeight - bWeight
+    return weightDiff !== 0 ? weightDiff : nameAsc
+  })
+}
+
 /**
  * Finds the parent GearSet row containing a given gear item ID in unfiltered locker categories.
  */
@@ -164,6 +330,137 @@ export function getSetBadgeLabel(item: LoadoutCategoryItem): string {
     return `SET • ${packedCount}/${totalCount} ITEMS`
   }
   return `SET • ${packedCount} ${packedCount === 1 ? 'ITEM' : 'ITEMS'}`
+}
+
+/**
+ * Formats the compact subtitle shown under a collapsed gear item row:
+ * e.g. "Helle - Knife" (or just "Helle" when gearType is unset).
+ */
+export function getGearItemSubtitle(item: {
+  brand?: string
+  gearType?: string | { name?: string }
+}): string {
+  const brand = (item.brand || '').trim()
+  const rawType = typeof item.gearType === 'string' ? item.gearType : item.gearType?.name
+  const typeLabel = (rawType || '').trim()
+  return [brand, typeLabel].filter(Boolean).join(' - ')
+}
+
+/**
+ * Formats the compact subtitle badge shown under a collapsed gear set row:
+ * e.g. "Set - 4 items" or "Set - 2/4 items".
+ */
+export function getCompactSetSubtitle(item: LoadoutCategoryItem): string {
+  if (!item.isSet || !item.members) return ''
+  const packedCount = item.members.length
+  const totalCount = item.totalSetItemsCount ?? packedCount
+  if (totalCount > packedCount) {
+    return `Set - ${packedCount}/${totalCount} items`
+  }
+  return `Set - ${packedCount} ${packedCount === 1 ? 'item' : 'items'}`
+}
+
+/**
+ * Builds the product page route path for a gear item, preferring its slug with ID fallback.
+ */
+export function getGearItemProductPath(item: { slug?: string; id: string | number }): string {
+  const key = (item.slug || '').trim() || String(item.id)
+  return `/gear/${encodeURIComponent(key)}`
+}
+
+/**
+ * Derives published field trips (dispatches) where this gear item was carried via a linked loadout or gear set.
+ */
+export function getTripsForGearItem(
+  item: GearItem,
+  loadouts: Loadout[] = [],
+  gearSets: GearSet[] = [],
+  dispatches: Dispatch[] = []
+): Dispatch[] {
+  const matchingLoadouts = getMatchingLoadoutsForItem(item, loadouts, gearSets)
+  if (matchingLoadouts.length === 0) return []
+
+  const loadoutKeys = new Set<string>()
+  for (const ref of matchingLoadouts) {
+    if (ref.id) loadoutKeys.add(String(ref.id))
+    if (ref.slug) loadoutKeys.add(ref.slug)
+  }
+  for (const ld of loadouts) {
+    if (loadoutKeys.has(String(ld.id)) || (ld.slug && loadoutKeys.has(ld.slug))) {
+      loadoutKeys.add(String(ld.id))
+      if (ld.slug) loadoutKeys.add(ld.slug)
+    }
+  }
+
+  const seenSlugs = new Set<string>()
+  const matched: Dispatch[] = []
+  for (const d of dispatches) {
+    if (!d || d.status !== 'published' || !d.loadout) continue
+    const refs: string[] = []
+    if (typeof d.loadout === 'object' && d.loadout !== null) {
+      if (d.loadout.id != null) refs.push(String(d.loadout.id))
+      if (d.loadout.slug) refs.push(d.loadout.slug)
+    } else {
+      refs.push(String(d.loadout))
+    }
+    if (!refs.some(r => loadoutKeys.has(r))) continue
+    const key = d.slug || String(d.id)
+    if (seenSlugs.has(key)) continue
+    seenSlugs.add(key)
+    matched.push(d)
+  }
+
+  return matched.sort((a, b) => {
+    const aTime = Date.parse(a.startDate || a.publishedAt || '') || 0
+    const bTime = Date.parse(b.startDate || b.publishedAt || '') || 0
+    return bTime - aTime
+  })
+}
+
+/**
+ * Resolves all safe http(s) purchase/affiliate links for a gear item's Product Page,
+ * combining structured buyLinks with the legacy affiliateUrl/productUrl fields.
+ */
+export function resolveAllGearBuyLinks(item: {
+  buyLinks?: Array<{ label: string; url: string; isAffiliate?: boolean }>
+  affiliateUrl?: string
+  productUrl?: string
+  merchantName?: string
+  isAffiliate?: boolean
+}): Array<{ label: string; url: string; isAffiliate: boolean; rel: string }> {
+  const out: Array<{ label: string; url: string; isAffiliate: boolean; rel: string }> = []
+  const seenUrls = new Set<string>()
+
+  const pushIfValid = (rawUrl: string, label: string, isAffiliate: boolean) => {
+    try {
+      const parsed = new URL(rawUrl.trim())
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return
+      const href = parsed.toString()
+      if (seenUrls.has(href)) return
+      seenUrls.add(href)
+      out.push({
+        label: label.trim() || 'View Product',
+        url: href,
+        isAffiliate,
+        rel: isAffiliate ? 'sponsored noopener noreferrer' : 'noopener noreferrer'
+      })
+    } catch {
+      // Ignore invalid URLs
+    }
+  }
+
+  for (const link of item.buyLinks || []) {
+    if (link?.url) {
+      pushIfValid(link.url, link.label || 'View Product', Boolean(link.isAffiliate))
+    }
+  }
+
+  const legacy = resolveGearOutboundLink(item)
+  if (legacy) {
+    pushIfValid(legacy.url, legacy.label, legacy.isAffiliate)
+  }
+
+  return out
 }
 
 /**
@@ -320,10 +617,10 @@ export function formatLoadoutManifestMarkdown(loadoutKit: LoadoutKit): string {
       if (item.isSet && item.members?.length) {
         lines.push(`- [${item.status}] ${item.name} (${item.weight} • ${item.members.length} items)`)
         for (const m of item.members) {
-          lines.push(`  - ${m.name} (${m.weight}) — ${m.spec}`)
+          lines.push(m.spec ? `  - ${m.name} (${m.weight}) — ${m.spec}` : `  - ${m.name} (${m.weight})`)
         }
       } else {
-        lines.push(`- [${item.status}] ${item.name} (${item.weight}) — ${item.spec}`)
+        lines.push(item.spec ? `- [${item.status}] ${item.name} (${item.weight}) — ${item.spec}` : `- [${item.status}] ${item.name} (${item.weight})`)
       }
     }
     lines.push('')
