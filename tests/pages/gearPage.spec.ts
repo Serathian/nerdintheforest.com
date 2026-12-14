@@ -484,6 +484,7 @@ describe('Gear Page Accordion UI Contracts (pages/gear/index.vue & pages/gear/[s
     // Expanded standalone drawer holds optional large image + Product Page link; empty member specs stay hidden
     expect(gearVueSource).toContain('class="item-drawer-image"')
     expect(gearVueSource).toContain('class="product-page-btn font-mono"')
+    expect(gearVueSource).toContain('class="member-product-btn font-mono"')
     expect(gearVueSource).toContain('getGearItemProductPath(item)')
     expect(gearVueSource).toContain('loading="lazy"')
     expect(gearVueSource).toContain('v-if="member.spec" class="set-member-spec font-mono"')

@@ -676,7 +676,10 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     expect(expandedLockerHtml).toContain('id="kit-member-set-1-101"')
     expect(expandedLockerHtml).toContain('id="kit-member-set-1-102"')
     expect(expandedLockerHtml).toContain('id="kit-member-set-1-103"')
-    expect(expandedLockerHtml).toContain('Soto WindMaster Review')
+    expect(expandedLockerHtml).toContain('Soto')
+    expect(expandedLockerHtml).toContain('member-product-btn')
+    expect(expandedLockerHtml).toContain('href="/gear/102"')
+    expect(expandedLockerHtml).not.toContain('linked-review-pill')
 
     // 3. Field Loadouts collapsed & expanded partial set with mixed status
     gearSubMode.value = 'loadouts'

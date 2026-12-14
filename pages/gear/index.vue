@@ -1220,21 +1220,10 @@ async function copyLoadoutManifest() {
                               }
                             ]"
                           >
-                            <div class="set-member-main">
-                              <img
-                                v-if="member.image"
-                                :src="member.image"
-                                :alt="member.name"
-                                class="set-member-thumb"
-                                width="36"
-                                height="36"
-                                loading="lazy"
-                                decoding="async"
-                              />
+                            <div class="set-member-main set-member-compact">
                               <div class="set-member-info">
                                 <div class="set-member-name-row">
                                   <span class="set-member-name font-serif">{{ member.name }}</span>
-                                  <span v-if="member.category" class="set-member-cat font-mono">{{ member.category }}</span>
                                   <span
                                     v-for="seasonKey in member.seasons || []"
                                     :key="seasonKey"
@@ -1243,41 +1232,24 @@ async function copyLoadoutManifest() {
                                     {{ formatMemberSeasonLabel(seasonKey) }}
                                   </span>
                                 </div>
-                                <div v-if="member.spec" class="set-member-spec font-mono">{{ member.spec }}</div>
-                                <p v-if="member.note" class="set-member-note font-serif">{{ member.note }}</p>
+                                <div v-if="getGearItemSubtitle(member)" class="set-member-subtitle font-mono">
+                                  {{ getGearItemSubtitle(member) }}
+                                </div>
                               </div>
-                              <div class="set-member-weight font-mono">{{ member.weight }}</div>
-                            </div>
 
-                            <div
-                              v-if="getInsightsForItem(member).length > 0 || resolveGearOutboundLink(member)"
-                              class="set-member-actions"
-                            >
-                              <button
-                                v-for="rev in getInsightsForItem(member)"
-                                :key="rev.id"
-                                type="button"
-                                class="linked-review-pill font-mono"
-                                @click="openInsight(rev)"
-                              >
-                                <span class="material-symbols-outlined icon-xs text-secondary" aria-hidden="true">rate_review</span>
-                                <span class="pill-topic">REVIEW</span>
-                                <span class="pill-sep">·</span>
-                                <span class="pill-title">{{ rev.title }}</span>
-                                <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_outward</span>
-                              </button>
-                              <a
-                                v-if="resolveGearOutboundLink(member)"
-                                :href="resolveGearOutboundLink(member)?.url"
-                                :rel="resolveGearOutboundLink(member)?.rel"
-                                target="_blank"
-                                class="affiliate-link-pill font-mono"
-                              >
-                                <span class="material-symbols-outlined icon-xs" aria-hidden="true">shopping_bag</span>
-                                <span>{{ resolveGearOutboundLink(member)?.label }}</span>
-                                <span v-if="resolveGearOutboundLink(member)?.isAffiliate" class="affiliate-tag">AFFILIATE</span>
-                                <span class="material-symbols-outlined icon-xs" aria-hidden="true">open_in_new</span>
-                              </a>
+                              <div class="set-member-side">
+                                <div class="set-member-weight font-mono">{{ member.weight }}</div>
+                                <NuxtLink
+                                  v-if="!member.isExtraItem"
+                                  :to="getGearItemProductPath(member)"
+                                  class="member-product-btn font-mono"
+                                  :aria-label="`Open product page for ${member.name}`"
+                                  title="Open product page"
+                                >
+                                  <span>VIEW</span>
+                                  <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                                </NuxtLink>
+                              </div>
                             </div>
                           </li>
                         </ul>
@@ -4186,6 +4158,52 @@ async function copyLoadoutManifest() {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
+}
+
+.set-member-main.set-member-compact {
+  align-items: center;
+}
+
+.set-member-subtitle {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #526056;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+}
+
+.set-member-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.member-product-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 4px;
+  background-color: #1b2e24;
+  color: #faf4e8;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.member-product-btn .material-symbols-outlined {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.member-product-btn:hover {
+  background-color: #d9531e;
+  color: #ffffff;
 }
 
 .set-member-thumb {
