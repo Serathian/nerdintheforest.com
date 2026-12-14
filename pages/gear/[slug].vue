@@ -253,10 +253,18 @@ useHead(() => {
               <span
                 v-if="itemLoadouts.length > 0"
                 class="status-icon-badge packed"
-                title="Packed in a kit"
-                aria-label="Packed in a kit"
+                title="Packed in a loadout"
+                aria-label="Packed in a loadout"
               >
                 <span class="material-symbols-outlined" aria-hidden="true">backpack</span>
+              </span>
+              <span
+                v-if="parentSets.length > 0"
+                class="status-icon-badge in-kit"
+                :title="`In kit: ${parentSets.map(s => s.name).join(', ')}`"
+                aria-label="In kit"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">layers</span>
               </span>
               <span
                 v-if="itemReviews.length > 0"
@@ -628,6 +636,12 @@ useHead(() => {
   background-color: rgba(4, 120, 87, 0.12);
   color: #046c4e;
   border: 1px solid rgba(4, 120, 87, 0.28);
+}
+
+.status-icon-badge.in-kit {
+  background-color: rgba(180, 118, 22, 0.14);
+  color: #92570a;
+  border: 1px solid rgba(180, 118, 22, 0.34);
 }
 
 .status-icon-badge.reviewed {

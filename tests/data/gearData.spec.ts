@@ -240,9 +240,11 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
     expect(cookCat?.items.map(i => i.id)).toEqual(['1', '2', '3'])
     expect(cookCat?.items[0].status).toBe('PACKED')
     expect(cookCat?.items[0].loadouts).toHaveLength(1)
+    expect(cookCat?.items[0].gearSets).toEqual([{ id: '1', slug: 'cooking-set', name: 'Cooking Set' }])
 
     const waterCat = categories.find(c => c.name === 'WATER')
     expect(waterCat?.items.map(i => i.id)).toEqual(['4'])
+    expect(waterCat?.items[0].gearSets).toEqual([])
 
     // getMatchingLoadoutsForItem detects gearSets membership
     const burnerLoadouts = getMatchingLoadoutsForItem(burner, [loadoutViaSet], [cookingSet])

@@ -413,6 +413,12 @@ export interface GearItemLoadoutRef {
   season: string
 }
 
+export interface GearItemSetRef {
+  id: string
+  slug: string
+  name: string
+}
+
 export interface LoadoutDispatchRef {
   id: string
   slug: string
@@ -469,6 +475,7 @@ export interface LoadoutCategoryItem {
   insightId?: string
   insightIds?: string[]
   loadouts?: GearItemLoadoutRef[]
+  gearSets?: GearItemSetRef[]
   productUrl?: string
   affiliateUrl?: string
   merchantName?: string
@@ -701,6 +708,40 @@ export function getMatchingLoadoutsForItem(
   return matches
 }
 
+export function getMatchingGearSetsForItem(
+  item: ModelGearItem,
+  gearSets: GearSet[] = []
+): GearItemSetRef[] {
+  const matches: GearItemSetRef[] = []
+  const seen = new Set<string>()
+  const itemIdStr = String(item.id)
+  const itemNameLower = item.name?.toLowerCase()
+
+  gearSets.forEach(set => {
+    if (!set) return
+    const setKey = String(set.id || set.slug)
+    if (seen.has(setKey)) return
+    const hasMember = getScopedSetMemberEntries(set).some(entry => {
+      const memberRef = entry.ref
+      if (typeof memberRef === 'object' && memberRef !== null) {
+        const m = memberRef as ModelGearItem
+        return String(m.id) === itemIdStr || (!!itemNameLower && m.name?.toLowerCase() === itemNameLower)
+      }
+      return String(memberRef) === itemIdStr
+    })
+    if (hasMember) {
+      seen.add(setKey)
+      matches.push({
+        id: String(set.id),
+        slug: set.slug || String(set.id),
+        name: set.name
+      })
+    }
+  })
+
+  return matches
+}
+
 function toLoadoutRef(loadout: Loadout): GearItemLoadoutRef {
   return {
     id: loadout.slug || String(loadout.id),
@@ -858,6 +899,7 @@ export function convertGearItemsToCategories(
     const catName = CATEGORY_NAMES[item.category] || 'MISC'
     const matchingReviews = getMatchingReviewsForItem(item, reviews)
     const matchingLoadouts = getMatchingLoadoutsForItem(item, loadouts, gearSets)
+    const matchingGearSets = getMatchingGearSetsForItem(item, gearSets)
     pushToCategory(catName, {
       id: itemId,
       slug: item.slug,
@@ -878,6 +920,7 @@ export function convertGearItemsToCategories(
       insightId: matchingReviews[0]?.id,
       insightIds: matchingReviews.map(r => r.id),
       loadouts: matchingLoadouts,
+      gearSets: matchingGearSets,
       ...pickGearLinkFields(item)
     })
   })
