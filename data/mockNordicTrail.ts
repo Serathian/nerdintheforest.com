@@ -58,6 +58,10 @@ export interface MockFieldNote {
   date: string
   readTime: string
   weather: string
+  heroVideo?: string
+  hammockApproved?: boolean
+  youtubeUrl?: string
+  youtubeId?: string
   heroImage: string
   content: string[]
   gallery: { url: string; caption: string }[]

@@ -311,6 +311,10 @@ function copyShareUrl() {
   }
 }
 
+function goToAtlasMap() {
+  router.push('/')
+}
+
 function openInAtlas() {
   if (currentDispatch.value) {
     router.push(`/?dispatch=${currentDispatch.value.slug || currentDispatch.value.id}`)
@@ -396,7 +400,7 @@ useHead({
         <button
           class="nav-back-btn font-mono"
           type="button"
-          @click="openInAtlas"
+          @click="goToAtlasMap"
         >
           <span class="material-symbols-outlined text-[16px]">arrow_back</span>
           <span>ATLAS MAP</span>

@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { mockLocations, mockDispatches } from '../../data/mockNordicTrail'
 import { getLocationVisits, getLocationMediaArchive, formatCoordinates } from '../../utils/formatters'
+import { transformCmsLocation, transformLocationToFieldNote } from '../../composables/useNitfCms'
 
 describe('Dedicated Location Page Data Layer (/locations/[slug])', () => {
   it('resolves location details by slug with full metadata', () => {
@@ -58,5 +61,108 @@ describe('Dedicated Location Page Data Layer (/locations/[slug])', () => {
     const loc = mockLocations.find(l => l.slug === 'langvatnet-gapahuk')!
     const coords = formatCoordinates(loc.latitude, loc.longitude)
     expect(coords).toMatch(/^\[\d+\.\d+°N • \d+\.\d+°E\]$/)
+  })
+
+  it('#21 preserves empty tent_spaces and shelter_capacity as undefined without mock defaults', () => {
+    const emptyCapLoc = transformCmsLocation({
+      id: 101,
+      name: 'Empty Capacity Laavu',
+      slug: 'empty-capacity-laavu',
+      category: 'shelter',
+      latitude: 61.5,
+      longitude: 23.8,
+      amenities: ['timber_shelter']
+    })
+    expect(emptyCapLoc.tentSpaces).toBeUndefined()
+    expect(emptyCapLoc.shelterCapacity).toBeUndefined()
+
+    const explicitZeroLoc = transformCmsLocation({
+      id: 102,
+      name: 'Zero Tent Spaces Rock',
+      slug: 'zero-tent-rock',
+      category: 'hearth',
+      latitude: 61.5,
+      longitude: 23.8,
+      tent_spaces: 0,
+      shelter_capacity: 0
+    })
+    expect(explicitZeroLoc.tentSpaces).toBe(0)
+    expect(explicitZeroLoc.shelterCapacity).toBe(0)
+  })
+
+  it('#42, #39, #22 maps hero_video, youtube_url, cover_image fallback, and hammock_approved', () => {
+    const loc = transformCmsLocation({
+      id: 103,
+      name: 'Kaitajärvi Ridge',
+      slug: 'kaitajarvi-ridge',
+      category: 'shelter',
+      latitude: 61.85,
+      longitude: 24.12,
+      hammock_approved: true,
+      hero_video: {
+        id: 'vid-1',
+        url: 'https://cdn.example.com/nitf_media/ridge-hero.mp4',
+        alt: 'Ridge hero clip',
+        mimeType: 'video/mp4'
+      },
+      youtube_url: 'https://youtu.be/dQw4w9WgXcQ',
+      cover_image: {
+        id: 'img-1',
+        url: 'https://cdn.example.com/nitf_media/ridge-cover.jpg',
+        alt: 'Ridge cover'
+      }
+    })
+
+    expect(loc.hammockApproved).toBe(true)
+    expect(loc.heroVideo?.url).toBe('https://cdn.example.com/nitf_media/ridge-hero.mp4')
+    expect(loc.youtubeId).toBe('dQw4w9WgXcQ')
+
+    const note = transformLocationToFieldNote(loc, 'Pirkanmaa', 0, [])
+    expect(note.hammockApproved).toBe(true)
+    expect(note.heroImage).toBe('https://cdn.example.com/nitf_media/ridge-cover.jpg')
+    expect(note.heroVideo).toBe('https://cdn.example.com/nitf_media/ridge-hero.mp4')
+    expect(note.youtubeId).toBe('dQw4w9WgXcQ')
+  })
+
+  it('#39 falls back to YouTube thumbnail for preview photo when no cover photo exists', () => {
+    const loc = transformCmsLocation({
+      id: 104,
+      name: 'Video Only Spot',
+      slug: 'video-only-spot',
+      category: 'viewpoint',
+      latitude: 61.85,
+      longitude: 24.12,
+      youtube_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+    })
+    const note = transformLocationToFieldNote(loc, 'Pirkanmaa', 0, [])
+    expect(note.heroImage).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg')
+  })
+
+  it('#25, #42, #22 location page template omits amenity subtitles and supports hero video + hammock stamp', () => {
+    const pageSrc = readFileSync(resolve(__dirname, '../../pages/locations/[slug].vue'), 'utf8')
+    expect(pageSrc).not.toContain('CONFIRMED FIELD READY')
+    expect(pageSrc).toContain('data-testid="location-hero-video"')
+    expect(pageSrc).toContain('data-testid="location-hero-youtube"')
+    expect(pageSrc).toContain('data-testid="hammock-approved-stamp"')
+  })
+
+  it('#39, #22 location preview peek template renders preview media, hammock stamp, and compact Navigate/Share/Details actions', () => {
+    const peekSrc = readFileSync(resolve(__dirname, '../../components/molecules/MobileLocationPeek.vue'), 'utf8')
+    expect(peekSrc).toContain('data-testid="location-preview-media"')
+    expect(peekSrc).not.toContain('FIELD FILM')
+    expect(peekSrc).toContain('data-testid="peek-hammock-stamp"')
+    expect(peekSrc).toContain('data-testid="peek-navigate-btn"')
+    expect(peekSrc).toContain('data-testid="peek-share-btn"')
+    expect(peekSrc).toContain('data-testid="peek-details-btn"')
+  })
+
+  it('#41 keeps location ATLAS MAP targeting ?location=<slug> and separates dispatch ATLAS MAP (/) from VIEW ON MAP', () => {
+    const locSrc = readFileSync(resolve(__dirname, '../../pages/locations/[slug].vue'), 'utf8')
+    expect(locSrc).toContain('@click="openInAtlasMap"')
+
+    const dispatchSrc = readFileSync(resolve(__dirname, '../../pages/dispatches/[slug].vue'), 'utf8')
+    expect(dispatchSrc).toContain('function goToAtlasMap()')
+    expect(dispatchSrc).toContain('@click="goToAtlasMap"')
+    expect(dispatchSrc).toContain('@click="openInAtlas"')
   })
 })

@@ -8,6 +8,7 @@ interface Props {
   elevation?: string
   distance?: string
   thumbnailUrl?: string
+  videoUrl?: string
   active?: boolean
   isFieldPass?: boolean
 }
@@ -27,8 +28,19 @@ const emit = defineEmits<{
     :class="['location-card', { active, 'field-pass-card': isFieldPass }]"
     @click="emit('select', id)"
   >
-    <div v-if="thumbnailUrl" class="thumbnail-wrap">
-      <img :src="thumbnailUrl" :alt="title" class="thumbnail-img" />
+    <div v-if="videoUrl || thumbnailUrl" class="thumbnail-wrap">
+      <video
+        v-if="videoUrl"
+        :src="videoUrl"
+        :poster="thumbnailUrl || undefined"
+        class="thumbnail-img"
+        autoplay
+        muted
+        loop
+        playsinline
+        preload="metadata"
+      />
+      <img v-else-if="thumbnailUrl" :src="thumbnailUrl" :alt="title" class="thumbnail-img" fetchpriority="low" decoding="async" />
     </div>
 
     <div class="card-body">

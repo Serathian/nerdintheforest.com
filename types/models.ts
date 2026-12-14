@@ -88,6 +88,10 @@ export interface Location {
    */
   trailhead?: Relation<Location>
   coverImage?: CmsMedia
+  heroVideo?: CmsMedia
+  hammockApproved?: boolean
+  youtubeUrl?: string
+  youtubeId?: string
 
   // Trail geometry connecting trailhead to location (if surveyed)
   trailGeometry?: Array<[number, number]>
