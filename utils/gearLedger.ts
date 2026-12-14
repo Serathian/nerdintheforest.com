@@ -369,6 +369,14 @@ export function getGearItemProductPath(item: { slug?: string; id: string | numbe
 }
 
 /**
+ * Builds the dedicated page route path for a field loadout, preferring its slug with ID fallback.
+ */
+export function getLoadoutPath(loadout: { slug?: string; id: string | number }): string {
+  const key = (loadout.slug || '').trim() || String(loadout.id)
+  return `/gear/${encodeURIComponent(key)}`
+}
+
+/**
  * Derives published field trips (dispatches) where this gear item was carried via a linked loadout or gear set.
  */
 export function getTripsForGearItem(

@@ -508,6 +508,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
       getGearItemSubtitle,
       getCompactSetSubtitle,
       getGearItemProductPath,
+      getLoadoutPath,
       getSetSectionLabel: sectionLabel,
       GEAR_SET_SEASON_FILTERS,
       getSetConfiguredWeightFormatted,
@@ -615,13 +616,14 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
           totalLockerItemsCount,
           lockerTotalWeightKg,
           navigateToGearItem: () => {},
-          loadoutSeasonFilters: [],
-          selectedLoadoutSeason: ref('ALL'),
-          selectedLoadoutId: ref(kit.id),
-          getLoadoutCountBySeason: () => 1,
+          loadoutSeasonFilters: [{ id: 'SPRING', name: 'Spring', icon: 'eco' }],
+          isLoadoutSeasonSelected: () => false,
+          toggleLoadoutSeason: () => {},
+          clearLoadoutSeasons: () => {},
           filteredLoadoutKits: ref([kit]),
-          selectLoadoutSeason: () => {},
           selectLoadoutById: () => {},
+          clearSelectedLoadout: () => {},
+          switchGearSubMode: () => {},
           activeLoadout: ref(kit),
           getKitItemsCount: (k: any) => k.totalItemsCount,
           totalPackedItems: ref(kit.totalItemsCount),
@@ -642,6 +644,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
           getGearItemSubtitle,
           getCompactSetSubtitle,
           getGearItemProductPath,
+          getLoadoutPath,
           getSetSectionLabel: sectionLabel
         }
       },
@@ -681,9 +684,68 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     expect(expandedLockerHtml).toContain('href="/gear/102"')
     expect(expandedLockerHtml).not.toContain('linked-review-pill')
 
-    // 3. Field Loadouts collapsed & expanded partial set with mixed status
-    gearSubMode.value = 'loadouts'
-    const collapsedLoadoutHtml = await renderToString(createSSRApp(TestGearHarness))
+    // 3. Field Loadouts collapsed & expanded partial set with mixed status (in LoadoutDetailView.vue)
+    const loadoutDetailPath = resolve(__dirname, '../../components/gear/LoadoutDetailView.vue')
+    const loadoutDetailSource = readFileSync(loadoutDetailPath, 'utf-8')
+    const { descriptor: detailDesc, errors: detailParseErrors } = parse(loadoutDetailSource, { filename: 'LoadoutDetailView.vue' })
+    expect(detailParseErrors).toEqual([])
+    const detailTemplateResult = compileTemplate({
+      source: detailDesc.template!.content,
+      filename: 'LoadoutDetailView.vue',
+      id: 'loadout-detail-challenger',
+      compilerOptions: {
+        mode: 'function',
+        prefixIdentifiers: true
+      }
+    })
+    expect(detailTemplateResult.errors).toEqual([])
+    const detailRenderFn = new Function('Vue', detailTemplateResult.code)(vueRuntime) as any
+
+    const LoadoutDetailHarness = defineComponent({
+      components: {
+        NuxtLink: defineComponent({
+          props: ['to'],
+          setup: (p, { slots }) => () => h('a', { href: p.to }, slots.default?.())
+        })
+      },
+      setup() {
+        return {
+          loadout: kit,
+          totalPackedItems: kit.totalItemsCount,
+          copyNotification: ref(false),
+          copyLoadoutManifest: () => {},
+          formatCategoryHeaderTitle,
+          getCategoryUnderlyingItemCount,
+          getCategoryWeightFormatted: (items: any[]) => `${items.reduce((s, i) => s + i.weightGrams, 0)} G`,
+          getCategorySort: () => 'weight-asc',
+          openSortMenuKey: ref(null),
+          toggleSortMenu: () => {},
+          selectCategorySort: () => {},
+          sortCategoryItems,
+          isItemLoadoutsExpanded: (id: string | number) => Boolean(expanded.value[String(id)]),
+          toggleItemLoadouts: (id: string | number) => {
+            const k = String(id)
+            expanded.value[k] = !expanded.value[k]
+          },
+          getInsightsForItem: (item: any) => {
+            if (!item || item.isSet) return []
+            return item.insightIds?.length
+              ? [{ id: 'rev-burner', title: 'Soto WindMaster Review', category: 'THERMAL' }]
+              : []
+          },
+          getCompactSetSubtitle,
+          formatMemberSeasonLabel,
+          getGearItemSubtitle,
+          getGearItemProductPath,
+          getLoadoutPath,
+          getSetSectionLabel: sectionLabel,
+          emit: () => {}
+        }
+      },
+      render: detailRenderFn
+    })
+
+    const collapsedLoadoutHtml = await renderToString(createSSRApp(LoadoutDetailHarness))
     expect(collapsedLoadoutHtml).toContain('Cooking Set')
     expect(collapsedLoadoutHtml).toContain('Set - 2/3 items')
     expect(collapsedLoadoutHtml).toContain('MIXED')
@@ -691,12 +753,177 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     expect(collapsedLoadoutHtml).not.toContain('PACKED FROM SET (2 OF 3)')
 
     expanded.value[`kit-${kit.id}-set-1`] = true
-    const expandedLoadoutHtml = await renderToString(createSSRApp(TestGearHarness))
+    const expandedLoadoutHtml = await renderToString(createSSRApp(LoadoutDetailHarness))
     expect(expandedLoadoutHtml).toContain('aria-expanded="true"')
     expect(expandedLoadoutHtml).toContain('PACKED FROM SET (2 OF 3)')
     expect(expandedLoadoutHtml).not.toContain('VIEW IN EQUIPMENT LOCKER')
     expect(expandedLoadoutHtml).toContain('Soto')
     expect(expandedLoadoutHtml).toContain('ESSENTIAL')
+    expect(expandedLoadoutHtml).toContain('loadout-detail-view')
+    expect(expandedLoadoutHtml).toContain('back-to-loadouts-btn')
+    expect(expandedLoadoutHtml).toContain('href="/gear?tab=gear&amp;submode=loadouts"')
+    expect(expandedLoadoutHtml).not.toContain('loadout-listing-grid')
+  })
+
+  it('separates Field Loadouts listing view (pages/gear/index.vue) from dedicated loadout page (LoadoutDetailView.vue)', async () => {
+    const gearVuePath = resolve(__dirname, '../../pages/gear/index.vue')
+    const source = readFileSync(gearVuePath, 'utf-8')
+    const { descriptor } = parse(source, { filename: 'gear.vue' })
+    const templateResult = compileTemplate({
+      source: descriptor.template!.content,
+      filename: 'gear.vue',
+      id: 'gear-loadout-separation',
+      compilerOptions: {
+        mode: 'function',
+        prefixIdentifiers: true
+      }
+    })
+    const vueRuntime = await import('vue')
+    const renderFn = new Function('Vue', templateResult.code)(vueRuntime) as any
+
+    const loadout: Loadout = {
+      id: 'autumn-solo',
+      slug: 'autumn-solo',
+      title: 'Autumn Solo',
+      season: 'autumn',
+      tempRange: '0°C',
+      description: 'Solo gapahuk overnighter',
+      items: [{ item: tent, status: 'packed' }]
+    }
+    const kit = convertLoadoutToKit(loadout, [], [], [])
+
+    const {
+      LOCKER_CATEGORY_KEYWORDS,
+      CATEGORY_SORT_OPTIONS,
+      getCategorySortLabel,
+      formatCategoryHeaderTitle,
+      sortCategoryItems,
+      getCategoryUnderlyingItemCount,
+      getSetBadgeLabel: badgeLabel,
+      getGearItemSubtitle,
+      getCompactSetSubtitle,
+      getGearItemProductPath,
+      getLoadoutPath,
+      getSetSectionLabel: sectionLabel,
+      GEAR_SET_SEASON_FILTERS,
+      getSetConfiguredWeightFormatted,
+      formatMemberSeasonLabel,
+      getLockerSetSections
+    } = await import('../../utils/gearLedger')
+    const { resolveGearOutboundLink } = await import('../../utils/formatters')
+
+    const ListingHarness = defineComponent({
+      components: {
+        NuxtLink: defineComponent({
+          props: ['to'],
+          setup: (p, { slots }) => () => h('a', { href: p.to }, slots.default?.())
+        }),
+        InsightReader: defineComponent({ setup: () => () => null }),
+        CategorySortDropdown: defineComponent({ setup: () => () => null })
+      },
+      setup() {
+        return {
+          activeMainTab: ref('loadouts'),
+          gearSubMode: ref('loadouts'),
+          gearInsights: ref([]),
+          gearItems: ref([tent]),
+          loadoutKits: ref([kit]),
+          gearCategories: ref([]),
+          cmsError: ref(null),
+          resolveGearOutboundLink,
+          selectedInsightCategory: ref('ALL'),
+          insightSearchQuery: ref(''),
+          selectedGearItemFilter: ref(null),
+          selectedGearItemFilterName: ref(null),
+          highlightedGearItemId: ref(null),
+          DEFAULT_GEAR_HERO_IMAGE: '',
+          insightCategories: [],
+          CATEGORY_KEYWORDS: LOCKER_CATEGORY_KEYWORDS,
+          filteredInsights: ref([]),
+          resetInsightFilters: () => {},
+          insightFilterRowRef: ref(null),
+          lockerFilterRowRef: ref(null),
+          insightScrollPos: ref('start'),
+          lockerScrollPos: ref('start'),
+          updateScrollPos: () => {},
+          nudgeHorizontalScroll: () => {},
+          selectedInsight: ref(null),
+          isInsightReaderOpen: ref(false),
+          openInsight: () => {},
+          closeInsight: () => {},
+          getRelatedInsights: () => [],
+          getInsightsForItem: () => [],
+          openReviewForItem: () => {},
+          selectedLockerCategory: ref('ALL'),
+          lockerSearchQuery: ref(''),
+          isLockerFiltersOpen: ref(false),
+          activeLockerFilterCount: ref(0),
+          selectedLockerTypes: ref([]),
+          lockerPackedOnly: ref(false),
+          lockerReviewedOnly: ref(false),
+          availableLockerTypes: ref([]),
+          toggleLockerType: () => {},
+          getLockerTypeLabel: (k: string) => k,
+          resetLockerFilters: () => {},
+          expandedItemLoadouts: ref({}),
+          toggleItemLoadouts: () => {},
+          isItemLoadoutsExpanded: () => false,
+          getSetSeasonSelection: () => 'all',
+          setSetSeasonSelection: () => {},
+          GEAR_SET_SEASON_FILTERS,
+          getSetConfiguredWeightFormatted,
+          formatMemberSeasonLabel,
+          getLockerSetSections,
+          getCategoryWeightFormatted: () => '0 G',
+          filteredLockerCategories: ref([]),
+          lockerGearSets: ref([]),
+          filteredLockerGearKits: ref([]),
+          isGearKitsOpen: ref(false),
+          totalLockerItemsCount: ref(1),
+          lockerTotalWeightKg: ref('1.70'),
+          navigateToGearItem: () => {},
+          loadoutSeasonFilters: [
+            { id: 'SPRING', name: 'Spring', icon: 'eco' },
+            { id: 'SUMMER', name: 'Summer', icon: 'wb_sunny' },
+            { id: 'AUTUMN', name: 'Autumn', icon: 'forest' },
+            { id: 'WINTER', name: 'Winter', icon: 'ac_unit' }
+          ],
+          isLoadoutSeasonSelected: () => false,
+          toggleLoadoutSeason: () => {},
+          clearLoadoutSeasons: () => {},
+          filteredLoadoutKits: ref([kit]),
+          switchGearSubMode: () => {},
+          getKitItemsCount: (k: any) => k.totalItemsCount,
+          getCategoryUnderlyingItemCount,
+          CATEGORY_SORT_OPTIONS,
+          getCategorySortLabel,
+          formatCategoryHeaderTitle,
+          sortCategoryItems,
+          getCategorySort: () => 'weight-asc',
+          openSortMenuKey: ref(null),
+          toggleSortMenu: () => {},
+          selectCategorySort: () => {},
+          getSetBadgeLabel: badgeLabel,
+          getGearItemSubtitle,
+          getCompactSetSubtitle,
+          getGearItemProductPath,
+          getLoadoutPath,
+          getSetSectionLabel: sectionLabel
+        }
+      },
+      render: renderFn
+    })
+
+    // Listing view: shows season selector + loadout grid cards linking to /gear/<slug>, hides detail view
+    const listingHtml = await renderToString(createSSRApp(ListingHarness))
+    expect(listingHtml).toContain('season-selector-widget')
+    expect(listingHtml).toContain('loadout-listing-grid')
+    expect(listingHtml).toContain('Autumn Solo')
+    expect(listingHtml).toContain('href="/gear/autumn-solo"')
+    expect(listingHtml).toContain('INSPECT')
+    expect(listingHtml).not.toContain('loadout-detail-view')
+    expect(listingHtml).not.toContain('manifest-hero-card')
+    expect(listingHtml).not.toContain('kits-list')
   })
 
   it('renders seasonal hammock set variations with season switcher and season-scoped loadouts', async () => {
@@ -792,6 +1019,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
       getGearItemSubtitle,
       getCompactSetSubtitle,
       getGearItemProductPath,
+      getLoadoutPath,
       getSetSectionLabel: sectionLabel,
       GEAR_SET_SEASON_FILTERS,
       getSetConfiguredWeightFormatted,
@@ -881,11 +1109,10 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
           lockerTotalWeightKg: ref(lockerSummary.totalWeightKg),
           navigateToGearItem: () => {},
           loadoutSeasonFilters: [],
-          selectedLoadoutSeason: ref('ALL'),
-          selectedLoadoutId: ref(summerKit.id),
-          getLoadoutCountBySeason: () => 1,
+          isLoadoutSeasonSelected: () => false,
+          toggleLoadoutSeason: () => {},
+          clearLoadoutSeasons: () => {},
           filteredLoadoutKits: ref([summerKit, autumnKit]),
-          selectLoadoutSeason: () => {},
           selectLoadoutById: () => {},
           activeLoadout,
           getKitItemsCount: (k: any) => k.totalItemsCount,
@@ -907,6 +1134,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
           getGearItemSubtitle,
           getCompactSetSubtitle,
           getGearItemProductPath,
+          getLoadoutPath,
           getSetSectionLabel: sectionLabel
         }
       },
@@ -934,16 +1162,65 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     expect(summerPreviewHtml).not.toContain('id="kit-member-set-hammock-h3"')
     expect(summerPreviewHtml).toContain('1.5 kg')
 
-    // 3. Field Loadouts auto-scope Hammock Setup to the active loadout's season
-    gearSubMode.value = 'loadouts'
+    // 3. Field Loadouts auto-scope Hammock Setup to the active loadout's season (in LoadoutDetailView.vue)
+    const loadoutDetailPath = resolve(__dirname, '../../components/gear/LoadoutDetailView.vue')
+    const loadoutDetailSource = readFileSync(loadoutDetailPath, 'utf-8')
+    const { descriptor: detailDesc } = parse(loadoutDetailSource, { filename: 'LoadoutDetailView.vue' })
+    const detailTemplateResult = compileTemplate({
+      source: detailDesc.template!.content,
+      filename: 'LoadoutDetailView.vue',
+      id: 'loadout-seasonal-detail-test',
+      compilerOptions: {
+        mode: 'function',
+        prefixIdentifiers: true
+      }
+    })
+    const detailRenderFn = new Function('Vue', detailTemplateResult.code)(vueRuntime) as any
+
+    const SeasonalLoadoutHarness = defineComponent({
+      components: {
+        NuxtLink: defineComponent({
+          props: ['to'],
+          setup: (p, { slots }) => () => h('a', { href: p.to }, slots.default?.())
+        })
+      },
+      setup() {
+        return {
+          loadout: activeLoadout,
+          totalPackedItems: 1,
+          copyNotification: ref(false),
+          copyLoadoutManifest: () => {},
+          formatCategoryHeaderTitle,
+          getCategoryUnderlyingItemCount,
+          getCategoryWeightFormatted: (items: any[]) => `${items.reduce((s, i) => s + i.weightGrams, 0)} G`,
+          getCategorySort: () => 'weight-asc',
+          openSortMenuKey: ref(null),
+          toggleSortMenu: () => {},
+          selectCategorySort: () => {},
+          sortCategoryItems,
+          isItemLoadoutsExpanded: (id: string | number) => Boolean(expanded.value[String(id)]),
+          toggleItemLoadouts: () => {},
+          getInsightsForItem: () => [],
+          getCompactSetSubtitle,
+          formatMemberSeasonLabel,
+          getGearItemSubtitle,
+          getGearItemProductPath,
+          getLoadoutPath,
+          getSetSectionLabel: sectionLabel,
+          emit: () => {}
+        }
+      },
+      render: detailRenderFn
+    })
+
     expanded.value[`kit-${summerKit.id}-set-hammock`] = true
-    const summerKitHtml = await renderToString(createSSRApp(SeasonalGearHarness))
+    const summerKitHtml = await renderToString(createSSRApp(SeasonalLoadoutHarness))
     expect(summerKitHtml).toContain('Z Lite Foam Pad')
     expect(summerKitHtml).not.toContain('Revolt Underquilt')
 
     activeLoadout.value = autumnKit
     expanded.value[`kit-${autumnKit.id}-set-hammock`] = true
-    const autumnKitHtml = await renderToString(createSSRApp(SeasonalGearHarness))
+    const autumnKitHtml = await renderToString(createSSRApp(SeasonalLoadoutHarness))
     expect(autumnKitHtml).toContain('Revolt Underquilt')
     expect(autumnKitHtml).not.toContain('Z Lite Foam Pad')
   })
