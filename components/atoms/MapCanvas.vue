@@ -128,7 +128,7 @@ function buildWaypointsGeoJSON(waypoints: Waypoint[], selectedId?: string, inspe
         properties: {
           id: wp.id,
           title: wp.title,
-          type: (wp.type || 'shelter').toLowerCase(),
+          type: (wp.type || 'lean_to').toLowerCase(),
           areaId: wp.areaId,
           area: wp.area,
           region: wp.region || wp.area,

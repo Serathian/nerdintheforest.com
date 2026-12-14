@@ -1,4 +1,4 @@
-import type { Location, Dispatch, Loadout, LocationAmenity, GearItem, GearSet, GearSetExtraItem, LoadoutSeason, LoadoutItemStatus } from '../types/models'
+import type { Location, Dispatch, Loadout, LocationCategory, LocationAmenity, GearItem, GearSet, GearSetExtraItem, LoadoutSeason, LoadoutItemStatus } from '../types/models'
 
 /**
  * Derives visit status and count for a location from linked dispatches.
@@ -258,14 +258,58 @@ export function formatWeight(grams: number): string {
   return `${grams.toLocaleString()}g`
 }
 
+export interface LocationCategoryMeta {
+  value: LocationCategory
+  id: string
+  label: string
+  icon: string
+}
+
+export const LOCATION_CATEGORY_LIST: LocationCategoryMeta[] = [
+  { value: 'lean_to', id: 'LEAN_TO', label: 'Lean-to', icon: 'roofing' },
+  { value: 'double_lean_to', id: 'DOUBLE_LEAN_TO', label: 'Double Lean-to', icon: 'holiday_village' },
+  { value: 'enclosed_lean_to', id: 'ENCLOSED_LEAN_TO', label: 'Enclosed Lean-to', icon: 'cabin' },
+  { value: 'lappish_hut', id: 'LAPPISH_HUT', label: 'Lappish Hut', icon: 'fort' },
+  { value: 'cooking_shelter', id: 'COOKING_SHELTER', label: 'Cooking Shelter', icon: 'soup_kitchen' },
+  { value: 'camp_site', id: 'CAMP_SITE', label: 'Camp Site', icon: 'camping' },
+  { value: 'fire_pit', id: 'FIRE_PIT', label: 'Fire Pit', icon: 'local_fire_department' },
+  { value: 'wild_camp', id: 'WILD_CAMP', label: 'Wild Camp', icon: 'forest' },
+  { value: 'trailhead', id: 'TRAILHEAD', label: 'Trail Head', icon: 'directions_car' },
+]
+
+const CATEGORY_META_BY_VALUE: Record<string, LocationCategoryMeta> = Object.fromEntries(
+  LOCATION_CATEGORY_LIST.map(item => [item.value, item])
+)
+
+export function getLocationCategoryMeta(category?: string): LocationCategoryMeta {
+  const normalized = (category || '').trim().toLowerCase()
+  return (
+    CATEGORY_META_BY_VALUE[normalized] || {
+      value: 'lean_to',
+      id: normalized ? normalized.toUpperCase() : 'LEAN_TO',
+      label: normalized ? normalized.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'Location',
+      icon: 'explore',
+    }
+  )
+}
+
+export function getCategoryIcon(category?: string): string {
+  const normalized = (category || '').trim().toLowerCase()
+  if (CATEGORY_META_BY_VALUE[normalized]) {
+    return CATEGORY_META_BY_VALUE[normalized].icon
+  }
+  return 'explore'
+}
+
 const AMENITY_MAP: Record<LocationAmenity, { label: string; icon: string }> = {
-  timber_shelter: { label: 'Timber Shelter', icon: 'cabin' },
-  stone_hearth: { label: 'Stone Hearth', icon: 'outdoor_grill' },
+  timber_shelter: { label: 'Wood Shed', icon: 'cabin' },
+  stone_hearth: { label: 'Fire Pit', icon: 'local_fire_department' },
   potable_water: { label: 'Potable Spring', icon: 'water_drop' },
-  dry_wood: { label: 'Dry Wood', icon: 'forest' },
   lake_view: { label: 'Lake View', icon: 'visibility' },
   lake_water: { label: 'Lake Water', icon: 'water_drop' },
   tent_pitch: { label: 'Tent Pitch', icon: 'camping' },
+  large_tent_pitch: { label: 'Large Tent Pitch', icon: 'camping' },
+  outhouse: { label: 'Outhouse', icon: 'wc' },
   parking: { label: 'Parking / Trailhead', icon: 'directions_car' }
 }
 

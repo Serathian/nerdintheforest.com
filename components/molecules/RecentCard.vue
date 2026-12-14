@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { getLocationCategoryMeta } from '../../utils/formatters'
+import CategoryIcon from '../atoms/CategoryIcon.vue'
 
 interface Amenity {
   icon: string
@@ -9,6 +11,7 @@ interface Amenity {
 interface Props {
   id: string
   title: string
+  category?: string
   area?: string
   timeAgo?: string
   date?: string
@@ -19,6 +22,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  category: '',
   area: '',
   timeAgo: '',
   date: '',
@@ -111,6 +115,10 @@ const formattedUpdated = computed(() => {
 
     <!-- Amenities -->
     <div class="amenities-row">
+      <span v-if="category" class="amenity-widget font-mono">
+        <CategoryIcon :category="category" :size="12" class="widget-icon" />
+        <span>{{ getLocationCategoryMeta(category).label }}</span>
+      </span>
       <template v-if="amenities && amenities.length > 0">
         <span
           v-for="(amenity, idx) in amenities"
@@ -121,7 +129,7 @@ const formattedUpdated = computed(() => {
           <span>{{ amenity.label }}</span>
         </span>
       </template>
-      <span v-else class="amenities-unverified font-mono">
+      <span v-else-if="!category" class="amenities-unverified font-mono">
         <span class="material-symbols-outlined unverified-icon">pending</span>
         <span>UNVERIFIED AMENITIES</span>
       </span>

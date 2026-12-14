@@ -71,6 +71,7 @@ function unlockQuietPlace(teaser: LockedLocationTeaser) {
           v-if="entry.kind === 'note'"
           :id="entry.note.id"
           :title="entry.note.title"
+          :category="entry.note.category"
           :area="entry.note.area"
           :time-ago="entry.note.timeAgo"
           :date="entry.note.date"
@@ -113,9 +114,9 @@ function unlockQuietPlace(teaser: LockedLocationTeaser) {
                 </div>
               </div>
               <div class="locked-filler-amenities font-mono">
-                <span class="locked-filler-pill">Timber Shelter</span>
-                <span class="locked-filler-pill">Stone Hearth</span>
-                <span class="locked-filler-pill">Dry Wood</span>
+                <span class="locked-filler-pill">Wood Shed</span>
+                <span class="locked-filler-pill">Fire Pit</span>
+                <span class="locked-filler-pill">Outhouse</span>
               </div>
             </div>
 

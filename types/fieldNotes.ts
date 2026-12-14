@@ -47,10 +47,21 @@ export interface FieldNote {
   shelterCapacity?: number
   tentSpaces?: number
   hasParking?: boolean
+  hammockApproved?: boolean
   elevationGain?: number
   elevationLoss?: number
   distanceKm?: number
-  category?: 'SHELTER' | 'HEARTH' | 'SPRINGHEAD' | 'SUMMIT' | 'VIEWPOINT' | 'TRAILHEAD' | string
+  category?:
+    | 'LEAN_TO'
+    | 'DOUBLE_LEAN_TO'
+    | 'ENCLOSED_LEAN_TO'
+    | 'LAPPISH_HUT'
+    | 'COOKING_SHELTER'
+    | 'CAMP_SITE'
+    | 'FIRE_PIT'
+    | 'WILD_CAMP'
+    | 'TRAILHEAD'
+    | string
   accessTier?: 'public' | 'field_pass'
   isFieldPass?: boolean
   slug?: string

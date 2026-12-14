@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { calculateReadTime, formatDispatchDateRange, extractYouTubeId } from '~/utils/formatters'
+import { calculateReadTime, formatDispatchDateRange, extractYouTubeId, getCategoryIcon } from '~/utils/formatters'
 import { haversineKm, formatDistance, polylineDistanceKm, splitRouteWithRemainder } from '~/utils/geo'
 import type { Dispatch, Location, Loadout } from '~/types/models'
 import { useFieldPass } from '~/composables/useFieldPass'
@@ -129,7 +129,7 @@ const linkedLocations = computed<Location[]>(() => {
         slug: String(locRef.slug || locRef.id),
         name: locRef.name || locRef.title,
         area: locRef.area || 'pirkanmaa',
-        category: (locRef.category || 'shelter').toLowerCase() as any,
+        category: (locRef.category || 'lean_to').toLowerCase() as any,
         latitude: locRef.latitude ?? 61.4,
         longitude: locRef.longitude ?? 23.9,
         elevation: locRef.elevation,
@@ -222,16 +222,6 @@ const dispatchSuffixLeg = computed<DispatchLegItem | null>(() => {
     distanceFormatted: formatDistance(distKm)
   }
 })
-
-function getCategoryIcon(cat?: string): string {
-  const c = (cat || '').toLowerCase()
-  if (c.includes('shelter')) return 'cabin'
-  if (c.includes('hearth') || c.includes('fire')) return 'outdoor_grill'
-  if (c.includes('spring') || c.includes('water')) return 'water_drop'
-  if (c.includes('view') || c.includes('vista') || c.includes('summit')) return 'landscape'
-  if (c.includes('trailhead') || c.includes('parking')) return 'directions_car'
-  return 'explore'
-}
 
 const readTime = computed(() => {
   if (!currentDispatch.value) return '3 MIN READ'

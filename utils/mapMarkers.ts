@@ -29,37 +29,58 @@ const PINE_INK = '#1b2e24'
 export const MARKER_IMAGE_PREFIX = 'nitf-marker-'
 
 export const MARKER_STYLES: Record<string, MarkerStyle> = {
-  // Gapahuk / lean-to cabin — deep pine
-  shelter: {
+  // Lean-to (Laavu) — deep pine, open-front slanted single-pitch shelter outline
+  lean_to: {
     fill: '#1b2e24',
     glyph: PARCHMENT,
-    icon: 'M12 3 2 11.5h2.5V21h5v-6h5v6h5v-9.5H22L12 3z'
+    icon:
+      'M21.5 5.2 2.5 12.2l.8 1.9L5 13.5V19H3.5v2h17v-2H7v-6.2l14.5-5.4-.8-2.2z'
   },
-  // Fire pit — ember rust
-  hearth: {
+  // Double lean-to (Tuplalaavu) — deep pine (lean-to family), twin facing open-front shelter outlines
+  double_lean_to: {
+    fill: '#1b2e24',
+    glyph: PARCHMENT,
+    icon:
+      'M2.2 12.4 10.5 6.8l.9 1.7-5.1 3.4V19h11.4v-7.1l-5.1-3.4.9-1.7 8.3 5.6-.9 1.6-1.4-.9V19H21v2H3v-2h1.5v-5.9l-1.4.9-.9-1.6z'
+  },
+  // Enclosed lean-to (Umpilaavu) — deep pine (lean-to family), same slanted laavu silhouette with solid infill
+  enclosed_lean_to: {
+    fill: '#1b2e24',
+    glyph: PARCHMENT,
+    icon:
+      'M21.5 5.2 2.5 12.2l.8 1.9L5 13.5V19H3.5v2h17v-2h-1V8.1l2-.7-.8-2.2z'
+  },
+  // Lappish hut (Kota) — birch smoke sienna, conical hut with crossed apex poles
+  lappish_hut: {
+    fill: '#6b3a24',
+    glyph: PARCHMENT,
+    icon: 'M10 3l2 2.5L14 3l1.2 1-1.9 2.3L19.5 19H21v2H3v-2h1.5L10.7 6.3 8.8 4 10 3zm2 6.5L8.2 19h2.6v-4.2h2.4V19h2.6L12 9.5z'
+  },
+  // Cooking shelter (Keittokatos) — birch smoke sienna (hut/cooking family), open-sided shelter with fire inside
+  cooking_shelter: {
+    fill: '#6b3a24',
+    glyph: PARCHMENT,
+    icon:
+      'M12 3.2 2 9.5l1.1 1.7L12 5.6l8.9 5.6L22 9.5 12 3.2zM4.5 10.8h2V19h11v-8.2h2V19H21v2H3v-2h1.5v-8.2zM12 10c2.2 2.4 3 4.3 3 5.8a3 3 0 1 1-6 0c0-1.5.8-3.4 3-5.8z'
+  },
+  // Camp site — meadow moss green, pitched A-frame tent
+  camp_site: {
+    fill: '#2e5c42',
+    glyph: PARCHMENT,
+    icon: 'M12 4 3 19h18L12 4zm0 5.5 3.6 7.5H8.4L12 9.5z'
+  },
+  // Fire pit — ember rust, campfire flame
+  fire_pit: {
     fill: '#a3401f',
     glyph: '#ffe7c2',
     icon:
       'M19.48 12.35c-1.57-4.08-7.16-4.3-5.81-10.23.1-.44-.37-.78-.75-.55C9.29 3.71 6.68 8 8.87 13.62c.18.46-.36.89-.75.59-1.81-1.37-2-3.34-1.84-4.75.06-.52-.62-.77-.91-.34C4.69 10.16 4 11.84 4 14.37c.38 5.6 5.11 7.32 6.81 7.54 2.43.31 5.06-.14 6.95-1.87 2.08-1.93 2.84-5.01 1.72-7.69zm-9.28 5.03c1.44-.35 2.18-1.39 2.38-2.31.33-1.43-.96-2.83-.09-5.09.33 1.87 3.27 3.04 3.27 5.08.08 2.53-2.66 4.7-5.56 2.32z'
   },
-  // Fresh water spring — glacial fjord blue
-  springhead: {
-    fill: '#2d6a86',
+  // Wild camp — meadow moss green (camping family), backcountry pine
+  wild_camp: {
+    fill: '#2e5c42',
     glyph: PARCHMENT,
-    icon: 'M12 2c-5.33 4.55-8 8.48-8 11.8 0 4.98 3.8 8.2 8 8.2s8-3.22 8-8.2c0-3.32-2.67-7.25-8-11.8z'
-  },
-  // Peak — granite slate
-  summit: {
-    fill: '#4a4f57',
-    glyph: PARCHMENT,
-    icon: 'M14 6l-3.75 5 2.85 3.8-1.6 1.2C9.81 13.75 7 10 7 10l-6 8h22L14 6z'
-  },
-  // Lookout — lichen ochre
-  viewpoint: {
-    fill: '#8a6a1c',
-    glyph: PARCHMENT,
-    icon:
-      'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z'
+    icon: 'M12 2.5 6.5 10h3l-4 6h4.2v4.5h4.6V16h4.2l-4-6h3L12 2.5z'
   },
   // Trailhead parking area — road-sign blue square "P"
   trailhead: {
