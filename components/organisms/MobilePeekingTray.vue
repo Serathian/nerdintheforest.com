@@ -10,6 +10,7 @@ interface Waypoint {
   elevation?: string
   distance?: string
   thumbnailUrl?: string
+  videoUrl?: string
 }
 
 defineProps<{
@@ -93,6 +94,7 @@ function handleSearch(query: string) {
           :elevation="wp.elevation"
           :distance="wp.distance"
           :thumbnail-url="wp.thumbnailUrl"
+          :video-url="wp.videoUrl"
           :active="wp.id === selectedId"
           @select="(id) => emit('select', id)"
         />

@@ -151,9 +151,8 @@ function handleNavigateTrailhead() {
           </div>
 
           <!-- Location Preview Photo / Video -->
-          <NuxtLink
+          <div
             v-if="note.heroVideo || note.heroImage"
-            :to="`/locations/${note.slug || note.id}`"
             class="relative block w-full h-36 rounded overflow-hidden border border-outline-variant/40 bg-[#1b2e24]"
             data-testid="dossier-preview-media"
           >
@@ -176,14 +175,7 @@ function handleNavigateTrailhead() {
               fetchpriority="low"
               decoding="async"
             />
-            <span
-              v-if="note.heroVideo || note.youtubeId"
-              class="absolute left-2 bottom-2 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#1b2e24]/90 text-[#fef9ed] border border-[#fef9ed]/35 font-mono text-[9px] font-bold tracking-wider"
-            >
-              <span class="material-symbols-outlined text-[12px] text-secondary" aria-hidden="true">play_arrow</span>
-              <span>FIELD FILM</span>
-            </span>
-          </NuxtLink>
+          </div>
 
           <!-- Editorial Field Notes Dispatch -->
           <div class="p-3.5 rounded bg-surface-container-low border border-outline-variant/30 flex flex-col gap-1.5">
