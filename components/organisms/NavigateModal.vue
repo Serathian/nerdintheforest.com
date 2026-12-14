@@ -92,12 +92,12 @@ async function handleCopyCoordinates() {
 
           <!-- Destination Info -->
           <div class="nav-modal-body">
-            <div class="destination-info">
-              <span v-if="navTarget.locationName" class="destination-sub font-mono">
-                ACCESS POINT FOR {{ navTarget.locationName.toUpperCase() }}
+            <div v-if="navTarget.locationName" class="destination-info">
+              <span class="destination-sub font-mono">
+                ACCESS POINT FOR
               </span>
               <h3 class="destination-name font-serif">
-                {{ navTarget.trailheadName }}
+                {{ navTarget.locationName }}
               </h3>
             </div>
 

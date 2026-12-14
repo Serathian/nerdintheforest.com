@@ -1,5 +1,5 @@
 export interface TrailheadNavTarget {
-  trailheadName: string
+  trailheadName?: string
   locationName?: string
   lat: number
   lng: number
