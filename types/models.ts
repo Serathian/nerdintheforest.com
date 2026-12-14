@@ -71,6 +71,7 @@ export type LocationAmenity =
   | 'large_tent_pitch'
   | 'outhouse'
   | 'parking'
+  | 'picnic_table'
 
 export interface Location {
   id: string
