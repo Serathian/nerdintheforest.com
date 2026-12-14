@@ -166,7 +166,7 @@ function handleNavigateTrailhead() {
   const loc = currentLocation.value
   if (!loc) return
   const th = loc.trailhead
-  const hasOwnParking = Boolean(loc.hasParking || loc.amenities?.includes('parking'))
+  const hasOwnParking = Boolean(loc.hasParking || loc.amenities?.includes('parking') || loc.category === 'trailhead')
   const lat = th && typeof th === 'object' ? th.latitude : (hasOwnParking ? loc.latitude : null)
   const lng = th && typeof th === 'object' ? th.longitude : (hasOwnParking ? loc.longitude : null)
   if (lat == null || lng == null) return
@@ -376,7 +376,7 @@ useHead({
               <span>VIEW ON ATLAS MAP</span>
             </button>
 
-            <button v-if="currentLocation.trailhead || currentLocation.hasParking || currentLocation.amenities?.includes('parking')" class="secondary-action-btn font-mono" type="button"
+            <button v-if="currentLocation.trailhead || currentLocation.hasParking || currentLocation.amenities?.includes('parking') || currentLocation.category === 'trailhead'" class="secondary-action-btn font-mono" type="button"
               @click="handleNavigateTrailhead">
               <span class="material-symbols-outlined text-[16px]">directions</span>
               <span>NAVIGATE TO TRAILHEAD</span>
@@ -461,7 +461,7 @@ useHead({
           </div>
 
           <div v-if="currentLocation.trailhead && typeof currentLocation.trailhead === 'object'"
-            class="trailhead-box font-mono">
+            class="trailhead-box font-mono" data-testid="trailhead-details-box">
             <div class="th-row">
               <span class="th-label">STARTING TRAILHEAD:</span>
               <span class="th-val">{{ currentLocation.trailhead.name }}</span>
@@ -476,6 +476,28 @@ useHead({
               <span class="th-val">+{{ currentLocation.elevationGain }}m / -{{ currentLocation.elevationLoss || 0
               }}m</span>
             </div>
+          </div>
+          <div
+            v-else-if="currentLocation.category === 'trailhead' || currentLocation.hasParking || currentLocation.amenities?.includes('parking')"
+            class="trailhead-box font-mono"
+            data-testid="trailhead-direct-parking-box"
+          >
+            <div class="th-row">
+              <span class="th-label">STARTING TRAILHEAD:</span>
+              <span class="th-val">{{ currentLocation.name }}</span>
+            </div>
+            <div class="th-row">
+              <span class="th-label">COORDINATES:</span>
+              <span class="th-val">{{ formatCoordinates(currentLocation.latitude, currentLocation.longitude) }}</span>
+            </div>
+            <div class="th-row">
+              <span class="th-label">ACCESS TYPE:</span>
+              <span class="th-val">DIRECT TRAILHEAD PARKING</span>
+            </div>
+          </div>
+          <div v-else class="trailhead-hint font-mono" data-testid="trailhead-empty-hint">
+            <span class="material-symbols-outlined">info</span>
+            <span>NO LINKED TRAILHEAD — REMOTE BACKCOUNTRY ACCESS OR PENDING FIELD SURVEY</span>
           </div>
 
           <!-- Topographic Elevation Profile Graph -->
@@ -1203,9 +1225,14 @@ useHead({
   margin-bottom: 16px;
 }
 
+.trailhead-box:last-child {
+  margin-bottom: 0;
+}
+
 .th-row {
   display: flex;
   justify-content: space-between;
+  gap: 12px;
   font-size: 11px;
 }
 
