@@ -6,9 +6,12 @@ interface Props {
   youtubeUrl?: string
   title: string
   posterImage?: string
+  eager?: boolean
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  eager: false
+})
 const isPlaying = ref(false)
 
 const resolvedId = computed(() => {
@@ -52,7 +55,8 @@ const embedUrl = computed(() => {
         :src="thumbnailUrl"
         :alt="title"
         class="yt-poster"
-        loading="lazy"
+        :loading="eager ? undefined : 'lazy'"
+        :fetchpriority="eager ? 'high' : undefined"
       />
       <span class="yt-scrim" aria-hidden="true" />
       <span class="yt-play-badge font-mono">

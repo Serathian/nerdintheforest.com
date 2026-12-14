@@ -85,6 +85,20 @@ export function extractRichTextParagraphs(rawContent: any, fallbackText?: string
 }
 
 /**
+ * Rewrites Payload-relative `/api/nitf_media/...` URLs (local disk fallback) through
+ * the Nuxt CMS proxy (`/api/cms/nitf_media/...`) while leaving absolute CDN URLs untouched.
+ */
+export function resolveCmsMediaUrl(url?: string | null): string | undefined {
+  if (!url || typeof url !== 'string') return undefined
+  const trimmed = url.trim()
+  if (!trimmed) return undefined
+  if (trimmed.startsWith('/api/nitf_media/')) {
+    return `/api/cms${trimmed.slice('/api'.length)}`
+  }
+  return trimmed
+}
+
+/**
  * Transforms a raw Payload CMS Area doc into the client Area interface
  */
 export function transformCmsArea(doc: any): Area {
@@ -167,12 +181,26 @@ export function transformCmsLocation(doc: any): Location {
   }
 
   const coverImageUrl = doc.cover_image && typeof doc.cover_image === 'object'
-    ? doc.cover_image.url
+    ? resolveCmsMediaUrl(doc.cover_image.url)
     : undefined
 
-  const hasShelter = amenitiesArr.includes('timber_shelter') || cat === 'shelter'
-  const defaultShelterCap = hasShelter ? 4 : 0
-  const defaultTentSpaces = cat === 'shelter' ? 3 : cat === 'hearth' ? 2 : cat === 'trailhead' ? 0 : 1
+  const rawHeroVideo = doc.hero_video ?? doc.heroVideo
+  const resolvedHeroVideoUrl = rawHeroVideo && typeof rawHeroVideo === 'object' && rawHeroVideo.url
+    ? resolveCmsMediaUrl(String(rawHeroVideo.url))
+    : typeof rawHeroVideo === 'string'
+      ? resolveCmsMediaUrl(rawHeroVideo)
+      : undefined
+  const heroVideoMedia = resolvedHeroVideoUrl
+    ? {
+        id: String((typeof rawHeroVideo === 'object' && rawHeroVideo?.id) || `${doc.slug || doc.id}-video`),
+        url: resolvedHeroVideoUrl,
+        alt: String((typeof rawHeroVideo === 'object' && rawHeroVideo?.alt) || doc.name || 'Location Hero Video'),
+        mimeType: typeof rawHeroVideo === 'object' ? (rawHeroVideo.mimeType || rawHeroVideo.mime_type || undefined) : undefined
+      }
+    : undefined
+
+  const resolvedYoutubeUrl = (doc.youtube_url || doc.youtubeUrl || '').trim() || undefined
+  const resolvedYoutubeId = (doc.youtube_id || doc.youtubeId || extractYouTubeId(resolvedYoutubeUrl) || '').trim() || undefined
 
   return {
     id: doc.slug || String(doc.id),
@@ -189,13 +217,13 @@ export function transformCmsLocation(doc: any): Location {
         ? Number(doc.shelter_capacity)
         : doc.shelterCapacity != null
           ? Number(doc.shelterCapacity)
-          : defaultShelterCap,
+          : undefined,
     tentSpaces:
       doc.tent_spaces != null
         ? Number(doc.tent_spaces)
         : doc.tentSpaces != null
           ? Number(doc.tentSpaces)
-          : defaultTentSpaces,
+          : undefined,
     hasParking,
     summary: doc.summary || '',
     amenities: amenitiesArr,
@@ -203,6 +231,10 @@ export function transformCmsLocation(doc: any): Location {
     trailGeometry: resolvedTrailGeometry,
     elevationGain: doc.elevation_gain != null ? Number(doc.elevation_gain) : undefined,
     elevationLoss: doc.elevation_loss != null ? Number(doc.elevation_loss) : undefined,
+    hammockApproved: Boolean(doc.hammock_approved ?? doc.hammockApproved),
+    heroVideo: heroVideoMedia,
+    youtubeUrl: resolvedYoutubeUrl,
+    youtubeId: resolvedYoutubeId,
     coverImage: coverImageUrl ? {
       id: String(doc.cover_image.id || doc.id),
       url: coverImageUrl,
@@ -356,6 +388,12 @@ export function transformLocationToFieldNote(
   }
 
   const latestDispatch = linked[0]
+  const mediaArchive = getLocationMediaArchive(loc, dispatches)
+  const resolvedYoutubeId = loc.youtubeId || extractYouTubeId(loc.youtubeUrl) || undefined
+  const resolvedHeroImage =
+    loc.coverImage?.url ||
+    mediaArchive[0]?.url ||
+    (resolvedYoutubeId ? `https://i.ytimg.com/vi/${resolvedYoutubeId}/hqdefault.jpg` : '')
   const areaId = (typeof loc.area === 'object' && loc.area !== null
     ? (loc.area.id || loc.area.slug)
     : String(loc.area || '')) || 'nordic'
@@ -387,13 +425,17 @@ export function transformLocationToFieldNote(
     category: categoryUpper,
     accessTier: loc.accessTier || 'public',
     isFieldPass: loc.accessTier === 'field_pass',
+    hammockApproved: Boolean(loc.hammockApproved),
+    heroVideo: loc.heroVideo?.url,
+    youtubeUrl: loc.youtubeUrl,
+    youtubeId: resolvedYoutubeId,
     slug: loc.slug,
     date: latestDispatch ? latestDispatch.publishedAt : 'OCT 03, 2026 // UNVISITED',
     readTime: latestDispatch ? calculateReadTime(latestDispatch.content) : 'NO LOG',
     weather: latestDispatch?.weather || 'UNSURVEYED',
-    heroImage: loc.coverImage?.url || '',
+    heroImage: resolvedHeroImage,
     content: loc.summary ? [loc.summary] : ['Surveyed backcountry location.'],
-    gallery: getLocationMediaArchive(loc, dispatches).map(m => ({ url: m.url, caption: m.caption || m.alt })),
+    gallery: mediaArchive.map(m => ({ url: m.url, caption: m.caption || m.alt })),
     dispatches: linked.map(d => ({
       id: d.id,
       slug: d.slug,

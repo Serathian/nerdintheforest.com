@@ -6,10 +6,12 @@ import {
   getLocationMediaArchive,
   getAmenityMeta,
   formatCoordinates,
-  calculateReadTime
+  calculateReadTime,
+  extractYouTubeId
 } from '~/utils/formatters'
 import type { Location, Dispatch } from '~/types/models'
 import ElevationProfile from '~/components/atoms/ElevationProfile.vue'
+import YouTubeEmbed from '~/components/atoms/YouTubeEmbed.vue'
 import FieldPassGateCard from '~/components/molecules/FieldPassGateCard.vue'
 import { useTrailheadNav } from '~/composables/useTrailheadNav'
 import { useNitfCms, captureSsrCookieHeader } from '~/composables/useNitfCms'
@@ -203,6 +205,15 @@ const coverImageUrl = computed(() => {
     (photoArchive.value.length > 0 ? photoArchive.value[0].url : 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80')
 })
 
+const heroVideoUrl = computed(() => currentLocation.value?.heroVideo?.url || '')
+
+const resolvedYoutubeId = computed(() => {
+  if (!currentLocation.value) return ''
+  return currentLocation.value.youtubeId || extractYouTubeId(currentLocation.value.youtubeUrl) || ''
+})
+
+const hasHeroVideo = computed(() => Boolean(heroVideoUrl.value || resolvedYoutubeId.value))
+
 useHead({
   title: pageTitle,
   meta: computed(() => {
@@ -286,9 +297,34 @@ useHead({
     <main v-if="currentLocation" :class="['location-body', { 'field-pass-dossier-body': isFieldPassLocation }]">
       <!-- Hero Topographic Banner -->
       <section :class="['hero-section', { 'field-pass-dossier': isFieldPassLocation }]">
-        <div class="hero-media-wrapper">
-          <img :src="coverImageUrl" :alt="currentLocation.name" class="hero-image" />
-          <div class="hero-overlay" />
+        <div :class="['hero-media-wrapper', { 'has-video': hasHeroVideo }]">
+          <video
+            v-if="heroVideoUrl"
+            :src="heroVideoUrl"
+            :poster="coverImageUrl || undefined"
+            class="hero-video"
+            autoplay
+            muted
+            loop
+            playsinline
+            preload="metadata"
+            :aria-label="`${currentLocation.name} field video`"
+            data-testid="location-hero-video"
+          />
+          <YouTubeEmbed
+            v-else-if="resolvedYoutubeId"
+            :youtube-id="resolvedYoutubeId"
+            :youtube-url="currentLocation.youtubeUrl"
+            :title="currentLocation.name"
+            :poster-image="currentLocation.coverImage?.url || undefined"
+            :eager="true"
+            class="hero-youtube-embed"
+            data-testid="location-hero-youtube"
+          />
+          <template v-else>
+            <img :src="coverImageUrl" :alt="currentLocation.name" class="hero-image" fetchpriority="high" />
+            <div class="hero-overlay" />
+          </template>
           <div v-if="isFieldPassLocation" class="quiet-corner-seal font-mono">
             <span class="material-symbols-outlined text-[13px]" aria-hidden="true">verified</span>
             <span>QUIET ACCESS // FIELD PASS</span>
@@ -301,6 +337,10 @@ useHead({
             <span v-if="isFieldPassLocation" class="field-pass-edition-tag">
               <span class="material-symbols-outlined text-[13px]" aria-hidden="true">verified</span>
               <span>FIELD PASS // QUIET DOSSIER</span>
+            </span>
+            <span v-if="currentLocation.hammockApproved" class="hammock-stamp-tag" data-testid="hammock-approved-stamp">
+              <span class="material-symbols-outlined text-[13px]" aria-hidden="true">forest</span>
+              <span>HAMMOCK APPROVED</span>
             </span>
             <span class="area-tag">
               <span class="material-symbols-outlined text-[13px]">public</span>
@@ -363,9 +403,11 @@ useHead({
               <div class="capacity-stat-info">
                 <span class="capacity-label">SHELTER CAPACITY</span>
                 <span class="capacity-value">
-                  {{ (currentLocation.shelterCapacity ?? 0) > 0
-                    ? `${currentLocation.shelterCapacity} ${currentLocation.shelterCapacity === 1 ? 'PERSON' : 'PEOPLE'}`
-                    : 'NO SHELTER' }}
+                  {{ currentLocation.shelterCapacity != null
+                    ? (currentLocation.shelterCapacity > 0
+                      ? `${currentLocation.shelterCapacity} ${currentLocation.shelterCapacity === 1 ? 'PERSON' : 'PEOPLE'}`
+                      : 'NO SHELTER')
+                    : 'UNSURVEYED' }}
                 </span>
               </div>
             </div>
@@ -394,7 +436,6 @@ useHead({
               </div>
               <div class="amenity-details">
                 <span class="amenity-name font-mono">{{ getAmenityMeta(amenity).label }}</span>
-                <span class="amenity-status font-mono">CONFIRMED FIELD READY</span>
               </div>
             </div>
           </div>
@@ -746,15 +787,32 @@ useHead({
   }
 }
 
-.hero-image {
+.hero-image,
+.hero-video {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
+}
+
+.hero-media-wrapper.has-video {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #111f18;
+}
+
+.hero-youtube-embed {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border: none;
 }
 
 .hero-overlay {
   position: absolute;
   inset: 0;
+  pointer-events: none;
   background: linear-gradient(180deg, rgba(27, 46, 36, 0.2) 0%, rgba(27, 46, 36, 0.7) 100%);
 }
 
@@ -802,6 +860,7 @@ useHead({
   top: 14px;
   left: 14px;
   z-index: 2;
+  pointer-events: none;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -828,6 +887,21 @@ useHead({
   color: #f5d27a;
   border: 1px solid #d4a338;
   letter-spacing: 0.06em;
+}
+
+.hammock-stamp-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 3px;
+  background-color: rgba(45, 90, 63, 0.12);
+  color: #1f4b33;
+  border: 1.5px solid #2d5a3f;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .field-pass-dossier-body .dossier-panel {
@@ -1089,12 +1163,6 @@ useHead({
   font-size: 12px;
   font-weight: 600;
   color: var(--color-on-surface, #1d1c14);
-}
-
-.amenity-status {
-  font-size: 10px;
-  color: #1b2e24;
-  opacity: 0.7;
 }
 
 .amenities-empty,

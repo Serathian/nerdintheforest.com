@@ -89,6 +89,10 @@ export default defineEventHandler(async (event) => {
   if (acceptHeader) {
     headers.accept = acceptHeader
   }
+  const rangeHeader = getRequestHeader(event, 'range')
+  if (rangeHeader) {
+    headers.range = rangeHeader
+  }
   if (sessionToken) {
     headers['x-field-pass-session'] = sessionToken
   }
@@ -114,6 +118,18 @@ export default defineEventHandler(async (event) => {
   if (contentType) {
     setHeader(event, 'Content-Type', contentType)
   }
+  const acceptRanges = upstream.headers.get('accept-ranges')
+  if (acceptRanges) {
+    setHeader(event, 'Accept-Ranges', acceptRanges)
+  }
+  const contentRange = upstream.headers.get('content-range')
+  if (contentRange) {
+    setHeader(event, 'Content-Range', contentRange)
+  }
+  const contentLength = upstream.headers.get('content-length')
+  if (contentLength) {
+    setHeader(event, 'Content-Length', contentLength)
+  }
 
   if (!upstream.ok) {
     let errorData: any = undefined
@@ -129,8 +145,9 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  setResponseStatus(event, upstream.status)
+
   if (method === 'HEAD') {
-    setResponseStatus(event, upstream.status)
     return null
   }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import type { FieldNote } from '../../types/fieldNotes'
 import ElevationProfile from '../atoms/ElevationProfile.vue'
 
@@ -8,12 +9,40 @@ interface Props {
   startElevation: number
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
 
 const emit = defineEmits<{
   (e: 'close'): void
   (e: 'navigate', note: FieldNote): void
 }>()
+
+const isCopied = ref(false)
+let copyTimer: ReturnType<typeof setTimeout> | null = null
+
+async function handleShare() {
+  if (typeof window === 'undefined') return
+  const slug = props.location.slug || props.location.id
+  const shareUrl = `${window.location.origin}/?location=${encodeURIComponent(slug)}`
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      await navigator.share({
+        title: props.location.title,
+        url: shareUrl
+      })
+      return
+    }
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(shareUrl)
+      isCopied.value = true
+      if (copyTimer) clearTimeout(copyTimer)
+      copyTimer = setTimeout(() => {
+        isCopied.value = false
+      }, 2000)
+    }
+  } catch {
+    // Ignore user-cancelled share dialog or clipboard errors
+  }
+}
 </script>
 
 <template>
@@ -27,6 +56,15 @@ const emit = defineEmits<{
         >
           <span class="material-symbols-outlined fp-peek-icon" aria-hidden="true">verified</span>
           <span>QUIET // FIELD PASS</span>
+        </span>
+
+        <span
+          v-if="location.hammockApproved"
+          class="hammock-peek-badge font-mono"
+          data-testid="peek-hammock-stamp"
+        >
+          <span class="material-symbols-outlined hammock-peek-icon" aria-hidden="true">forest</span>
+          <span>HAMMOCK APPROVED</span>
         </span>
 
         <span v-if="location.area" class="area-badge font-mono">
@@ -68,6 +106,33 @@ const emit = defineEmits<{
       </h2>
     </div>
 
+    <!-- Location Preview Photo / Video -->
+    <div
+      v-if="location.heroVideo || location.heroImage"
+      class="peek-media-preview"
+      data-testid="location-preview-media"
+    >
+      <video
+        v-if="location.heroVideo"
+        :src="location.heroVideo"
+        :poster="location.heroImage || undefined"
+        class="peek-media-img"
+        autoplay
+        muted
+        loop
+        playsinline
+        preload="metadata"
+      />
+      <img
+        v-else-if="location.heroImage"
+        :src="location.heroImage"
+        :alt="location.title"
+        class="peek-media-img"
+        fetchpriority="low"
+        decoding="async"
+      />
+    </div>
+
     <!-- Amenities Widgets (Lean-to, Firewood, Lake Water, Toilet, etc.) -->
     <div class="amenities-row">
       <template v-if="location.amenities && location.amenities.length > 0">
@@ -94,34 +159,49 @@ const emit = defineEmits<{
       :destination-name="location.title"
     />
 
-    <!-- Action Buttons Row (only shown if location has a trailhead or on-site parking) -->
+    <!-- Action Buttons Row: Navigate, Share, Details -->
     <div class="peek-actions-row">
       <button
         v-if="location.trailhead || location.hasParking"
         class="action-btn trailhead-btn font-mono"
         type="button"
-        title="Directions from current location"
+        title="Directions to trailhead"
+        data-testid="peek-navigate-btn"
         @click="emit('navigate', location)"
       >
         <span class="material-symbols-outlined btn-icon">directions</span>
-        <span>NAVIGATE TO TRAILHEAD</span>
+        <span>NAVIGATE</span>
       </button>
       <button
         v-else
         class="action-btn trailhead-btn disabled font-mono"
         type="button"
+        title="No trailhead access available"
+        data-testid="peek-navigate-btn"
         disabled
       >
         <span class="material-symbols-outlined btn-icon">explore_off</span>
-        <span>TRAILHEAD ACCESS OFF-GRID</span>
+        <span>NAVIGATE</span>
+      </button>
+
+      <button
+        class="action-btn share-btn font-mono"
+        type="button"
+        title="Share location map link"
+        data-testid="peek-share-btn"
+        @click="handleShare"
+      >
+        <span class="material-symbols-outlined btn-icon">{{ isCopied ? 'check' : 'share' }}</span>
+        <span>{{ isCopied ? 'COPIED' : 'SHARE' }}</span>
       </button>
 
       <NuxtLink
         :to="`/locations/${location.slug || location.id}`"
         class="action-btn dossier-link-btn font-mono"
         title="Open full surveyor dossier and photo archive"
+        data-testid="peek-details-btn"
       >
-        <span>FULL DOSSIER & PHOTOS</span>
+        <span>DETAILS</span>
         <span class="material-symbols-outlined btn-icon">open_in_new</span>
       </NuxtLink>
     </div>
@@ -161,6 +241,26 @@ const emit = defineEmits<{
 .fp-peek-icon {
   font-size: 11px;
   color: #f5d27a;
+}
+
+.hammock-peek-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background-color: rgba(45, 90, 63, 0.12);
+  color: #1f4b33;
+  border: 1px solid #2d5a3f;
+}
+
+.hammock-peek-icon {
+  font-size: 11px;
+  color: #2d5a3f;
 }
 
 .peek-header-row {
@@ -278,6 +378,24 @@ const emit = defineEmits<{
   margin: 0;
 }
 
+.peek-media-preview {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 112px;
+  border-radius: 6px;
+  overflow: hidden;
+  background-color: #1b2e24;
+  border: 1px solid rgba(115, 120, 116, 0.3);
+}
+
+.peek-media-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 .location-coords-row {
   display: flex;
   align-items: center;
@@ -346,27 +464,38 @@ const emit = defineEmits<{
 .peek-actions-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding-top: 2px;
 }
 
-.dossier-link-btn {
-  white-space: nowrap;
-  text-decoration: none;
-  background-color: transparent;
-  color: var(--color-secondary, #d9531e);
-  border: 1.5px solid rgba(217, 83, 30, 0.4);
-  padding: 0 12px;
-  height: 38px;
-  border-radius: 8px;
+.action-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  font-size: 11px;
+  gap: 4px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
   transition: all 0.15s ease;
+}
+
+.action-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.dossier-link-btn {
+  text-decoration: none;
+  background-color: transparent;
+  color: var(--color-secondary, #d9531e);
+  border: 1px solid rgba(217, 83, 30, 0.45);
 }
 
 .dossier-link-btn:hover {
@@ -374,32 +503,17 @@ const emit = defineEmits<{
   border-color: var(--color-secondary, #d9531e);
 }
 
-.trailhead-btn {
-  width: 100%;
-  height: 38px;
-  border-radius: 8px;
+.trailhead-btn,
+.share-btn {
   background-color: var(--color-surface-container-high);
   color: var(--color-primary);
-  border: 1.5px solid rgba(115, 120, 116, 0.4);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: all 0.15s ease;
+  border: 1px solid rgba(115, 120, 116, 0.4);
 }
 
-.trailhead-btn:hover {
+.trailhead-btn:hover:not(:disabled),
+.share-btn:hover {
   background-color: #ede2cd;
   border-color: var(--color-primary);
-}
-
-.trailhead-btn:active {
-  transform: scale(0.99);
 }
 
 .trailhead-btn.disabled {
@@ -412,6 +526,6 @@ const emit = defineEmits<{
 }
 
 .btn-icon {
-  font-size: 14px;
+  font-size: 13px;
 }
 </style>

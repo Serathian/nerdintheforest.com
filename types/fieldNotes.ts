@@ -23,6 +23,10 @@ export interface LinkedDispatch {
   excerpt?: string
   weather?: string
   heroImage?: string
+  heroVideo?: string
+  hammockApproved?: boolean
+  youtubeUrl?: string
+  youtubeId?: string
   content?: string[]
   hasGpxFile?: boolean
   isFieldPass?: boolean
@@ -58,6 +62,10 @@ export interface FieldNote {
   readTime?: string
   weather?: string
   heroImage?: string
+  heroVideo?: string
+  hammockApproved?: boolean
+  youtubeUrl?: string
+  youtubeId?: string
   content?: string[]
   dispatches?: LinkedDispatch[]
   trailhead?: Trailhead

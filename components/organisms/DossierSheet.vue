@@ -26,6 +26,11 @@ interface FieldNote {
   hasParking?: boolean
   accessTier?: 'public' | 'field_pass'
   isFieldPass?: boolean
+  hammockApproved?: boolean
+  heroImage?: string
+  heroVideo?: string
+  youtubeId?: string
+  slug?: string
   trailhead?: { name: string; latitude: number; longitude: number }
 }
 
@@ -87,6 +92,14 @@ function handleNavigateTrailhead() {
               FIELD PASS // QUIET
             </span>
             <span
+              v-if="note.hammockApproved"
+              class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-label-sm text-[9px] font-mono font-bold uppercase bg-[#2d5a3f]/15 text-[#1f4b33] border border-[#2d5a3f]"
+              data-testid="dossier-hammock-stamp"
+            >
+              <span class="material-symbols-outlined text-[11px]">forest</span>
+              HAMMOCK APPROVED
+            </span>
+            <span
               v-if="note.area"
               class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-label-sm text-[9px] font-mono font-bold uppercase bg-secondary/10 text-secondary border border-secondary/30"
             >
@@ -136,6 +149,41 @@ function handleNavigateTrailhead() {
               {{ note.timeAgo }}
             </span>
           </div>
+
+          <!-- Location Preview Photo / Video -->
+          <NuxtLink
+            v-if="note.heroVideo || note.heroImage"
+            :to="`/locations/${note.slug || note.id}`"
+            class="relative block w-full h-36 rounded overflow-hidden border border-outline-variant/40 bg-[#1b2e24]"
+            data-testid="dossier-preview-media"
+          >
+            <video
+              v-if="note.heroVideo"
+              :src="note.heroVideo"
+              :poster="note.heroImage || undefined"
+              class="w-full h-full object-cover"
+              autoplay
+              muted
+              loop
+              playsinline
+              preload="metadata"
+            />
+            <img
+              v-else-if="note.heroImage"
+              :src="note.heroImage"
+              :alt="note.title"
+              class="w-full h-full object-cover"
+              fetchpriority="low"
+              decoding="async"
+            />
+            <span
+              v-if="note.heroVideo || note.youtubeId"
+              class="absolute left-2 bottom-2 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#1b2e24]/90 text-[#fef9ed] border border-[#fef9ed]/35 font-mono text-[9px] font-bold tracking-wider"
+            >
+              <span class="material-symbols-outlined text-[12px] text-secondary" aria-hidden="true">play_arrow</span>
+              <span>FIELD FILM</span>
+            </span>
+          </NuxtLink>
 
           <!-- Editorial Field Notes Dispatch -->
           <div class="p-3.5 rounded bg-surface-container-low border border-outline-variant/30 flex flex-col gap-1.5">
