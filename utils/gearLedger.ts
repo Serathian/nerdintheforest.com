@@ -274,6 +274,10 @@ export const CATEGORY_SORT_OPTIONS: ReadonlyArray<{ id: CategorySortOption; labe
   { id: 'name-desc', label: 'Name Z–A' }
 ]
 
+export function getCategorySortLabel(sortBy: CategorySortOption = 'weight-asc'): string {
+  return CATEGORY_SORT_OPTIONS.find(opt => opt.id === sortBy)?.label || 'Weight ↑'
+}
+
 /**
  * Formats an uppercase category header name into clean Title Case while preserving '&'.
  * e.g. "ELECTRONICS" -> "Electronics", "FIELD REPAIR & HYGIENE" -> "Field Repair & Hygiene".

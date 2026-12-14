@@ -12,6 +12,7 @@ import {
   computeLockerSummary,
   getCategoryUnderlyingItemCount,
   CATEGORY_SORT_OPTIONS,
+  getCategorySortLabel,
   formatCategoryHeaderTitle,
   sortCategoryItems,
   type CategorySortOption,
@@ -1001,10 +1002,14 @@ async function copyLoadoutManifest() {
                 </div>
                 <div class="category-header-right">
                   <div class="category-sort-control">
-                    <span class="material-symbols-outlined category-sort-icon" aria-hidden="true">swap_vert</span>
+                    <span class="category-sort-display font-mono" aria-hidden="true">
+                      <span class="material-symbols-outlined category-sort-icon">swap_vert</span>
+                      <span class="category-sort-label">{{ getCategorySortLabel(getCategorySort(`locker-${cat.name}`)) }}</span>
+                      <span class="material-symbols-outlined category-sort-chevron">expand_more</span>
+                    </span>
                     <select
                       :value="getCategorySort(`locker-${cat.name}`)"
-                      class="category-sort-select font-mono"
+                      class="category-sort-select"
                       :aria-label="`Sort ${formatCategoryHeaderTitle(cat.name)} items`"
                       @change="onCategorySortChange(`locker-${cat.name}`, $event)"
                     >
@@ -1016,7 +1021,6 @@ async function copyLoadoutManifest() {
                         {{ opt.label }}
                       </option>
                     </select>
-                    <span class="material-symbols-outlined category-sort-chevron" aria-hidden="true">expand_more</span>
                   </div>
                 </div>
               </div>
@@ -1505,10 +1509,14 @@ async function copyLoadoutManifest() {
                 </div>
                 <div class="category-header-right">
                   <div class="category-sort-control">
-                    <span class="material-symbols-outlined category-sort-icon" aria-hidden="true">swap_vert</span>
+                    <span class="category-sort-display font-mono" aria-hidden="true">
+                      <span class="material-symbols-outlined category-sort-icon">swap_vert</span>
+                      <span class="category-sort-label">{{ getCategorySortLabel(getCategorySort(`loadout-${activeLoadout.id}-${cat.name}`)) }}</span>
+                      <span class="material-symbols-outlined category-sort-chevron">expand_more</span>
+                    </span>
                     <select
                       :value="getCategorySort(`loadout-${activeLoadout.id}-${cat.name}`)"
-                      class="category-sort-select font-mono"
+                      class="category-sort-select"
                       :aria-label="`Sort ${formatCategoryHeaderTitle(cat.name)} items`"
                       @change="onCategorySortChange(`loadout-${activeLoadout.id}-${cat.name}`, $event)"
                     >
@@ -1520,7 +1528,6 @@ async function copyLoadoutManifest() {
                         {{ opt.label }}
                       </option>
                     </select>
-                    <span class="material-symbols-outlined category-sort-chevron" aria-hidden="true">expand_more</span>
                   </div>
                 </div>
               </div>
@@ -3143,6 +3150,9 @@ async function copyLoadoutManifest() {
   position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  height: 26px;
+  min-width: 96px;
   background-color: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 5px;
@@ -3156,45 +3166,55 @@ async function copyLoadoutManifest() {
   border-color: rgba(255, 255, 255, 0.42);
 }
 
-.category-sort-icon {
-  position: absolute;
-  left: 7px;
-  font-size: 13px;
-  color: #ff8552;
+.category-sort-display {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 0 6px 0 7px;
   pointer-events: none;
 }
 
-.category-sort-select {
-  appearance: none !important;
-  -webkit-appearance: none !important;
-  -moz-appearance: none !important;
-  display: block;
-  background: transparent;
-  background-image: none !important;
-  border: none;
-  color: #ffffff;
+.category-sort-icon {
+  font-size: 13px;
+  line-height: 1;
+  color: #ff8552;
+  flex-shrink: 0;
+}
+
+.category-sort-label {
+  flex: 1 1 auto;
+  text-align: center;
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.03em;
-  line-height: 26px;
-  height: 26px;
-  padding: 0 22px 0 23px;
+  line-height: 1;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.category-sort-chevron {
+  font-size: 14px;
+  line-height: 1;
+  color: #c6d1c9;
+  flex-shrink: 0;
+}
+
+.category-sort-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
   margin: 0;
   cursor: pointer;
-  outline: none;
 }
 
 .category-sort-select option {
   color: #1b2e24;
   background-color: #ffffff;
-}
-
-.category-sort-chevron {
-  position: absolute;
-  right: 5px;
-  font-size: 14px;
-  color: #c6d1c9;
-  pointer-events: none;
 }
 
 .category-weight-badge {
