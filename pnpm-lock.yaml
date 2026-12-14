@@ -8,6 +8,15 @@ importers:
 
   .:
     dependencies:
+      '@fontsource-variable/material-symbols-outlined':
+        specifier: ^5.3.13
+        version: 5.3.13
+      '@fontsource-variable/newsreader':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/jetbrains-mono':
+        specifier: ^5.3.1
+        version: 5.3.1
       maplibre-gl:
         specifier: ^5.20.1
         version: 5.24.0
@@ -341,6 +350,15 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource-variable/material-symbols-outlined@5.3.13':
+    resolution: {integrity: sha512-vt7HAs0RDwFXL+hOUX+F/noIRYfgnz7LriW8eAh94xeLIwj292PuZEkFCRtR1aBZ9EkvL+/9ul1gg0AbT3tSeA==}
+
+  '@fontsource-variable/newsreader@5.3.1':
+    resolution: {integrity: sha512-4Q0C5ZKVhL2s6H89ZGsbqdSkA7mc4mcbjw1281TLggSU5ukNrCmF4Ut+4FQmirV/uXzqJ8bw68oe6xRs+tDf3A==}
+
+  '@fontsource/jetbrains-mono@5.3.1':
+    resolution: {integrity: sha512-3OfoLKmS/+uhTMWUhJRlrzkw/1L0fFQ76nMa6KEa4XooF2vI1h8kFIf2G7LOt9GMiYnXWHBfFKwDjrpjqy/5bQ==}
 
   '@ioredis/commands@1.10.0':
     resolution: {integrity: sha512-UmeW7z4LfctwoQ5wkhVzgq8tXkreED2xZGpX+Bg+zA+WJFZCT6c062AfCK/Dfk81xZnnwdhJCUMkitihRaoC2Q==}
@@ -3829,6 +3847,12 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource-variable/material-symbols-outlined@5.3.13': {}
+
+  '@fontsource-variable/newsreader@5.3.1': {}
+
+  '@fontsource/jetbrains-mono@5.3.1': {}
 
   '@ioredis/commands@1.10.0': {}
 
