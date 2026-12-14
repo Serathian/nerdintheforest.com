@@ -497,7 +497,7 @@ useHead({
             </span>
             <NuxtLink
               v-if="linkedLoadout"
-              :to="`/gear?tab=gear&loadout=${linkedLoadout.slug || linkedLoadout.id}`"
+              :to="`/gear/${encodeURIComponent(linkedLoadout.slug || linkedLoadout.id)}`"
               class="entry-badge loadout-carried"
               :title="`Inspect ${linkedLoadout.title} loadout in Gear Ledger`"
             >
