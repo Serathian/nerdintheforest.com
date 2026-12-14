@@ -537,18 +537,7 @@ onMounted(() => {
             'icon-image': ['concat', MARKER_IMAGE_PREFIX, ['get', 'type']],
             'icon-anchor': 'center',
             'icon-allow-overlap': true,
-            'icon-ignore-placement': true,
-            'text-field': ['get', 'name'],
-            'text-font': ['Noto Sans Regular'],
-            'text-size': 10,
-            'text-offset': [0, 1.4],
-            'text-anchor': 'top',
-            'text-allow-overlap': true
-          },
-          paint: {
-            'text-color': props.activeLayer === 'satellite' ? '#ffffff' : '#1f4f8f',
-            'text-halo-color': props.activeLayer === 'satellite' ? '#061910' : '#fef9ed',
-            'text-halo-width': 2
+            'icon-ignore-placement': true
           }
         },
         // 4a-halo. MAP LAYER: Luminous burnished-brass aura for clusters containing quiet Field Pass locations
@@ -1288,10 +1277,6 @@ watch(() => props.activeLayer, (newLayer) => {
   if (map.getLayer('nitf-waypoints-selected-label')) {
     map.setPaintProperty('nitf-waypoints-selected-label', 'text-color', isSatellite ? '#ffffff' : '#1b2e24')
     map.setPaintProperty('nitf-waypoints-selected-label', 'text-halo-color', isSatellite ? '#061910' : '#fef9ed')
-  }
-  if (map.getLayer('nitf-trailhead-icon')) {
-    map.setPaintProperty('nitf-trailhead-icon', 'text-color', isSatellite ? '#ffffff' : '#1f4f8f')
-    map.setPaintProperty('nitf-trailhead-icon', 'text-halo-color', isSatellite ? '#061910' : '#fef9ed')
   }
   if (map.getLayer('nitf-trailhead-link-label')) {
     map.setPaintProperty('nitf-trailhead-link-label', 'text-color', isSatellite ? '#ffffff' : '#0c1811')
