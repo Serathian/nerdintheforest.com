@@ -165,4 +165,12 @@ describe('Dedicated Location Page Data Layer (/locations/[slug])', () => {
     expect(dispatchSrc).toContain('@click="goToAtlasMap"')
     expect(dispatchSrc).toContain('@click="openInAtlas"')
   })
+
+  it('#44 uses compact TBD readout and minmax(0, 1fr) grid tracks for undefined site capacity', () => {
+    const pageSrc = readFileSync(resolve(__dirname, '../../pages/locations/[slug].vue'), 'utf8')
+    expect(pageSrc).toContain(": 'TBD'")
+    expect(pageSrc).not.toContain(": 'UNSURVEYED'")
+    expect(pageSrc).toContain('grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)')
+    expect(pageSrc).toContain('min-width: 0;')
+  })
 })

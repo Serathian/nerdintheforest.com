@@ -402,12 +402,16 @@ useHead({
               </div>
               <div class="capacity-stat-info">
                 <span class="capacity-label">SHELTER CAPACITY</span>
-                <span class="capacity-value">
+                <span
+                  class="capacity-value"
+                  :class="{ 'capacity-value--unknown': currentLocation.shelterCapacity == null }"
+                  :title="currentLocation.shelterCapacity == null ? 'Unsurveyed — pending field survey' : undefined"
+                >
                   {{ currentLocation.shelterCapacity != null
                     ? (currentLocation.shelterCapacity > 0
                       ? `${currentLocation.shelterCapacity} ${currentLocation.shelterCapacity === 1 ? 'PERSON' : 'PEOPLE'}`
                       : 'NO SHELTER')
-                    : 'UNSURVEYED' }}
+                    : 'TBD' }}
                 </span>
               </div>
             </div>
@@ -418,12 +422,16 @@ useHead({
               </div>
               <div class="capacity-stat-info">
                 <span class="capacity-label">TENT SPACES</span>
-                <span class="capacity-value">
+                <span
+                  class="capacity-value"
+                  :class="{ 'capacity-value--unknown': currentLocation.tentSpaces == null }"
+                  :title="currentLocation.tentSpaces == null ? 'Unsurveyed — pending field survey' : undefined"
+                >
                   {{ currentLocation.tentSpaces != null
                     ? (currentLocation.tentSpaces > 0
                       ? `${currentLocation.tentSpaces} ${currentLocation.tentSpaces === 1 ? 'TENT' : 'TENTS'}`
                       : 'NONE')
-                    : 'UNSURVEYED' }}
+                    : 'TBD' }}
                 </span>
               </div>
             </div>
@@ -1036,18 +1044,19 @@ useHead({
 /* DOSSIER GRID */
 .dossier-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   margin-bottom: 36px;
 }
 
 @media (min-width: 768px) {
   .dossier-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 
 .dossier-panel {
+  min-width: 0;
   background-color: var(--color-surface-container-lowest, #ffffff);
   border: 1px solid var(--color-outline-variant, #c2c8c2);
   border-radius: 6px;
@@ -1077,7 +1086,7 @@ useHead({
 
 .capacity-stats-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
   margin-bottom: 16px;
   padding-bottom: 16px;
@@ -1088,6 +1097,7 @@ useHead({
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   padding: 10px 12px;
   border-radius: 6px;
   background-color: var(--color-surface-container-low, #f7f0e2);
@@ -1129,6 +1139,12 @@ useHead({
   font-weight: 700;
   letter-spacing: 0.03em;
   color: var(--color-primary, #1b2e24);
+  overflow-wrap: break-word;
+}
+
+.capacity-value--unknown {
+  color: var(--color-tertiary, #526056);
+  font-weight: 600;
 }
 
 .amenities-list {
