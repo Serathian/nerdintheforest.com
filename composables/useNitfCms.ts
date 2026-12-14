@@ -1,4 +1,5 @@
 import { ref, computed, type Ref } from 'vue'
+import { normalizeCmsMediaUrl, slugifyKebab } from '../utils/formatters'
 import type {
   MockFieldNote,
   MockMapWaypoint,
@@ -483,7 +484,7 @@ export function transformCmsGearType(doc: any): GearType | undefined {
   if (!name) return undefined
   const rawSlug = typeof doc.slug === 'string' && doc.slug.trim()
     ? doc.slug.trim()
-    : name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+    : slugifyKebab(name)
   return {
     id: String(doc.id ?? rawSlug),
     name,
@@ -499,11 +500,8 @@ export function transformCmsGearItem(doc: any, knownGearTypes: GearType[] = []):
   const gallery = rawGallery
     .map((entry: any) => {
       if (!entry) return null
-      const rawUrl = typeof entry.image === 'string' ? entry.image : entry.image?.url
-      if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.trim()) return null
-      const normalizedUrl = rawUrl.trim().startsWith('/api/nitf_media/')
-        ? `/api/cms${rawUrl.trim().slice('/api'.length)}`
-        : rawUrl.trim()
+      const normalizedUrl = normalizeCmsMediaUrl(entry.image)
+      if (!normalizedUrl) return null
       return {
         id: entry.id != null ? String(entry.id) : undefined,
         image: normalizedUrl,

@@ -9,19 +9,7 @@ import {
   type LoadoutKit
 } from '../data/mockGearData'
 import type { Dispatch } from '../types/models'
-import { formatWeight, resolveGearOutboundLink } from './formatters'
-
-export const HUMAN_GEAR_CATEGORY_LABELS: Record<string, string> = {
-  shelter: 'Shelter',
-  sleep: 'Sleep',
-  cook: 'Cookware',
-  water: 'Water',
-  pack: 'Pack',
-  apparel: 'Apparel',
-  navigation_tools: 'Tools & Navigation',
-  electronics: 'Electronics',
-  hygiene_repair: 'Hygiene & Repair'
-}
+import { formatWeight, resolveGearOutboundLink, slugifyKebab } from './formatters'
 
 export const LOCKER_CATEGORY_KEYWORDS: Record<string, string[]> = {
   SHELTER: ['tent', 'tents', 'shelter', 'bivy', 'tarp', 'stake', 'peg', 'poles', 'footprint'],
@@ -49,9 +37,7 @@ export interface LockerGearTypeOption {
 }
 
 function normalizeGearTypeKey(slug?: string, name?: string): string {
-  const raw = (slug || name || '').trim().toLowerCase()
-  if (!raw) return ''
-  return raw.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+  return slugifyKebab(slug || name || '')
 }
 
 function defaultIsItemReviewed(item: LoadoutCategoryItem | GearSetMemberView): boolean {

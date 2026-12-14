@@ -4,17 +4,19 @@ import { useRoute } from 'vue-router'
 import { useNitfCms } from '~/composables/useNitfCms'
 import {
   convertReviewToInsight,
+  getMatchingGearSetsForItem,
   getMatchingLoadoutsForItem,
   getMatchingReviewsForItem,
-  type GearInsight
+  type GearInsight,
+  type GearItemSetRef
 } from '~/data/mockGearData'
 import {
   getGearItemSubtitle,
   getTripsForGearItem,
   resolveAllGearBuyLinks
 } from '~/utils/gearLedger'
-import { formatWeight } from '~/utils/formatters'
-import type { GearItem, GearSet } from '~/types/models'
+import { formatWeight, normalizeCmsMediaUrl } from '~/utils/formatters'
+import type { GearItem } from '~/types/models'
 
 const route = useRoute()
 const slug = computed(() => String(route.params.slug || '').trim())
@@ -66,28 +68,19 @@ const itemSubtitle = computed(() => {
   })
 })
 
-function normalizeMediaUrl(raw?: string | { url?: string }): string | null {
-  const str = typeof raw === 'string' ? raw.trim() : raw?.url?.trim()
-  if (!str) return null
-  if (str.startsWith('/api/nitf_media/')) {
-    return `/api/cms${str.slice('/api'.length)}`
-  }
-  return str
-}
-
 const galleryImages = computed<Array<{ url: string; caption?: string }>>(() => {
   if (!currentItem.value) return []
   const seen = new Set<string>()
   const list: Array<{ url: string; caption?: string }> = []
 
-  const hero = normalizeMediaUrl(currentItem.value.image)
+  const hero = normalizeCmsMediaUrl(currentItem.value.image)
   if (hero) {
     seen.add(hero)
     list.push({ url: hero })
   }
 
   for (const entry of currentItem.value.gallery || []) {
-    const url = normalizeMediaUrl(entry?.image)
+    const url = normalizeCmsMediaUrl(entry?.image)
     if (!url || seen.has(url)) continue
     seen.add(url)
     list.push({ url, caption: entry.caption })
@@ -118,19 +111,9 @@ const itemTrips = computed(() => {
   return getTripsForGearItem(currentItem.value, loadouts.value, gearSets.value, dispatches.value)
 })
 
-const parentSets = computed<GearSet[]>(() => {
+const parentSets = computed<GearItemSetRef[]>(() => {
   if (!currentItem.value) return []
-  const itemId = String(currentItem.value.id)
-  return gearSets.value.filter(set => {
-    const inCore = (set.items || []).some(ref =>
-      typeof ref === 'object' && ref !== null ? String(ref.id) === itemId : String(ref) === itemId
-    )
-    const inSeasonal = (set.seasonalItems || []).some(entry => {
-      const ref = entry?.item
-      return typeof ref === 'object' && ref !== null ? String(ref.id) === itemId : String(ref) === itemId
-    })
-    return inCore || inSeasonal
-  })
+  return getMatchingGearSetsForItem(currentItem.value, gearSets.value)
 })
 
 const buyLinks = computed(() => {

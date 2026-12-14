@@ -330,3 +330,24 @@ export function extractYouTubeId(input?: string | null): string | null {
   }
   return null
 }
+
+/**
+ * Normalizes a string into lowercase kebab-case for slug/tag matching.
+ */
+export function slugifyKebab(value: string): string {
+  const trimmed = value.trim().toLowerCase()
+  if (!trimmed) return ''
+  return trimmed.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+}
+
+/**
+ * Rewrites direct Payload `/api/nitf_media/` paths to the Nuxt `/api/cms/` proxy.
+ */
+export function normalizeCmsMediaUrl(image?: string | { url?: string } | null): string | undefined {
+  const raw = typeof image === 'string' ? image.trim() : image?.url?.trim()
+  if (!raw) return undefined
+  if (raw.startsWith('/api/nitf_media/')) {
+    return `/api/cms${raw.slice('/api'.length)}`
+  }
+  return raw
+}

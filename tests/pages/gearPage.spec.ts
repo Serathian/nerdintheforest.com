@@ -508,9 +508,14 @@ describe('Gear Page Accordion UI Contracts (pages/gear/index.vue & pages/gear/[s
     expect(gearVueSource).toContain('<span>In kit</span>')
     expect(gearVueSource).toContain('<span>Reviewed</span>')
     expect(gearVueSource).toContain('formatCategoryHeaderTitle(cat.name)')
-    expect(gearVueSource).toContain('CATEGORY_SORT_OPTIONS')
-    expect(gearVueSource).toContain('category-sort-btn')
-    expect(gearVueSource).toContain('category-sort-menu')
+    const sortDropdownVueSource = readFileSync(
+      resolve(__dirname, '../../components/gear/CategorySortDropdown.vue'),
+      'utf-8'
+    )
+    expect(gearVueSource).toContain('CategorySortDropdown')
+    expect(sortDropdownVueSource).toContain('CATEGORY_SORT_OPTIONS')
+    expect(sortDropdownVueSource).toContain('category-sort-btn')
+    expect(sortDropdownVueSource).toContain('category-sort-menu')
     expect(gearVueSource).toContain('sortCategoryItems(')
     expect(gearVueSource).toContain('resetLockerFilters()')
     expect(gearVueSource).toContain('aria-controls="locker-filter-panel"')
