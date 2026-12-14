@@ -12,7 +12,7 @@ describe('Dedicated Location Page Data Layer (/locations/[slug])', () => {
     expect(loc?.name).toBe('Langvatnet Gapahuk')
     expect(loc?.latitude).toBeCloseTo(60.271)
     expect(loc?.longitude).toBeCloseTo(10.732)
-    expect(loc?.category).toBe('shelter')
+    expect(loc?.category).toBe('lean_to')
     expect(loc?.amenities).toContain('timber_shelter')
     expect(loc?.amenities).toContain('stone_hearth')
   })
@@ -24,7 +24,7 @@ describe('Dedicated Location Page Data Layer (/locations/[slug])', () => {
     expect(kikut?.elevation).toBe(604)
     expect(kikut?.latitude).toBeCloseTo(60.088)
     expect(kikut?.longitude).toBeCloseTo(10.655)
-    expect(kikut?.category).toBe('viewpoint')
+    expect(kikut?.category).toBe('wild_camp')
   })
 
   it('aggregates multi-location visits across multiple outings', () => {
@@ -68,7 +68,7 @@ describe('Dedicated Location Page Data Layer (/locations/[slug])', () => {
       id: 101,
       name: 'Empty Capacity Laavu',
       slug: 'empty-capacity-laavu',
-      category: 'shelter',
+      category: 'lean_to',
       latitude: 61.5,
       longitude: 23.8,
       amenities: ['timber_shelter']
@@ -80,7 +80,7 @@ describe('Dedicated Location Page Data Layer (/locations/[slug])', () => {
       id: 102,
       name: 'Zero Tent Spaces Rock',
       slug: 'zero-tent-rock',
-      category: 'hearth',
+      category: 'fire_pit',
       latitude: 61.5,
       longitude: 23.8,
       tent_spaces: 0,
@@ -95,7 +95,7 @@ describe('Dedicated Location Page Data Layer (/locations/[slug])', () => {
       id: 103,
       name: 'Kaitajärvi Ridge',
       slug: 'kaitajarvi-ridge',
-      category: 'shelter',
+      category: 'lean_to',
       latitude: 61.85,
       longitude: 24.12,
       hammock_approved: true,
@@ -129,7 +129,7 @@ describe('Dedicated Location Page Data Layer (/locations/[slug])', () => {
       id: 104,
       name: 'Video Only Spot',
       slug: 'video-only-spot',
-      category: 'viewpoint',
+      category: 'wild_camp',
       latitude: 61.85,
       longitude: 24.12,
       youtube_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'

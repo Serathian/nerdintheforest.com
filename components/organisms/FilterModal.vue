@@ -3,13 +3,17 @@ import { ref, watch, computed } from 'vue'
 import { useNitfCms } from '~/composables/useNitfCms'
 import { useFieldPass } from '~/composables/useFieldPass'
 import { filterFieldNotes } from '~/utils/fieldNoteFilters'
+import { LOCATION_CATEGORY_LIST } from '~/utils/formatters'
+import CategoryIcon from '~/components/atoms/CategoryIcon.vue'
 
 export interface FilterState {
-  category: string // 'ALL' | 'SHELTER' | 'HEARTH' | 'SPRINGHEAD' | 'VIEWPOINT'
+  category: string // 'ALL' | 'LEAN_TO' | 'DOUBLE_LEAN_TO' | 'ENCLOSED_LEAN_TO' | 'LAPPISH_HUT' | 'COOKING_SHELTER' | 'CAMP_SITE' | 'FIRE_PIT' | 'WILD_CAMP'
   area: string // 'ALL' | 'pirkanmaa' | 'nordmarka'
   visitStatus: 'ALL' | 'VISITED' | 'UNVISITED'
   maxDistanceKm: number // 0 = any, 2, 5, 10
   amenities: string[]
+  tentSpotsOnly?: boolean
+  hammockApprovedOnly?: boolean
   quietOnly?: boolean
 }
 
@@ -35,6 +39,8 @@ const localArea = ref(props.activeFilters.area || 'ALL')
 const localVisitStatus = ref(props.activeFilters.visitStatus)
 const localMaxDistance = ref(props.activeFilters.maxDistanceKm)
 const localAmenities = ref<string[]>([...props.activeFilters.amenities])
+const localTentSpotsOnly = ref(Boolean(props.activeFilters.tentSpotsOnly))
+const localHammockApprovedOnly = ref(Boolean(props.activeFilters.hammockApprovedOnly))
 const localQuietOnly = ref(Boolean(props.activeFilters.quietOnly))
 
 // Keep local state in sync when modal opens
@@ -47,17 +53,18 @@ watch(
       localVisitStatus.value = props.activeFilters.visitStatus
       localMaxDistance.value = props.activeFilters.maxDistanceKm
       localAmenities.value = [...props.activeFilters.amenities]
+      localTentSpotsOnly.value = Boolean(props.activeFilters.tentSpotsOnly)
+      localHammockApprovedOnly.value = Boolean(props.activeFilters.hammockApprovedOnly)
       localQuietOnly.value = Boolean(props.activeFilters.quietOnly)
     }
   }
 )
 
 const categories = [
-  { id: 'ALL', label: 'All Locations', icon: 'explore' },
-  { id: 'SHELTER', label: 'Shelters', icon: 'cabin' },
-  { id: 'HEARTH', label: 'Hearths', icon: 'outdoor_grill' },
-  { id: 'SPRINGHEAD', label: 'Springs', icon: 'water_drop' },
-  { id: 'VIEWPOINT', label: 'Viewpoints', icon: 'visibility' }
+  { id: 'ALL', value: 'ALL', label: 'All Locations', icon: 'explore' },
+  ...LOCATION_CATEGORY_LIST
+    .filter(c => c.value !== 'trailhead')
+    .map(c => ({ id: c.id, value: c.value, label: c.label, icon: c.icon }))
 ]
 
 const { areas: cmsAreas, fieldNotes, totalLockedCount } = useNitfCms()
@@ -72,6 +79,8 @@ const liveMatchingCount = computed(() => {
     visitStatus: localVisitStatus.value,
     maxDistanceKm: localMaxDistance.value,
     amenities: localAmenities.value,
+    tentSpotsOnly: localTentSpotsOnly.value,
+    hammockApprovedOnly: localHammockApprovedOnly.value,
     quietOnly: localQuietOnly.value,
     hasFieldPass: hasFieldPass.value
   }).length
@@ -105,9 +114,10 @@ const distances = [
 
 const availableAmenities = [
   { id: 'Water', label: 'Potable Water', icon: 'water_drop' },
-  { id: 'Hearth', label: 'Granite Hearth', icon: 'outdoor_grill' },
-  { id: 'Shelter', label: 'Timber Shelter', icon: 'cabin' },
-  { id: 'Wood', label: 'Dry Firewood', icon: 'forest' },
+  { id: 'Fire Pit', label: 'Fire Pit', icon: 'local_fire_department' },
+  { id: 'Wood Shed', label: 'Wood Shed', icon: 'cabin' },
+  { id: 'Outhouse', label: 'Outhouse', icon: 'wc' },
+  { id: 'Large Tent Pitch', label: 'Large Tent Pitch', icon: 'camping' },
   { id: 'Parking', label: 'Parking / Trailhead', icon: 'directions_car' }
 ]
 
@@ -118,6 +128,8 @@ const hasActiveFilters = computed(() => {
     localVisitStatus.value !== 'ALL' ||
     localMaxDistance.value !== 0 ||
     localAmenities.value.length > 0 ||
+    localTentSpotsOnly.value ||
+    localHammockApprovedOnly.value ||
     localQuietOnly.value
   )
 })
@@ -149,6 +161,8 @@ function handleReset() {
   localVisitStatus.value = 'ALL'
   localMaxDistance.value = 0
   localAmenities.value = []
+  localTentSpotsOnly.value = false
+  localHammockApprovedOnly.value = false
   localQuietOnly.value = false
   emit('reset')
 }
@@ -160,6 +174,8 @@ function handleApply() {
     visitStatus: localVisitStatus.value,
     maxDistanceKm: localMaxDistance.value,
     amenities: [...localAmenities.value],
+    tentSpotsOnly: localTentSpotsOnly.value,
+    hammockApprovedOnly: localHammockApprovedOnly.value,
     quietOnly: hasFieldPass.value ? localQuietOnly.value : false
   })
   emit('close')
@@ -283,11 +299,18 @@ function handleApply() {
                 @click="localCategory = cat.id"
               >
                 <span
-                  class="material-symbols-outlined text-[14px]"
+                  v-if="cat.id === 'ALL'"
+                  class="material-symbols-outlined text-[14px] leading-none"
                   :class="localCategory === cat.id ? 'text-secondary' : 'text-lichen-slate'"
                 >
                   {{ cat.icon }}
                 </span>
+                <CategoryIcon
+                  v-else
+                  :category="cat.value"
+                  :size="14"
+                  :class="localCategory === cat.id ? 'text-secondary' : 'text-lichen-slate'"
+                />
                 <span>{{ cat.label }}</span>
               </button>
             </div>
@@ -412,6 +435,40 @@ function handleApply() {
                     {{ amenity.icon }}
                   </span>
                   <span class="text-[9.5px] tracking-tight font-medium">{{ amenity.label }}</span>
+                </div>
+              </button>
+
+              <!-- Tent Spots (derived from location tentSpaces > 0) -->
+              <button
+                :class="['amenity-card font-mono', localTentSpotsOnly ? 'active' : '']"
+                type="button"
+                @click="localTentSpotsOnly = !localTentSpotsOnly"
+              >
+                <div class="w-full flex items-center gap-1.5 min-w-0 overflow-hidden">
+                  <span
+                    class="material-symbols-outlined text-[15px] shrink-0"
+                    :class="localTentSpotsOnly ? 'text-secondary' : 'text-lichen-slate'"
+                  >
+                    camping
+                  </span>
+                  <span class="text-[9.5px] tracking-tight font-medium">Tent Spots</span>
+                </div>
+              </button>
+
+              <!-- Hammock Approved (derived from location hammockApproved) -->
+              <button
+                :class="['amenity-card font-mono', localHammockApprovedOnly ? 'active' : '']"
+                type="button"
+                @click="localHammockApprovedOnly = !localHammockApprovedOnly"
+              >
+                <div class="w-full flex items-center gap-1.5 min-w-0 overflow-hidden">
+                  <span
+                    class="material-symbols-outlined text-[15px] shrink-0"
+                    :class="localHammockApprovedOnly ? 'text-secondary' : 'text-lichen-slate'"
+                  >
+                    park
+                  </span>
+                  <span class="text-[9.5px] tracking-tight font-medium">Hammock Approved</span>
                 </div>
               </button>
             </div>
@@ -586,14 +643,17 @@ function handleApply() {
 
 /* 1. Category Pills */
 .category-pill {
-  padding: 6px 12px;
+  height: 30px;
+  padding: 0 12px;
   border-radius: 9999px;
   font-size: 10.5px;
+  line-height: 1;
   font-weight: 500;
   letter-spacing: 0.04em;
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  white-space: nowrap;
   background-color: #f4ecda;
   border: 1px solid rgba(115, 120, 116, 0.3);
   color: var(--color-on-surface-variant);

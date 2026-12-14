@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useTrailheadNav } from '~/composables/useTrailheadNav'
+import { getLocationCategoryMeta } from '~/utils/formatters'
+import CategoryIcon from '~/components/atoms/CategoryIcon.vue'
 
 interface Amenity {
   icon: string
@@ -16,6 +18,7 @@ interface FieldNote {
   description: string
   timeAgo: string
   visitedCount?: number
+  category?: string
   amenities: Amenity[]
   footerFeature: string
   footerIcon?: string
@@ -195,7 +198,14 @@ function handleNavigateTrailhead() {
             <span class="font-label-sm text-[10px] font-mono uppercase tracking-wider text-lichen-slate block mb-1.5">
               WAYPOINT PROVISIONS & AMENITIES
             </span>
-            <div v-if="note.amenities && note.amenities.length > 0" class="flex flex-wrap gap-1.5">
+            <div v-if="note.category || (note.amenities && note.amenities.length > 0)" class="flex flex-wrap gap-1.5">
+              <span
+                v-if="note.category"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-surface-container border border-outline/25 text-primary text-[11px] font-mono font-medium"
+              >
+                <CategoryIcon :category="note.category" :size="13" class="text-secondary" />
+                {{ getLocationCategoryMeta(note.category).label }}
+              </span>
               <span
                 v-for="(amenity, idx) in note.amenities"
                 :key="idx"

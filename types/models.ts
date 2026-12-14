@@ -51,21 +51,25 @@ export interface Area {
 export type LocationAccessTier = 'public' | 'field_pass'
 
 export type LocationCategory =
-  | 'shelter'
-  | 'hearth'
-  | 'springhead'
-  | 'summit'
-  | 'viewpoint'
+  | 'lean_to'
+  | 'double_lean_to'
+  | 'enclosed_lean_to'
+  | 'lappish_hut'
+  | 'cooking_shelter'
+  | 'camp_site'
+  | 'fire_pit'
+  | 'wild_camp'
   | 'trailhead'
 
 export type LocationAmenity =
   | 'timber_shelter'
   | 'stone_hearth'
   | 'potable_water'
-  | 'dry_wood'
   | 'lake_view'
   | 'lake_water'
   | 'tent_pitch'
+  | 'large_tent_pitch'
+  | 'outhouse'
   | 'parking'
 
 export interface Location {

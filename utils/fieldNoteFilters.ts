@@ -7,6 +7,8 @@ export interface FieldNoteFilterCriteria {
   visitStatus?: 'ALL' | 'VISITED' | 'UNVISITED'
   maxDistanceKm?: number
   amenities?: string[]
+  tentSpotsOnly?: boolean
+  hammockApprovedOnly?: boolean
   quietOnly?: boolean
   hasFieldPass?: boolean
 }
@@ -21,6 +23,8 @@ export function filterFieldNotes<T extends FieldNote>(
   const visitStatus = criteria.visitStatus || 'ALL'
   const maxDistanceKm = criteria.maxDistanceKm || 0
   const requiredAmenities = criteria.amenities || []
+  const tentSpotsOnly = Boolean(criteria.tentSpotsOnly)
+  const hammockApprovedOnly = Boolean(criteria.hammockApprovedOnly)
   const quietOnly = Boolean(criteria.quietOnly && criteria.hasFieldPass)
 
   return notes.filter((note) => {
@@ -46,10 +50,9 @@ export function filterFieldNotes<T extends FieldNote>(
     }
 
     if (targetCategory) {
-      const noteCat = note.category || ''
-      const tagUpper = note.numberTag.toUpperCase()
-      const match = noteCat.toUpperCase().includes(targetCategory) || tagUpper.includes(targetCategory)
-      if (!match) return false
+      const noteCat = (note.category || '').toUpperCase()
+      const targetUpper = targetCategory.toUpperCase()
+      if (noteCat !== targetUpper) return false
     }
 
     if (visitStatus === 'VISITED' && (note.visitedCount ?? 0) <= 0) {
@@ -72,6 +75,14 @@ export function filterFieldNotes<T extends FieldNote>(
         const has = noteAmenityLabels.some(l => l.includes(required.toLowerCase()))
         if (!has) return false
       }
+    }
+
+    if (tentSpotsOnly && (note.tentSpaces ?? 0) <= 0) {
+      return false
+    }
+
+    if (hammockApprovedOnly && !note.hammockApproved) {
+      return false
     }
 
     if (quietOnly) {

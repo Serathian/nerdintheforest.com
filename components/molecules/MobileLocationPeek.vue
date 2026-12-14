@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { FieldNote } from '../../types/fieldNotes'
+import { getLocationCategoryMeta } from '../../utils/formatters'
+import CategoryIcon from '../atoms/CategoryIcon.vue'
 import ElevationProfile from '../atoms/ElevationProfile.vue'
 
 interface Props {
@@ -133,15 +135,19 @@ async function handleShare() {
       />
     </div>
 
-    <!-- Amenities Widgets (Lean-to, Firewood, Lake Water, Toilet, etc.) -->
+    <!-- Amenities Widgets (Category first, then Lean-to, Firewood, Lake Water, etc.) -->
     <div class="amenities-row">
+      <span v-if="location.category" class="amenity-widget font-mono">
+        <CategoryIcon :category="location.category" :size="13" class="widget-icon" />
+        <span>{{ getLocationCategoryMeta(location.category).label }}</span>
+      </span>
       <template v-if="location.amenities && location.amenities.length > 0">
         <span v-for="(amenity, idx) in location.amenities" :key="idx" class="amenity-widget font-mono">
           <span class="material-symbols-outlined widget-icon">{{ amenity.icon }}</span>
           <span>{{ amenity.label }}</span>
         </span>
       </template>
-      <span v-else class="amenities-empty-hint font-mono">
+      <span v-else-if="!location.category" class="amenities-empty-hint font-mono">
         <span class="material-symbols-outlined text-[13px] opacity-70">shield_with_heart</span>
         <span>UNVERIFIED AMENITIES • SITE PENDING FIELD VISIT</span>
       </span>

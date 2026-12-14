@@ -1,5 +1,5 @@
 import { ref, computed, type Ref } from 'vue'
-import { normalizeCmsMediaUrl, slugifyKebab } from '../utils/formatters'
+import { getCategoryIcon, getLocationCategoryMeta, normalizeCmsMediaUrl, slugifyKebab } from '../utils/formatters'
 import type {
   MockFieldNote,
   MockMapWaypoint,
@@ -143,7 +143,7 @@ export function transformCmsLocation(doc: any): Location {
     doc.trailhead?.trail_geometry ||
     doc.trailhead?.trailGeometry
 
-  const cat = (doc.category || 'shelter') as LocationCategory
+  const cat = (doc.category || 'lean_to') as LocationCategory
   const accessTier: LocationAccessTier =
     (doc.access_tier || doc.accessTier) === 'field_pass' ? 'field_pass' : 'public'
   const amenitiesArr: LocationAmenity[] = Array.isArray(doc.amenities) ? doc.amenities : []
@@ -383,7 +383,8 @@ export function transformLocationToFieldNote(
   dispatches: Dispatch[] = []
 ): TransformedFieldNote {
   const { visitCount, dispatches: linked } = getLocationVisits(loc, dispatches)
-  const categoryUpper = (loc.category || 'shelter').toUpperCase() as any
+  const categoryUpper = (loc.category || 'lean_to').toUpperCase() as any
+  const categoryMeta = getLocationCategoryMeta(loc.category)
   const elevationText = loc.elevation ? `${loc.elevation}m` : '—'
 
   const amenitiesList: AmenityItem[] = (loc.amenities || []).map(a => getAmenityMeta(a))
@@ -404,7 +405,7 @@ export function transformLocationToFieldNote(
 
   return {
     id: loc.id,
-    numberTag: `#${String(index + 1).padStart(2, '0')} ${categoryUpper}`,
+    numberTag: `#${String(index + 1).padStart(2, '0')} ${categoryMeta.label.toUpperCase()}`,
     title: loc.name,
     areaId,
     area: areaName || 'Wilderness Area',
@@ -415,7 +416,7 @@ export function transformLocationToFieldNote(
     visitedCount: visitCount,
     amenities: amenitiesList,
     footerFeature: loc.trailhead ? 'Trailhead linked' : 'Wilderness location',
-    footerIcon: loc.category === 'shelter' ? 'cabin' : 'explore',
+    footerIcon: getCategoryIcon(loc.category),
     metrics: `${elevationText} • GPS`,
     latitude: loc.latitude,
     longitude: loc.longitude,
@@ -955,7 +956,7 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
         title: loc.name,
         lat: loc.latitude,
         lng: loc.longitude,
-        type: (loc.category || 'SHELTER').toUpperCase(),
+        type: (loc.category || 'LEAN_TO').toUpperCase(),
         areaId: areaKey,
         area: areaName,
         isFieldPass: loc.accessTier === 'field_pass'

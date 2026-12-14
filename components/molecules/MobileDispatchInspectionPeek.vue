@@ -181,15 +181,7 @@ function handleLegClick(index: number) {
   }
 }
 
-function getCategoryIcon(cat?: string): string {
-  const c = (cat || '').toLowerCase()
-  if (c.includes('shelter')) return 'cabin'
-  if (c.includes('hearth') || c.includes('fire')) return 'outdoor_grill'
-  if (c.includes('spring') || c.includes('water')) return 'water_drop'
-  if (c.includes('view') || c.includes('vista') || c.includes('summit')) return 'landscape'
-  if (c.includes('trailhead') || c.includes('parking')) return 'directions_car'
-  return 'explore'
-}
+import { getCategoryIcon } from '~/utils/formatters'
 </script>
 
 <template>

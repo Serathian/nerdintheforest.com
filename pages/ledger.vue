@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { calculateReadTime, formatDispatchDateRange, extractYouTubeId } from '~/utils/formatters'
+import { calculateReadTime, formatDispatchDateRange, extractYouTubeId, getCategoryIcon, LOCATION_CATEGORY_LIST } from '~/utils/formatters'
 import type { Dispatch } from '~/types/models'
 import { useNitfCms, type LockedDispatchTeaser } from '~/composables/useNitfCms'
 import { useFieldPass } from '~/composables/useFieldPass'
@@ -66,10 +66,9 @@ const selectedCategory = ref('ALL')
 const categories = [
   { id: 'ALL', label: 'All Dispatches' },
   { id: 'VIDEO', label: 'Field Films' },
-  { id: 'SHELTER', label: 'Shelters' },
-  { id: 'HEARTH', label: 'Hearths' },
-  { id: 'SPRINGHEAD', label: 'Springs' },
-  { id: 'VIEWPOINT', label: 'Viewpoints' }
+  ...LOCATION_CATEGORY_LIST
+    .filter(c => c.value !== 'trailhead')
+    .map(c => ({ id: c.id, label: c.label }))
 ]
 
 const defaultHeroImages = [
@@ -87,7 +86,7 @@ function resolveDispatchLocations(dispatch: Dispatch): Array<{ id: string; slug:
       l => l.slug === refId || l.id === refId || (locRef?.cmsId && l.id === locRef.cmsId)
     )
     const name = found?.name || (typeof locRef === 'object' && locRef !== null ? (locRef.name || locRef.title) : refId) || 'Surveyed Waypoint'
-    const category = (found?.category || (typeof locRef === 'object' && locRef !== null ? locRef.category : 'shelter') || 'shelter').toUpperCase()
+    const category = (found?.category || (typeof locRef === 'object' && locRef !== null ? locRef.category : 'lean_to') || 'lean_to').toUpperCase()
     const rawArea = found?.area || (typeof locRef === 'object' && locRef !== null ? locRef.area : '')
     const areaKey = typeof rawArea === 'object' && rawArea !== null ? (rawArea.slug || rawArea.id) : String(rawArea || '')
     const areaObj = areas.value.find(a => a.slug === areaKey || a.id === areaKey)
@@ -109,15 +108,6 @@ function resolveDispatchLocations(dispatch: Dispatch): Array<{ id: string; slug:
       accessTier
     }
   })
-}
-
-function getCategoryIcon(cat: string): string {
-  const c = (cat || '').toLowerCase()
-  if (c.includes('shelter')) return 'cabin'
-  if (c.includes('hearth') || c.includes('fire')) return 'outdoor_grill'
-  if (c.includes('spring') || c.includes('water')) return 'water_drop'
-  if (c.includes('view') || c.includes('vista') || c.includes('summit')) return 'landscape'
-  return 'explore'
 }
 
 function parseSortTimestamp(raw?: string | null): number {
@@ -161,7 +151,7 @@ const filteredDispatches = computed(() => {
     if (selectedCategory.value === 'VIDEO') {
       if (!d.isVideo) return false
     } else if (selectedCategory.value !== 'ALL') {
-      const matchesCat = d.resolvedLocs.some(loc => loc.category.includes(selectedCategory.value))
+      const matchesCat = d.resolvedLocs.some(loc => loc.category === selectedCategory.value)
       if (!matchesCat) return false
     }
     if (searchQuery.value.trim()) {

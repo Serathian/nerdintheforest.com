@@ -18,7 +18,7 @@ describe('Mobile Map View Component Specifications', () => {
   it('validates Standardized Dossier Sheet data structure', () => {
     const testNote = fallbackFieldNotes[0]
     expect(testNote.title).toBe('Langvatnet Gapahuk')
-    expect(testNote.numberTag).toBe('#04 SHELTER')
+    expect(testNote.numberTag).toBe('#04 LEAN-TO')
     expect(testNote.visitedCount).toBe(2)
     expect(testNote.elevation).toBe(501)
     expect(testNote.distanceKm).toBe(1.2)
@@ -26,7 +26,7 @@ describe('Mobile Map View Component Specifications', () => {
   })
 
   it('verifies filter criteria matching for categories, distance, and areas', () => {
-    const shelterNotes = fallbackFieldNotes.filter(n => n.category === 'SHELTER')
+    const shelterNotes = fallbackFieldNotes.filter(n => n.category === 'LEAN_TO')
     expect(shelterNotes.length).toBeGreaterThanOrEqual(1)
 
     const nearbyNotes = fallbackFieldNotes.filter(n => (n.distanceKm ?? 0) <= 2.0)

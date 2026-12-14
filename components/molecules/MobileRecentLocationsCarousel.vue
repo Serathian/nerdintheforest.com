@@ -71,6 +71,7 @@ function unlockQuietPlace(teaser: LockedLocationTeaser) {
           v-if="entry.kind === 'note'"
           :id="entry.note.id"
           :title="entry.note.title"
+          :category="entry.note.category"
           :area="entry.note.area"
           :time-ago="entry.note.timeAgo"
           :date="entry.note.date"
