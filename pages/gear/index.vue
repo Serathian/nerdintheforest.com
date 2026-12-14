@@ -765,6 +765,23 @@ async function copyLoadoutManifest() {
           </button>
         </div>
 
+        <!-- Minimal Status Badge Legend -->
+        <div class="gear-badge-legend font-mono" aria-label="Gear status badge legend">
+          <span class="gear-legend-item">
+            <span class="row-icon-badge packed" aria-hidden="true">
+              <span class="material-symbols-outlined">backpack</span>
+            </span>
+            <span>Packed in a kit</span>
+          </span>
+          <span class="gear-legend-sep" aria-hidden="true">·</span>
+          <span class="gear-legend-item">
+            <span class="row-icon-badge reviewed" aria-hidden="true">
+              <span class="material-symbols-outlined">check_circle</span>
+            </span>
+            <span>Reviewed</span>
+          </span>
+        </div>
+
         <!-- =============================================================== -->
         <!-- SUB-MODE A: EQUIPMENT LOCKER (MASTER CATALOG & CATEGORY FILTER) -->
         <!-- =============================================================== -->
@@ -2328,6 +2345,37 @@ async function copyLoadoutManifest() {
   border-radius: 8px;
   background-color: #dfd7c5;
   border: 1px solid rgba(27, 46, 36, 0.22);
+}
+
+.gear-badge-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -6px 2px 12px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: #526056;
+}
+
+.gear-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.gear-badge-legend .row-icon-badge {
+  width: 18px;
+  height: 18px;
+}
+
+.gear-badge-legend .row-icon-badge .material-symbols-outlined {
+  font-size: 12px;
+}
+
+.gear-legend-sep {
+  color: rgba(82, 96, 86, 0.45);
 }
 
 .gear-submode-btn {
