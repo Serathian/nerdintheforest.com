@@ -528,7 +528,7 @@ useHead({
             <div class="locations-header">
               <div class="locations-title-group">
                 <span class="material-symbols-outlined text-[15px] text-secondary">route</span>
-                <span class="locations-label">VISITED LOCATIONS ({{ linkedLocations.length }})</span>
+                <span class="locations-label">VISITED LOCATIONS</span>
               </div>
 
               <button
@@ -538,7 +538,7 @@ useHead({
                 @click="openInAtlas"
               >
                 <span class="material-symbols-outlined text-[13px]">explore</span>
-                <span>INSPECT ROUTE ON ATLAS</span>
+                <span>INSPECT ROUTE</span>
               </button>
             </div>
 
@@ -1169,8 +1169,14 @@ useHead({
   background-color: var(--color-surface-container, #f3ede1);
   border: 1px solid var(--color-outline-variant, #c2c8c2);
   border-radius: 4px;
-  padding: 14px;
+  padding: 12px;
   margin-bottom: 24px;
+}
+
+@media (min-width: 640px) {
+  .visited-locations-panel {
+    padding: 14px;
+  }
 }
 
 .locations-header {
@@ -1178,23 +1184,26 @@ useHead({
   align-items: center;
   justify-content: space-between;
   flex-wrap: nowrap;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 10px;
 }
 
 .locations-title-group {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .locations-label {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.02em;
   color: var(--color-primary, #1b2e24);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .inspect-route-btn {
@@ -1205,14 +1214,27 @@ useHead({
   border: 1px solid rgba(217, 83, 30, 0.4);
   color: var(--color-secondary, #d9531e);
   border-radius: 4px;
-  padding: 3px 8px;
-  font-size: 9.5px;
+  padding: 3px 6px;
+  font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
   transition: all 0.15s ease;
+}
+
+@media (min-width: 640px) {
+  .locations-label {
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+
+  .inspect-route-btn {
+    padding: 3px 7px;
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
+  }
 }
 
 .inspect-route-btn:hover {
