@@ -663,7 +663,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     const kitsOpenCollapsedSetHtml = await renderToString(createSSRApp(TestGearHarness))
     expect(kitsOpenCollapsedSetHtml).toContain('id="locker-gear-kits-panel"')
     expect(kitsOpenCollapsedSetHtml).toContain('Cooking Set')
-    expect(kitsOpenCollapsedSetHtml).toContain('Set - 3 items')
+    expect(kitsOpenCollapsedSetHtml).toContain('Nested pot, burner')
     expect(kitsOpenCollapsedSetHtml).toContain('aria-controls="locker-drawer-set-1"')
     expect(kitsOpenCollapsedSetHtml).not.toContain('set-members-list')
 

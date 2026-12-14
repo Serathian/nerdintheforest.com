@@ -1138,8 +1138,8 @@ async function copyLoadoutManifest() {
                             <span class="material-symbols-outlined" aria-hidden="true">backpack</span>
                           </span>
                         </div>
-                        <div class="item-subtitle-row">
-                          <span class="set-subtitle-badge font-mono">{{ getCompactSetSubtitle(item) }}</span>
+                        <div v-if="item.note || item.hasSeasonalItems" class="item-subtitle-row">
+                          <span v-if="item.note" class="item-subtitle font-mono">{{ item.note }}</span>
                           <span
                             v-if="item.hasSeasonalItems"
                             class="seasonal-set-badge font-mono"
@@ -1410,39 +1410,6 @@ async function copyLoadoutManifest() {
                         decoding="async"
                       />
                       <div class="item-drawer-details">
-                        <div v-if="item.gearSets && item.gearSets.length > 0" class="expanded-actions-row">
-                          <span class="expanded-meta-label font-mono">IN KITS:</span>
-                          <button
-                            v-for="kit in item.gearSets"
-                            :key="kit.id"
-                            type="button"
-                            class="linked-loadout-chip font-mono"
-                            :title="`Open ${kit.name} kit`"
-                            @click="openGearKitInLocker(kit.id)"
-                          >
-                            <span class="material-symbols-outlined icon-xs" aria-hidden="true">layers</span>
-                            <span class="pill-title">{{ kit.name }}</span>
-                            <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_upward</span>
-                          </button>
-                        </div>
-
-                        <div v-if="item.loadouts && item.loadouts.length > 0" class="expanded-actions-row">
-                          <span class="expanded-meta-label font-mono">PACKED IN:</span>
-                          <button
-                            v-for="ld in item.loadouts"
-                            :key="ld.id"
-                            type="button"
-                            class="linked-loadout-chip font-mono"
-                            :title="`Open ${ld.title} loadout`"
-                            @click="selectLoadoutById(ld.id)"
-                          >
-                            <span class="pill-topic">{{ ld.season }}</span>
-                            <span class="pill-sep">·</span>
-                            <span class="pill-title">{{ ld.title }}</span>
-                            <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_forward</span>
-                          </button>
-                        </div>
-
                         <div v-if="getInsightsForItem(item).length > 0" class="expanded-actions-row">
                           <button
                             v-for="rev in getInsightsForItem(item)"
@@ -1459,7 +1426,45 @@ async function copyLoadoutManifest() {
                           </button>
                         </div>
 
-                        <div class="expanded-product-row">
+                        <div class="item-drawer-footer">
+                          <div
+                            v-if="(item.gearSets && item.gearSets.length > 0) || (item.loadouts && item.loadouts.length > 0)"
+                            class="item-drawer-meta-inline"
+                          >
+                            <div v-if="item.gearSets && item.gearSets.length > 0" class="expanded-actions-row">
+                              <span class="expanded-meta-label font-mono">IN KITS:</span>
+                              <button
+                                v-for="kit in item.gearSets"
+                                :key="kit.id"
+                                type="button"
+                                class="linked-loadout-chip font-mono"
+                                :title="`Open ${kit.name} kit`"
+                                @click="openGearKitInLocker(kit.id)"
+                              >
+                                <span class="material-symbols-outlined icon-xs" aria-hidden="true">layers</span>
+                                <span class="pill-title">{{ kit.name }}</span>
+                                <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_upward</span>
+                              </button>
+                            </div>
+
+                            <div v-if="item.loadouts && item.loadouts.length > 0" class="expanded-actions-row">
+                              <span class="expanded-meta-label font-mono">PACKED IN:</span>
+                              <button
+                                v-for="ld in item.loadouts"
+                                :key="ld.id"
+                                type="button"
+                                class="linked-loadout-chip font-mono"
+                                :title="`Open ${ld.title} loadout`"
+                                @click="selectLoadoutById(ld.id)"
+                              >
+                                <span class="pill-topic">{{ ld.season }}</span>
+                                <span class="pill-sep">·</span>
+                                <span class="pill-title">{{ ld.title }}</span>
+                                <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_forward</span>
+                              </button>
+                            </div>
+                          </div>
+
                           <NuxtLink
                             :to="getGearItemProductPath(item)"
                             class="product-page-btn font-mono"
@@ -3640,6 +3645,23 @@ async function copyLoadoutManifest() {
   gap: 10px;
 }
 
+.item-drawer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.item-drawer-meta-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .expanded-product-row {
   display: flex;
   align-items: center;
@@ -3649,6 +3671,8 @@ async function copyLoadoutManifest() {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
   min-height: 36px;
   padding: 0 14px;
   border-radius: 6px;
