@@ -9,7 +9,7 @@ import {
   getMatchingReviewsForItem,
   type GearInsight,
   type GearItemSetRef
-} from '~/data/mockGearData'
+} from '~/utils/gearKitTransformers'
 import {
   getGearItemSubtitle,
   getTripsForGearItem,

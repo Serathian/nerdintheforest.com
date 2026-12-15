@@ -12,7 +12,7 @@ import {
   type GearSet,
   type GearReview,
   type Loadout
-} from '../../data/mockGearData'
+} from '../../utils/gearKitTransformers'
 import {
   useNitfCms,
   transformCmsGearSet,
@@ -224,20 +224,20 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
       totalWeightKg: '0.37' // (110 + 80 + 40 + 63 + 75) = 368g -> 0.37 KG
     })
 
-    // Loadout carrying only `pot`: setZebra (1/2 = 0.5) vs setAlpha (1/2 = 0.5) vs setMiddle (1/3 = 0.33)
-    // Regardless of reverse input order [setMiddle, setZebra, setAlpha], setAlpha must win!
-    const tieLoadout: Loadout = {
-      id: 'tie-check',
-      slug: 'tie-check',
-      title: 'Tie Check',
+    // Loadout carrying only `pot` in loadout.items (no explicit gearSets): must remain standalone, never implicitly grouped
+    const standaloneLoadout: Loadout = {
+      id: 'standalone-check',
+      slug: 'standalone-check',
+      title: 'Standalone Check',
       season: 'spring',
       tempRange: '5°C',
       items: [{ item: pot, status: 'packed' }]
     }
-    const kit = convertLoadoutToKit(tieLoadout, [], [], [setMiddle, setZebra, setAlpha])
+    const kit = convertLoadoutToKit(standaloneLoadout, [], [], [setMiddle, setZebra, setAlpha])
     expect(kit.categories).toHaveLength(1)
     expect(kit.categories[0].items).toHaveLength(1)
-    expect(kit.categories[0].items[0].setId).toBe('a')
+    expect(kit.categories[0].items[0].isSet).toBeUndefined()
+    expect(kit.categories[0].items[0].id).toBe('101')
     expect(kit.totalItemsCount).toBe(1)
 
     // Explicit gearSets entry for setZebra + shared pot in setAlpha: pot belongs to setZebra only, never duplicated

@@ -14,7 +14,7 @@ import {
   type LoadoutKit,
   type LoadoutCategory,
   type LoadoutCategoryItem
-} from '../data/mockGearData'
+} from '../utils/gearKitTransformers'
 import type {
   Location,
   LocationAccessTier,

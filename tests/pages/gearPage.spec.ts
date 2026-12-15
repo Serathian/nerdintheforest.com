@@ -9,7 +9,7 @@ import {
   type GearSet,
   type GearReview,
   type Loadout
-} from '../../data/mockGearData'
+} from '../../utils/gearKitTransformers'
 import {
   filterLockerCategories,
   getAvailableLockerGearTypes,
@@ -252,25 +252,27 @@ describe('Gear Ledger UI Helpers (utils/gearLedger.ts)', () => {
   })
 
   it('formats set badges, drawer section labels, and markdown manifests', () => {
-    const partialLoadout: Loadout = {
-      id: 'fast-boil',
-      slug: 'fast-boil',
-      title: 'Fast Boil Kit',
-      season: 'summer',
-      tempRange: '10°C to 22°C',
-      description: 'Minimalist ridge kit',
-      items: [
-        { item: tent, status: 'packed' },
-        { item: pot, status: 'packed' },
-        { item: burner, status: 'essential' }
-      ]
+    const partialSetEntry = {
+      id: 'set-1',
+      setId: '1',
+      isSet: true,
+      name: 'Cooking Set',
+      spec: '2-piece kit',
+      status: 'PACKED' as const,
+      weight: '190g',
+      weightGrams: 190,
+      note: '',
+      category: 'COOK',
+      insightIds: [],
+      members: [
+        { id: '1', name: 'Toaks Titanium 750ml Pot', spec: '110g', status: 'PACKED' as const, weight: '110g', weightGrams: 110, note: '', category: 'COOK' },
+        { id: '2', name: 'Soto WindMaster Gas Burner', spec: '80g', status: 'ESSENTIAL' as const, weight: '80g', weightGrams: 80, note: '', category: 'COOK' }
+      ],
+      totalSetItemsCount: 3
     }
 
-    const kit = convertLoadoutToKit(partialLoadout, [potReview], [], [cookingSet])
-    const cookSetEntry = kit.categories.find(c => c.name === 'COOK')!.items[0]
-
-    expect(getSetBadgeLabel(cookSetEntry)).toBe('SET • 2/3 ITEMS')
-    expect(getSetSectionLabel(cookSetEntry)).toBe('PACKED FROM SET (2 OF 3)')
+    expect(getSetBadgeLabel(partialSetEntry)).toBe('SET • 2/3 ITEMS')
+    expect(getSetSectionLabel(partialSetEntry)).toBe('PACKED FROM SET (2 OF 3)')
 
     const fullKit = convertLoadoutToKit(autumnLoadout, [potReview], [], [cookingSet])
     const fullSetEntry = fullKit.categories.find(c => c.name === 'COOK')!.items[0]
