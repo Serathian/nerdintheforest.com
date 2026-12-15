@@ -283,6 +283,8 @@ export interface Loadout {
   season: LoadoutSeason
   tempRange: string      // e.g. "-2°C to 10°C"
   description?: string   // e.g. "Solo gapahuk bivouac, cold mist, peat wetlands"
+  heroImage?: Media | string
+  gallery?: Array<{ image: Media | string; caption?: string }>
   items: LoadoutItemEntry[]
   gearSets?: LoadoutGearSetEntry[]
   dispatches?: Relation<Dispatch>[]

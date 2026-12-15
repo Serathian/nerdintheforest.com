@@ -64,11 +64,11 @@ const highlightedGearItemId = ref<string | null>(null)
 const DEFAULT_GEAR_HERO_IMAGE = 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1000&q=80'
 
 const GEAR_CATEGORY_FILTERS = [
-  { id: 'SHELTER', label: 'Tents & Shelters' },
+  { id: 'PACK', label: 'Packs & Carry' },
   { id: 'SLEEP', label: 'Bags, Quilts & Pads' },
+  { id: 'SHELTER', label: 'Tents & Shelters' },
   { id: 'COOK', label: 'Stoves & Cookware' },
   { id: 'WATER', label: 'Filters & Hydration' },
-  { id: 'PACK', label: 'Packs & Carry' },
   { id: 'APPAREL', label: 'Apparel & Footwear' },
   { id: 'NAVIGATION & TOOLS', label: 'Tools & Navigation' },
   { id: 'ELECTRONICS', label: 'Power & Electronics' },
@@ -1486,26 +1486,37 @@ function getKitItemsCount(kit: LoadoutKit): number {
                 :to="getLoadoutPath(kit)"
                 class="loadout-browser-card"
               >
-                <div class="loadout-card-body">
-                  <div class="loadout-card-top font-mono">
-                    <span class="loadout-card-season">{{ kit.season }}</span>
-                    <span v-if="kit.tempRange" class="loadout-card-temp">{{ kit.tempRange }}</span>
-                  </div>
-                  <div class="loadout-card-title font-serif">{{ kit.title }}</div>
-                  <p v-if="kit.subtitle" class="loadout-card-subtitle font-serif">
-                    {{ kit.subtitle }}
-                  </p>
+                <div v-if="kit.heroImage || kit.gallery?.[0]?.url" class="loadout-card-media">
+                  <img
+                    :src="kit.heroImage || kit.gallery?.[0]?.url"
+                    :alt="kit.title"
+                    class="loadout-card-img"
+                    loading="lazy"
+                    decoding="async"
+                  />
                 </div>
-                <div class="loadout-card-footer font-mono">
-                  <div class="loadout-card-meta">
-                    <strong>{{ kit.baseWeightKg.toFixed(2) }} KG</strong>
-                    <span>•</span>
-                    <span>{{ getKitItemsCount(kit) }} {{ getKitItemsCount(kit) === 1 ? 'ITEM' : 'ITEMS' }}</span>
+                <div class="loadout-card-content">
+                  <div class="loadout-card-body">
+                    <div class="loadout-card-top font-mono">
+                      <span class="loadout-card-season">{{ kit.season }}</span>
+                      <span v-if="kit.tempRange" class="loadout-card-temp">{{ kit.tempRange }}</span>
+                    </div>
+                    <div class="loadout-card-title font-serif">{{ kit.title }}</div>
+                    <p v-if="kit.subtitle" class="loadout-card-subtitle font-serif">
+                      {{ kit.subtitle }}
+                    </p>
                   </div>
-                  <span class="loadout-card-inspect">
-                    <span>INSPECT</span>
-                    <span class="material-symbols-outlined text-[13px]" aria-hidden="true">arrow_forward</span>
-                  </span>
+                  <div class="loadout-card-footer font-mono">
+                    <div class="loadout-card-meta">
+                      <strong>{{ kit.baseWeightKg.toFixed(2) }} KG</strong>
+                      <span>•</span>
+                      <span>{{ getKitItemsCount(kit) }} {{ getKitItemsCount(kit) === 1 ? 'ITEM' : 'ITEMS' }}</span>
+                    </div>
+                    <span class="loadout-card-inspect">
+                      <span>INSPECT</span>
+                      <span class="material-symbols-outlined text-[13px]" aria-hidden="true">arrow_forward</span>
+                    </span>
+                  </div>
                 </div>
               </NuxtLink>
             </div>
@@ -2631,16 +2642,44 @@ function getKitItemsCount(kit: LoadoutKit): number {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  justify-content: space-between;
-  gap: 12px;
   text-align: left;
   text-decoration: none;
-  padding: 14px 16px;
+  padding: 0;
+  overflow: hidden;
   border-radius: 6px;
   border: 1.5px solid rgba(27, 46, 36, 0.18);
   background-color: #f8f4ec;
   cursor: pointer;
   transition: all 0.16s ease;
+}
+
+.loadout-card-media {
+  width: 100%;
+  height: 112px;
+  background-color: #13221a;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(27, 46, 36, 0.14);
+}
+
+.loadout-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.25s ease;
+}
+
+.loadout-browser-card:hover .loadout-card-img {
+  transform: scale(1.03);
+}
+
+.loadout-card-content {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px 14px;
 }
 
 .loadout-browser-card:hover {

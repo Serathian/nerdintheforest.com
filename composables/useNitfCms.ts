@@ -774,6 +774,15 @@ export function transformCmsLoadout(
     return String(d)
   })
 
+  const rawGallery = Array.isArray(doc.gallery)
+    ? doc.gallery
+        .filter((g: any) => g && g.image)
+        .map((g: any) => ({
+          image: g.image,
+          ...(g.caption ? { caption: g.caption } : {})
+        }))
+    : undefined
+
   const slugStr = doc.slug || String(doc.id)
   return {
     id: slugStr,
@@ -782,6 +791,8 @@ export function transformCmsLoadout(
     season: (doc.season || 'autumn') as LoadoutSeason,
     tempRange: doc.temp_range || doc.tempRange || '0°C',
     description: doc.description || '',
+    heroImage: doc.hero_image ?? doc.heroImage ?? undefined,
+    ...(rawGallery && rawGallery.length > 0 ? { gallery: rawGallery } : {}),
     items: entries,
     gearSets: gearSetEntries,
     dispatches: dispatchesList

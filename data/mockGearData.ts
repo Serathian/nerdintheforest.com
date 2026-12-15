@@ -485,6 +485,8 @@ export interface LoadoutKit {
   subtitle: string
   tempRange: string
   terrain?: string
+  heroImage?: string
+  gallery?: Array<{ url: string; caption?: string }>
   baseWeightKg: number
   totalItemsCount?: number
   categories: LoadoutCategory[]
@@ -492,15 +494,46 @@ export interface LoadoutKit {
 }
 
 export const CATEGORY_NAMES: Record<GearCategory, string> = {
-  shelter: 'SHELTER',
+  pack: 'PACK',
   sleep: 'SLEEP',
+  shelter: 'SHELTER',
   cook: 'COOK',
   water: 'WATER',
-  pack: 'PACK',
   apparel: 'APPAREL',
   navigation_tools: 'NAVIGATION & TOOLS',
   electronics: 'ELECTRONICS',
   hygiene_repair: 'FIELD REPAIR & HYGIENE'
+}
+
+export const LOADOUT_CATEGORY_ORDER: readonly string[] = [
+  'PACK',
+  'SLEEP',
+  'SHELTER',
+  'COOK',
+  'WATER',
+  'APPAREL',
+  'NAVIGATION & TOOLS',
+  'ELECTRONICS',
+  'FIELD REPAIR & HYGIENE'
+]
+
+/**
+ * Sorts loadout/locker categories into logical packing order:
+ * Pack -> Sleep -> Shelter -> Cook -> Water -> Apparel -> Navigation & Tools -> Electronics -> Field Repair & Hygiene.
+ * Any unrecognized categories are placed at the end alphabetically.
+ */
+export function sortLoadoutCategories(categories: LoadoutCategory[] = []): LoadoutCategory[] {
+  return [...categories].sort((a, b) => {
+    const aName = (a.name || '').trim().toUpperCase()
+    const bName = (b.name || '').trim().toUpperCase()
+    const aIdx = LOADOUT_CATEGORY_ORDER.indexOf(aName)
+    const bIdx = LOADOUT_CATEGORY_ORDER.indexOf(bName)
+
+    if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx
+    if (aIdx !== -1) return -1
+    if (bIdx !== -1) return 1
+    return aName.localeCompare(bName)
+  })
 }
 
 function pickGearLinkFields(item: ModelGearItem) {
@@ -901,7 +934,9 @@ export function convertGearItemsToCategories(
     })
   })
 
-  return Array.from(catMap.entries()).map(([name, catItems]) => ({ name, items: catItems }))
+  return sortLoadoutCategories(
+    Array.from(catMap.entries()).map(([name, catItems]) => ({ name, items: catItems }))
+  )
 }
 
 export function convertLoadoutToKit(
@@ -1191,6 +1226,9 @@ export function convertLoadoutToKit(
     }
   })
 
+  const heroImage = normalizeCmsMediaUrl(loadout.heroImage)
+  const gallery = resolveGearGallery({ gallery: loadout.gallery } as ModelGearItem)
+
   return {
     id: loadoutSlug,
     slug: loadoutSlug,
@@ -1200,9 +1238,13 @@ export function convertLoadoutToKit(
     subtitle: loadout.description || '',
     tempRange: loadout.tempRange,
     terrain: loadout.description || 'Nordic Wilderness',
+    ...(heroImage ? { heroImage } : {}),
+    ...(gallery ? { gallery } : {}),
     baseWeightKg: Number(stats.baseWeightKg),
     totalItemsCount: stats.itemCount,
-    categories: Array.from(catMap.entries()).map(([name, items]) => ({ name, items })),
+    categories: sortLoadoutCategories(
+      Array.from(catMap.entries()).map(([name, items]) => ({ name, items }))
+    ),
     dispatches: Array.from(dispatchesMap.values())
   }
 }
