@@ -72,9 +72,9 @@ function handleSearch(query: string) {
       <!-- Quick Filter Chips -->
       <div class="tray-quick-filters">
         <BeaconChip label="ALL TRAILS" active />
-        <BeaconChip label="SUMMITS" />
-        <BeaconChip label="SHELTERS" />
-        <BeaconChip label="WATERFALLS" />
+        <BeaconChip label="LEAN-TO" />
+        <BeaconChip label="LAPPISH HUT" />
+        <BeaconChip label="WILD CAMP" />
       </div>
     </div>
 

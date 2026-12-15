@@ -90,7 +90,7 @@ watch(
             <span class="global-pass-divider" aria-hidden="true" />
             <span
               class="global-pass-quiet-count"
-              title="Pins ringed in burnished brass with a checkmark mark quiet Field Pass locations"
+              title="Pins and clusters ringed in burnished brass with a checkmark mark quiet Field Pass locations"
             >
               {{ mapQuietPinsCount }} QUIET {{ mapQuietPinsCount === 1 ? 'PIN' : 'PINS' }}
             </span>

@@ -11,6 +11,7 @@ import {
   convertGearSetsToCategoryItems,
   convertLoadoutToKit,
   getMatchingLoadoutsForItem,
+  sortLoadoutCategories,
   type GearItem,
   type GearSet,
   type GearReview,
@@ -528,7 +529,7 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
       [summerLoadout, winterLoadout],
       [hammockSet]
     )
-    expect(lockerCats.map(c => c.name)).toEqual(['SHELTER', 'SLEEP'])
+    expect(lockerCats.map(c => c.name)).toEqual(['SLEEP', 'SHELTER'])
 
     // getMatchingLoadoutsForItem scopes to matching seasonal loadouts only
     expect(getMatchingLoadoutsForItem(foamPad, [summerLoadout, winterLoadout], [hammockSet]).map(l => l.slug)).toEqual(['summer-hang'])
@@ -624,6 +625,84 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
     expect(kitSet.members?.[0].image).toBe('/api/cms/nitf_media/file/toaks-pot.jpg')
     expect(kitTent.image).toBe('https://cdn.example.com/akto.jpg')
     expect(kitTent.specNote).toBe('Kerlon 1200')
+  })
+
+  it('orders loadout and locker categories logically: Pack -> Sleep -> Shelter -> Cook -> etc.', () => {
+    const mkItem = (id: string, category: GearItem['category']): GearItem => ({
+      id,
+      slug: id,
+      name: id,
+      brand: 'Nordic',
+      category,
+      weightGrams: 100
+    })
+
+    const scrambledItems: GearItem[] = [
+      mkItem('repair', 'hygiene_repair'),
+      mkItem('elec', 'electronics'),
+      mkItem('nav', 'navigation_tools'),
+      mkItem('apparel', 'apparel'),
+      mkItem('water', 'water'),
+      mkItem('cook', 'cook'),
+      mkItem('shelter', 'shelter'),
+      mkItem('sleep', 'sleep'),
+      mkItem('pack', 'pack')
+    ]
+
+    const expectedOrder = [
+      'PACK',
+      'SLEEP',
+      'SHELTER',
+      'COOK',
+      'WATER',
+      'APPAREL',
+      'NAVIGATION & TOOLS',
+      'ELECTRONICS',
+      'FIELD REPAIR & HYGIENE'
+    ]
+
+    const lockerCats = convertGearItemsToCategories(scrambledItems)
+    expect(lockerCats.map(c => c.name)).toEqual(expectedOrder)
+
+    const kit = convertLoadoutToKit({
+      id: 'order-loadout',
+      slug: 'order-loadout',
+      title: 'Order Loadout',
+      season: 'autumn',
+      tempRange: '0°C',
+      items: scrambledItems.map(item => ({ item, status: 'packed' }))
+    })
+    expect(kit.categories.map(c => c.name)).toEqual(expectedOrder)
+
+    const withUnknown = sortLoadoutCategories([
+      { name: 'ZEBRA', items: [] },
+      { name: 'COOK', items: [] },
+      { name: 'MISC', items: [] },
+      { name: 'PACK', items: [] }
+    ])
+    expect(withUnknown.map(c => c.name)).toEqual(['PACK', 'COOK', 'MISC', 'ZEBRA'])
+  })
+
+  it('propagates normalized heroImage and gallery onto LoadoutKit', () => {
+    const kit = convertLoadoutToKit({
+      id: 'gallery-loadout',
+      slug: 'gallery-loadout',
+      title: 'Gallery Loadout',
+      season: 'autumn',
+      tempRange: '0°C',
+      heroImage: '/api/nitf_media/file/hero.jpg',
+      gallery: [
+        { image: '/api/nitf_media/file/camp-1.jpg', caption: 'Camp setup' },
+        { image: 'https://cdn.example.com/stove.jpg' }
+      ],
+      items: []
+    })
+
+    expect(kit.heroImage).toBe('/api/cms/nitf_media/file/hero.jpg')
+    expect(kit.gallery).toEqual([
+      { url: '/api/cms/nitf_media/file/camp-1.jpg', caption: 'Camp setup' },
+      { url: 'https://cdn.example.com/stove.jpg' }
+    ])
   })
 })
 

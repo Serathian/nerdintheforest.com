@@ -69,12 +69,16 @@ describe('utils/formatters Specification', () => {
 
   it('resolves amenity metadata labels and icons', () => {
     const shelter = getAmenityMeta('timber_shelter')
-    expect(shelter.label).toBe('Timber Shelter')
+    expect(shelter.label).toBe('Wood Shed')
     expect(shelter.icon).toBe('cabin')
 
     const hearth = getAmenityMeta('stone_hearth')
-    expect(hearth.label).toBe('Stone Hearth')
-    expect(hearth.icon).toBe('outdoor_grill')
+    expect(hearth.label).toBe('Fire Pit')
+    expect(hearth.icon).toBe('local_fire_department')
+
+    const picnicTable = getAmenityMeta('picnic_table')
+    expect(picnicTable.label).toBe('Picnic Table')
+    expect(picnicTable.icon).toBe('deck')
   })
 
   it('supports multi-location dispatches registering visits to all linked locations', () => {

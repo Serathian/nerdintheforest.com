@@ -133,12 +133,12 @@ describe('useNitfCms Composable & Data Transformers', () => {
       id: 12,
       name: 'Kaitajärvi Kota',
       slug: 'kaitajarvi-kota',
-      category: 'shelter',
+      category: 'lappish_hut',
       latitude: 61.852,
       longitude: 24.125,
       elevation: 180,
       summary: 'Timber kota on the eastern shore of Kaitajärvi lake.',
-      amenities: ['timber_shelter', 'stone_hearth', 'dry_wood'],
+      amenities: ['timber_shelter', 'stone_hearth', 'outhouse'],
       area: {
         id: 6,
         name: 'Pirkanmaa',
@@ -158,9 +158,9 @@ describe('useNitfCms Composable & Data Transformers', () => {
 
     const loc = transformCmsLocation(rawLocationDoc)
     expect(loc.id).toBe('kaitajarvi-kota')
-    expect(loc.category).toBe('shelter')
+    expect(loc.category).toBe('lappish_hut')
     expect(loc.latitude).toBe(61.852)
-    expect(loc.amenities).toEqual(['timber_shelter', 'stone_hearth', 'dry_wood'])
+    expect(loc.amenities).toEqual(['timber_shelter', 'stone_hearth', 'outhouse'])
     expect(loc.trailhead).toBeDefined()
     expect(typeof loc.trailhead).toBe('object')
     if (typeof loc.trailhead === 'object') {
@@ -170,12 +170,12 @@ describe('useNitfCms Composable & Data Transformers', () => {
 
     const fieldNote = transformLocationToFieldNote(loc, 'Pirkanmaa', 0, [])
     expect(fieldNote.title).toBe('Kaitajärvi Kota')
-    expect(fieldNote.category).toBe('SHELTER')
+    expect(fieldNote.category).toBe('LAPPISH_HUT')
     expect(fieldNote.area).toBe('Pirkanmaa')
     expect(fieldNote.trailhead?.name).toBe('Kaitajärvi Trailhead')
     expect(fieldNote.visitedCount).toBe(0)
     expect(fieldNote.amenities.some(a => a.icon === 'cabin')).toBe(true)
-    expect(fieldNote.amenities.some(a => a.icon === 'outdoor_grill')).toBe(true)
+    expect(fieldNote.amenities.some(a => a.icon === 'local_fire_department')).toBe(true)
   })
 
   it('transforms CMS gear sets and loadouts safely skipping null or unresolved set refs', async () => {

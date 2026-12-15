@@ -107,6 +107,8 @@ export interface LoadoutKit {
   subtitle: string
   tempRange: string
   terrain?: string
+  heroImage?: string
+  gallery?: Array<{ url: string; caption?: string }>
   baseWeightKg: number
   totalItemsCount?: number
   categories: LoadoutCategory[]

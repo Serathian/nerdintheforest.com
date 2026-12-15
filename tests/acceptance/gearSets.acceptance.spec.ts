@@ -297,9 +297,9 @@ describe('Acceptance: Gear Sets End-to-End CMS-to-UI Pipeline', () => {
 
     // Filtering by 'PACKED' finds Autumn Taiga Solo items (Tent + Pot/Burner/Stand) and excludes unpacked items/kits
     const packedFiltered = filterLockerCategories(gearCategories.value, 'PACKED', '')
-    expect(packedFiltered.map(c => c.name)).toEqual(['COOK', 'SHELTER'])
-    expect(packedFiltered[0].items.map(i => i.id)).toEqual(['101', '102', '103'])
-    expect(packedFiltered[1].items[0].id).toBe('104')
+    expect(packedFiltered.map(c => c.name)).toEqual(['SHELTER', 'COOK'])
+    expect(packedFiltered[0].items[0].id).toBe('104')
+    expect(packedFiltered[1].items.map(i => i.id)).toEqual(['101', '102', '103'])
 
     const packedKitsFiltered = filterLockerCategories(kitsSection, 'PACKED', '')
     expect(packedKitsFiltered[0].items.map(i => i.id)).toEqual(['set-101'])

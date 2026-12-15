@@ -8,10 +8,13 @@ import {
   getMatchingLoadoutsForItem,
   getMatchingReviewsForItem,
   type GearInsight,
-  type GearItemSetRef
+  type GearItemSetRef,
+  type LoadoutKit
 } from '~/utils/gearKitTransformers'
+import LoadoutDetailView from '~/components/gear/LoadoutDetailView.vue'
 import {
   getGearItemSubtitle,
+  getLoadoutPath,
   getTripsForGearItem,
   resolveAllGearBuyLinks
 } from '~/utils/gearLedger'
@@ -25,7 +28,9 @@ const {
   gearItems,
   gearSets,
   gearReviews,
+  gearInsights,
   loadouts,
+  loadoutKits,
   dispatches,
   fetchGear
 } = useNitfCms()
@@ -58,6 +63,30 @@ watch(resolvedItem, (val) => {
 const currentItem = computed<GearItem | null>(() => {
   if (!slug.value) return lastResolvedItem.value
   return resolvedItem.value
+})
+
+const resolvedLoadout = computed<LoadoutKit | null>(() => {
+  if (resolvedItem.value) return null
+  const key = slug.value
+  if (!key) return null
+  return (
+    loadoutKits.value.find(
+      kit => (kit.slug && kit.slug === key) || String(kit.id) === key
+    ) || null
+  )
+})
+
+const lastResolvedLoadout = ref<LoadoutKit | null>(resolvedLoadout.value)
+watch(resolvedLoadout, (val) => {
+  if (val) {
+    lastResolvedLoadout.value = val
+  }
+}, { immediate: true })
+
+const currentLoadout = computed<LoadoutKit | null>(() => {
+  if (currentItem.value) return null
+  if (!slug.value) return lastResolvedLoadout.value
+  return resolvedLoadout.value
 })
 
 const itemSubtitle = computed(() => {
@@ -145,20 +174,34 @@ function formatTripDate(raw?: string): string {
 
 useHead(() => {
   const item = currentItem.value
-  if (!item) {
+  if (item) {
+    const fullName = `${item.brand} ${item.name}`.trim()
     return {
-      title: 'Gear Item Not Found — Gear Ledger | Nerd in the Forest'
+      title: `${fullName} — Gear Ledger | Nerd in the Forest`,
+      meta: [
+        {
+          name: 'description',
+          content: item.notes || item.specNote || `${fullName} (${formatWeight(item.weightGrams)}) field specifications, trips, and kit history.`
+        }
+      ]
     }
   }
-  const fullName = `${item.brand} ${item.name}`.trim()
+
+  const kit = currentLoadout.value
+  if (kit) {
+    return {
+      title: `${kit.title} — Field Loadout | Nerd in the Forest`,
+      meta: [
+        {
+          name: 'description',
+          content: kit.subtitle || `${kit.season} backcountry packing manifest (${kit.baseWeightKg.toFixed(2)} kg base weight).`
+        }
+      ]
+    }
+  }
+
   return {
-    title: `${fullName} — Gear Ledger | Nerd in the Forest`,
-    meta: [
-      {
-        name: 'description',
-        content: item.notes || item.specNote || `${fullName} (${formatWeight(item.weightGrams)}) field specifications, trips, and kit history.`
-      }
-    ]
+    title: 'Gear Entry Not Found — Gear Ledger | Nerd in the Forest'
   }
 })
 </script>
@@ -166,22 +209,24 @@ useHead(() => {
 <template>
   <div class="gear-product-page">
     <div class="gear-product-container">
-      <nav class="product-breadcrumb font-mono" aria-label="Breadcrumb">
-        <NuxtLink to="/gear?tab=gear" class="back-link">
-          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_back</span>
-          <span>BACK TO GEAR LEDGER</span>
-        </NuxtLink>
-      </nav>
+      <!-- Dedicated Field Loadout View -->
+      <main v-if="currentLoadout">
+        <LoadoutDetailView
+          :loadout="currentLoadout"
+          :gear-insights="gearInsights"
+          @open-insight="openInsight"
+        />
+      </main>
 
       <!-- Not Found State -->
-      <main v-if="!currentItem" class="product-empty-card font-mono">
+      <main v-else-if="!currentItem" class="product-empty-card font-mono">
         <span class="material-symbols-outlined empty-icon" aria-hidden="true">inventory_2</span>
-        <h1 class="empty-title font-serif">Gear Item Not Found</h1>
+        <h1 class="empty-title font-serif">Gear Entry Not Found</h1>
         <p class="empty-copy font-serif">
-          This piece of equipment is not in the active catalog or has been retired.
+          This piece of equipment or field loadout is not in the active catalog or has been retired.
         </p>
         <NuxtLink to="/gear?tab=gear" class="empty-cta font-mono">
-          RETURN TO EQUIPMENT LOCKER
+          RETURN TO GEAR LEDGER
         </NuxtLink>
       </main>
 
@@ -399,7 +444,7 @@ useHead(() => {
             <NuxtLink
               v-for="ld in itemLoadouts"
               :key="ld.id"
-              :to="`/gear?tab=gear&loadout=${encodeURIComponent(ld.slug || ld.id)}`"
+              :to="getLoadoutPath(ld)"
               class="kit-link-chip font-mono"
             >
               <span class="kit-season">{{ ld.season }}</span>
@@ -429,7 +474,7 @@ useHead(() => {
 .gear-product-page {
   min-height: 100vh;
   min-height: 100dvh;
-  padding-top: 84px;
+  padding-top: 66px;
   padding-bottom: 96px;
   background-color: var(--color-surface, #f4ecda);
   color: var(--color-on-surface, #1d1c14);
@@ -438,27 +483,7 @@ useHead(() => {
 .gear-product-container {
   max-width: 680px;
   margin: 0 auto;
-  padding: 16px;
-}
-
-.product-breadcrumb {
-  margin-bottom: 14px;
-}
-
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: #1b2e24;
-  text-decoration: none;
-  padding: 6px 0;
-}
-
-.back-link:hover {
-  color: #d9531e;
+  padding: 8px 16px 16px;
 }
 
 .product-empty-card {

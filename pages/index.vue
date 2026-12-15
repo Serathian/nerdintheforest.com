@@ -44,6 +44,8 @@ const filters = ref<FilterState>({
   visitStatus: 'ALL',
   maxDistanceKm: 0,
   amenities: [],
+  tentSpotsOnly: false,
+  hammockApprovedOnly: false,
   quietOnly: false
 })
 
@@ -670,6 +672,8 @@ const activeFilterCount = computed(() => {
   if (filters.value.visitStatus !== 'ALL') count++
   if (filters.value.maxDistanceKm > 0) count++
   if (filters.value.amenities.length > 0) count += filters.value.amenities.length
+  if (filters.value.tentSpotsOnly) count++
+  if (filters.value.hammockApprovedOnly) count++
   if (filters.value.quietOnly) count++
   return count
 })
@@ -684,6 +688,8 @@ const filteredFieldNotes = computed(() => {
     visitStatus: filters.value.visitStatus,
     maxDistanceKm: filters.value.maxDistanceKm,
     amenities: filters.value.amenities,
+    tentSpotsOnly: filters.value.tentSpotsOnly,
+    hammockApprovedOnly: filters.value.hammockApprovedOnly,
     quietOnly: filters.value.quietOnly,
     hasFieldPass: hasFieldPass.value
   })
@@ -709,6 +715,7 @@ const visibleLockedLocationTeasers = computed(() => {
   if (filters.value.visitStatus !== 'ALL') return []
   if (filters.value.maxDistanceKm > 0) return []
   if (filters.value.amenities.length > 0) return []
+  if (filters.value.tentSpotsOnly || filters.value.hammockApprovedOnly) return []
   if (filters.value.area !== 'ALL') {
     const target = filters.value.area.toLowerCase()
     return lockedLocationTeasers.value.filter(
@@ -891,6 +898,8 @@ function handleResetFilters() {
     visitStatus: 'ALL',
     maxDistanceKm: 0,
     amenities: [],
+    tentSpotsOnly: false,
+    hammockApprovedOnly: false,
     quietOnly: false
   }
   activeCategory.value = 'ALL'

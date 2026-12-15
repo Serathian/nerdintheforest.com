@@ -452,24 +452,33 @@ describe('Gear Page Accordion UI Contracts (pages/gear/index.vue & pages/gear/[s
     resolve(__dirname, '../../pages/gear/[slug].vue'),
     'utf-8'
   )
+  const loadoutDetailVueSource = readFileSync(
+    resolve(__dirname, '../../components/gear/LoadoutDetailView.vue'),
+    'utf-8'
+  )
 
   it('uses native accessible accordion triggers without nested buttons and renders compact rows with icon badges', () => {
     expect(gearVueSource).toContain('class="gear-row-trigger"')
     expect(gearVueSource).toContain(':aria-expanded="isItemLoadoutsExpanded')
     expect(gearVueSource).toContain(':aria-controls="`locker-drawer-${item.id}`"')
     expect(gearVueSource).toContain('role="region"')
-    expect(gearVueSource).toContain('class="set-members-list"')
-    expect(gearVueSource).toContain('class="set-member-row"')
+    expect(loadoutDetailVueSource).toContain('class="set-members-list"')
+    expect(loadoutDetailVueSource).toContain('class="set-member-row"')
     expect(gearVueSource).not.toContain('VIEW IN EQUIPMENT LOCKER')
 
-    const triggerBlocks = gearVueSource
-      .split('<button')
-      .slice(1)
-      .map(chunk => `<button${chunk}`)
-      .filter(chunk => chunk.slice(0, chunk.indexOf('>')).includes('class="gear-row-trigger"'))
-      .map(chunk => chunk.slice(0, chunk.indexOf('</button>') + '</button>'.length))
+    const extractTriggerBlocks = (src: string) =>
+      src
+        .split('<button')
+        .slice(1)
+        .map(chunk => `<button${chunk}`)
+        .filter(chunk => chunk.slice(0, chunk.indexOf('>')).includes('class="gear-row-trigger"'))
+        .map(chunk => chunk.slice(0, chunk.indexOf('</button>') + '</button>'.length))
 
-    expect(triggerBlocks).toHaveLength(3)
+    const gearTriggers = extractTriggerBlocks(gearVueSource)
+    const loadoutTriggers = extractTriggerBlocks(loadoutDetailVueSource)
+    expect(gearTriggers).toHaveLength(2)
+    expect(loadoutTriggers).toHaveLength(1)
+    const triggerBlocks = [...gearTriggers, ...loadoutTriggers]
     for (const block of triggerBlocks) {
       expect(block).not.toContain('item-expanded-drawer')
       expect(block).not.toContain('item.spec')
@@ -479,7 +488,7 @@ describe('Gear Page Accordion UI Contracts (pages/gear/index.vue & pages/gear/[s
     }
     expect(gearVueSource).toContain('row-icon-badge reviewed')
     expect(gearVueSource).toContain('getGearItemSubtitle(item)')
-    expect(gearVueSource).toContain('getCompactSetSubtitle(item)')
+    expect(loadoutDetailVueSource).toContain('getCompactSetSubtitle(item)')
     expect(gearVueSource).toContain('gear-kits-section')
     expect(gearVueSource).toContain('id="locker-gear-kits-panel"')
 
@@ -502,7 +511,7 @@ describe('Gear Page Accordion UI Contracts (pages/gear/index.vue & pages/gear/[s
 
   it('guards set-level review triggers and keeps MY GEAR badge equal to gearItems.length', () => {
     expect(gearVueSource).toContain('if (!item || item.isSet) return []')
-    expect(gearVueSource).toContain('v-if="!item.isSet && getInsightsForItem(item).length > 0"')
+    expect(loadoutDetailVueSource).toContain('v-if="!item.isSet && getInsightsForItem(item).length > 0"')
     expect(gearVueSource).toContain('<span class="tab-badge">{{ gearItems.length }}</span>')
     expect(gearVueSource).toContain('<span class="submode-count">{{ gearItems.length }}</span>')
     expect(gearVueSource).toContain('class="gear-badge-legend font-mono"')
@@ -525,6 +534,12 @@ describe('Gear Page Accordion UI Contracts (pages/gear/index.vue & pages/gear/[s
     expect(gearVueSource).toContain('id="locker-filter-panel"')
     expect(gearVueSource).not.toContain('lockerCategoryFilters')
     expect(gearVueSource).toContain('expandedItemLoadouts.value[targetId] = true')
+    expect(gearVueSource).toContain('class="loadout-listing-grid"')
+    expect(gearVueSource).toContain('getLoadoutPath(kit)')
+    expect(gearVueSource).toContain('switchGearSubMode')
+    expect(loadoutDetailVueSource).toContain('class="loadout-detail-view"')
+    expect(loadoutDetailVueSource).toContain('class="back-to-loadouts-btn"')
+    expect(gearProductVueSource).toContain('LoadoutDetailView')
     expect(gearProductVueSource).toContain('lastResolvedItem')
   })
 })

@@ -2,7 +2,13 @@
 import { ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { MARKER_IMAGE_PREFIX, createMarkerImage, parseMarkerImageId } from '~/utils/mapMarkers'
+import {
+  CLUSTER_QUIET_BADGE_IMAGE_ID,
+  MARKER_IMAGE_PREFIX,
+  createClusterQuietBadgeImage,
+  createMarkerImage,
+  parseMarkerImageId
+} from '~/utils/mapMarkers'
 import { formatDistance, haversineKm } from '~/utils/geo'
 import { buildInspectedRouteLineGeoJSON } from '~/utils/dispatchInspection'
 
@@ -110,6 +116,15 @@ function buildUserLocationGeoJSON(loc?: [number, number] | null) {
   }
 }
 
+function clusterStrokeColorExpression(isSatellite: boolean): any {
+  return [
+    'case',
+    ['==', ['get', 'hasQuietLocation'], true],
+    '#d4a338',
+    isSatellite ? '#ffffff' : '#fef9ed'
+  ]
+}
+
 function buildWaypointsGeoJSON(waypoints: Waypoint[], selectedId?: string, inspectedRoute?: InspectedRoute | null) {
   const hasRoute = !!inspectedRoute && inspectedRoute.waypoints.length > 0
   const routeWaypointMap = new Map<string, number>()
@@ -128,7 +143,7 @@ function buildWaypointsGeoJSON(waypoints: Waypoint[], selectedId?: string, inspe
         properties: {
           id: wp.id,
           title: wp.title,
-          type: (wp.type || 'shelter').toLowerCase(),
+          type: (wp.type || 'lean_to').toLowerCase(),
           areaId: wp.areaId,
           area: wp.area,
           region: wp.region || wp.area,
@@ -384,7 +399,9 @@ onMounted(() => {
           clusterMaxZoom: 12,
           clusterRadius: 50,
           clusterProperties: {
-            hasSelected: ['any', ['==', ['get', 'isSelected'], true]]
+            hasSelected: ['any', ['==', ['get', 'isSelected'], true]],
+            hasQuietLocation: ['any', ['==', ['get', 'isFieldPass'], true]],
+            quietCount: ['+', ['case', ['==', ['get', 'isFieldPass'], true], 1, 0]]
           }
         },
         'nitf-user-location': {
@@ -520,18 +537,27 @@ onMounted(() => {
             'icon-image': ['concat', MARKER_IMAGE_PREFIX, ['get', 'type']],
             'icon-anchor': 'center',
             'icon-allow-overlap': true,
-            'icon-ignore-placement': true,
-            'text-field': ['get', 'name'],
-            'text-font': ['Noto Sans Regular'],
-            'text-size': 10,
-            'text-offset': [0, 1.4],
-            'text-anchor': 'top',
-            'text-allow-overlap': true
+            'icon-ignore-placement': true
+          }
+        },
+        // 4a-halo. MAP LAYER: Luminous burnished-brass aura for clusters containing quiet Field Pass locations
+        {
+          id: 'nitf-cluster-quiet-halo',
+          type: 'circle',
+          source: 'nitf-waypoints',
+          filter: ['all', ['has', 'point_count'], ['==', ['get', 'hasQuietLocation'], true]],
+          layout: {
+            visibility: (props.inspectedRoute && props.inspectedRoute.waypoints.length > 0) ? 'none' : 'visible'
           },
           paint: {
-            'text-color': props.activeLayer === 'satellite' ? '#ffffff' : '#1f4f8f',
-            'text-halo-color': props.activeLayer === 'satellite' ? '#061910' : '#fef9ed',
-            'text-halo-width': 2
+            'circle-color': 'rgba(212, 163, 56, 0.36)',
+            'circle-radius': [
+              'step',
+              ['get', 'point_count'],
+              22,
+              5, 25,
+              10, 29
+            ]
           }
         },
         // 4a. MAP LAYER: Waypoint Clusters (Tactile Nordic badges when zoomed out)
@@ -557,8 +583,13 @@ onMounted(() => {
               5, 19,
               10, 23
             ],
-            'circle-stroke-width': 2.5,
-            'circle-stroke-color': props.activeLayer === 'satellite' ? '#ffffff' : '#fef9ed',
+            'circle-stroke-width': [
+              'case',
+              ['==', ['get', 'hasQuietLocation'], true],
+              3,
+              2.5
+            ],
+            'circle-stroke-color': clusterStrokeColorExpression(props.activeLayer === 'satellite'),
             'circle-opacity': 0.95
           }
         },
@@ -578,6 +609,26 @@ onMounted(() => {
           },
           paint: {
             'text-color': '#ffffff'
+          }
+        },
+        // 4b-badge. MAP LAYER: Burnished-brass checkmark crest on clusters containing quiet Field Pass locations
+        {
+          id: 'nitf-cluster-quiet-badge',
+          type: 'symbol',
+          source: 'nitf-waypoints',
+          filter: ['all', ['has', 'point_count'], ['==', ['get', 'hasQuietLocation'], true]],
+          layout: {
+            visibility: (props.inspectedRoute && props.inspectedRoute.waypoints.length > 0) ? 'none' : 'visible',
+            'icon-image': CLUSTER_QUIET_BADGE_IMAGE_ID,
+            'icon-offset': [
+              'step',
+              ['get', 'point_count'],
+              ['literal', [12, -12]],
+              5, ['literal', [14, -14]],
+              10, ['literal', [17, -17]]
+            ],
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true
           }
         },
         // 4c. MAP LAYER: Category-stylized waypoint pins (unclustered individual points)
@@ -776,9 +827,15 @@ onMounted(() => {
 
   // Rasterise category pin images on demand (covers every waypoint type, incl. unknown ones)
   map.on('styleimagemissing', (e) => {
-    const parsed = parseMarkerImageId(e.id)
-    if (!map || !parsed || map.hasImage(e.id)) return
+    if (!map || map.hasImage(e.id)) return
     const pixelRatio = Math.max(2, Math.ceil(window.devicePixelRatio || 1))
+    if (e.id === CLUSTER_QUIET_BADGE_IMAGE_ID) {
+      const badge = createClusterQuietBadgeImage(pixelRatio)
+      if (badge) map.addImage(e.id, badge, { pixelRatio })
+      return
+    }
+    const parsed = parseMarkerImageId(e.id)
+    if (!parsed) return
     const image = createMarkerImage(parsed.type, parsed.selected, pixelRatio, parsed.isFieldPass)
     if (image) map.addImage(e.id, image, { pixelRatio })
   })
@@ -843,7 +900,7 @@ onMounted(() => {
     lastClusterClickEvent = e.originalEvent || null
 
     const features = map?.queryRenderedFeatures(e.point, {
-      layers: ['nitf-cluster-circle', 'nitf-cluster-count']
+      layers: ['nitf-cluster-circle', 'nitf-cluster-count', 'nitf-cluster-quiet-badge', 'nitf-cluster-quiet-halo']
     })
     const feature = features?.[0]
     if (!feature || !map) return
@@ -897,6 +954,8 @@ onMounted(() => {
 
   map.on('click', 'nitf-cluster-circle', handleClusterClick)
   map.on('click', 'nitf-cluster-count', handleClusterClick)
+  map.on('click', 'nitf-cluster-quiet-badge', handleClusterClick)
+  map.on('click', 'nitf-cluster-quiet-halo', handleClusterClick)
 
   // Canvas background click
   map.on('click', (e) => {
@@ -908,6 +967,8 @@ onMounted(() => {
         'nitf-trailhead-icon',
         'nitf-cluster-circle',
         'nitf-cluster-count',
+        'nitf-cluster-quiet-badge',
+        'nitf-cluster-quiet-halo',
         'nitf-inspected-route-badge-bg',
         'nitf-inspected-route-badge-text',
         'nitf-inspected-route-line',
@@ -933,6 +994,10 @@ onMounted(() => {
   map.on('mouseleave', 'nitf-cluster-circle', resetPointer)
   map.on('mouseenter', 'nitf-cluster-count', setPointer)
   map.on('mouseleave', 'nitf-cluster-count', resetPointer)
+  map.on('mouseenter', 'nitf-cluster-quiet-badge', setPointer)
+  map.on('mouseleave', 'nitf-cluster-quiet-badge', resetPointer)
+  map.on('mouseenter', 'nitf-cluster-quiet-halo', setPointer)
+  map.on('mouseleave', 'nitf-cluster-quiet-halo', resetPointer)
   map.on('mouseenter', 'nitf-inspected-route-badge-bg', setPointer)
   map.on('mouseleave', 'nitf-inspected-route-badge-bg', resetPointer)
   map.on('mouseenter', 'nitf-inspected-route-badge-text', setPointer)
@@ -1012,11 +1077,17 @@ function updateMapLayersData() {
   if (map.getLayer('nitf-waypoints-icon')) {
     map.setLayoutProperty('nitf-waypoints-icon', 'visibility', waypointVisibility)
   }
+  if (map.getLayer('nitf-cluster-quiet-halo')) {
+    map.setLayoutProperty('nitf-cluster-quiet-halo', 'visibility', waypointVisibility)
+  }
   if (map.getLayer('nitf-cluster-circle')) {
     map.setLayoutProperty('nitf-cluster-circle', 'visibility', waypointVisibility)
   }
   if (map.getLayer('nitf-cluster-count')) {
     map.setLayoutProperty('nitf-cluster-count', 'visibility', waypointVisibility)
+  }
+  if (map.getLayer('nitf-cluster-quiet-badge')) {
+    map.setLayoutProperty('nitf-cluster-quiet-badge', 'visibility', waypointVisibility)
   }
   if (map.getLayer('nitf-waypoints-label')) {
     map.setLayoutProperty('nitf-waypoints-label', 'visibility', waypointVisibility)
@@ -1207,16 +1278,12 @@ watch(() => props.activeLayer, (newLayer) => {
     map.setPaintProperty('nitf-waypoints-selected-label', 'text-color', isSatellite ? '#ffffff' : '#1b2e24')
     map.setPaintProperty('nitf-waypoints-selected-label', 'text-halo-color', isSatellite ? '#061910' : '#fef9ed')
   }
-  if (map.getLayer('nitf-trailhead-icon')) {
-    map.setPaintProperty('nitf-trailhead-icon', 'text-color', isSatellite ? '#ffffff' : '#1f4f8f')
-    map.setPaintProperty('nitf-trailhead-icon', 'text-halo-color', isSatellite ? '#061910' : '#fef9ed')
-  }
   if (map.getLayer('nitf-trailhead-link-label')) {
     map.setPaintProperty('nitf-trailhead-link-label', 'text-color', isSatellite ? '#ffffff' : '#0c1811')
     map.setPaintProperty('nitf-trailhead-link-label', 'text-halo-color', isSatellite ? '#0c1811' : '#ffffff')
   }
   if (map.getLayer('nitf-cluster-circle')) {
-    map.setPaintProperty('nitf-cluster-circle', 'circle-stroke-color', isSatellite ? '#ffffff' : '#fef9ed')
+    map.setPaintProperty('nitf-cluster-circle', 'circle-stroke-color', clusterStrokeColorExpression(isSatellite))
   }
 })
 

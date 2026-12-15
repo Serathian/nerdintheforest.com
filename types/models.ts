@@ -51,22 +51,27 @@ export interface Area {
 export type LocationAccessTier = 'public' | 'field_pass'
 
 export type LocationCategory =
-  | 'shelter'
-  | 'hearth'
-  | 'springhead'
-  | 'summit'
-  | 'viewpoint'
+  | 'lean_to'
+  | 'double_lean_to'
+  | 'enclosed_lean_to'
+  | 'lappish_hut'
+  | 'cooking_shelter'
+  | 'camp_site'
+  | 'fire_pit'
+  | 'wild_camp'
   | 'trailhead'
 
 export type LocationAmenity =
   | 'timber_shelter'
   | 'stone_hearth'
   | 'potable_water'
-  | 'dry_wood'
   | 'lake_view'
   | 'lake_water'
   | 'tent_pitch'
+  | 'large_tent_pitch'
+  | 'outhouse'
   | 'parking'
+  | 'picnic_table'
 
 export interface Location {
   id: string
@@ -278,6 +283,8 @@ export interface Loadout {
   season: LoadoutSeason
   tempRange: string      // e.g. "-2°C to 10°C"
   description?: string   // e.g. "Solo gapahuk bivouac, cold mist, peat wetlands"
+  heroImage?: Media | string
+  gallery?: Array<{ image: Media | string; caption?: string }>
   items: LoadoutItemEntry[]
   gearSets?: LoadoutGearSetEntry[]
   dispatches?: Relation<Dispatch>[]

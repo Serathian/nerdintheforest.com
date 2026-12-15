@@ -51,7 +51,16 @@ export interface MockFieldNote {
   elevationGain?: number
   elevationLoss?: number
   distanceKm: number
-  category: 'SHELTER' | 'HEARTH' | 'SPRINGHEAD' | 'SUMMIT' | 'VIEWPOINT' | 'TRAILHEAD'
+  category:
+    | 'LEAN_TO'
+    | 'DOUBLE_LEAN_TO'
+    | 'ENCLOSED_LEAN_TO'
+    | 'LAPPISH_HUT'
+    | 'COOKING_SHELTER'
+    | 'CAMP_SITE'
+    | 'FIRE_PIT'
+    | 'WILD_CAMP'
+    | 'TRAILHEAD'
   accessTier?: 'public' | 'field_pass'
   isFieldPass?: boolean
   slug: string
@@ -105,7 +114,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-1',
     slug: 'langvatnet-gapahuk',
-    numberTag: '#04 SHELTER',
+    numberTag: '#04 LEAN-TO',
     title: 'Langvatnet Gapahuk',
     areaId: 'nordmarka',
     area: 'Nordmarka',
@@ -117,10 +126,10 @@ export const mockFieldNotes: MockFieldNote[] = [
     heroImage: 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80',
     visitedCount: 2,
     amenities: [
-      { icon: 'cabin', label: 'Timber Shelter' },
-      { icon: 'outdoor_grill', label: 'Stone Hearth' },
+      { icon: 'cabin', label: 'Wood Shed' },
+      { icon: 'local_fire_department', label: 'Fire Pit' },
       { icon: 'water_drop', label: 'Lake Water' },
-      { icon: 'forest', label: 'Dry Wood' },
+      { icon: 'wc', label: 'Outhouse' },
       { icon: 'visibility', label: 'Lake View' }
     ],
     footerFeature: 'Lakeside cove',
@@ -138,7 +147,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     },
     elevation: 501,
     distanceKm: 1.2,
-    category: 'SHELTER',
+    category: 'LEAN_TO',
     content: [
       'The morning mist rose in slow, deliberate wisps across the calm mirror surface of Langvatnet. Arriving at the south-eastern cove just past first light, the scent of damp moss, resinous pine needles, and cold granite was everywhere.',
       'The gapahuk itself is a masterwork of local craftsmanship: double-scribed whole spruce trunks interlocked at the corners with axe-hewn notch joinery. Inside, the floorboards are bone dry, lifted thirty centimeters above the damp forest floor on granite footing stones.',
@@ -174,7 +183,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-2',
     slug: 'korsvatnet-hearth',
-    numberTag: '#15 HEARTH',
+    numberTag: '#15 FIRE PIT',
     title: 'Korsvatnet Hearth',
     areaId: 'nordmarka',
     area: 'Nordmarka',
@@ -193,7 +202,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     longitude: 10.7420,
     elevation: 500,
     distanceKm: 2.4,
-    category: 'HEARTH',
+    category: 'FIRE_PIT',
     content: [
       'The eastern shore of Korsvatnet is dominated by twisted, wind-stunted Scots pines whose roots cling tightly to glacial granite bedrock.',
       'Here sits a circular hearth ring rumored from historical forestry maps. However, until an on-site field survey is completed, exact timber supplies, granite boulder stability, and shoreline access remain unverified.',
@@ -205,7 +214,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-3',
     slug: 'korsbekken-rapids',
-    numberTag: '#02 SPRINGHEAD',
+    numberTag: '#02 WILD CAMP',
     title: 'Korsbekken Rapids',
     areaId: 'nordmarka',
     area: 'Nordmarka',
@@ -228,7 +237,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     longitude: 10.7360,
     elevation: 501,
     distanceKm: 0.8,
-    category: 'SPRINGHEAD',
+    category: 'WILD_CAMP',
     content: [
       'Between the two lakes runs Korsbekken, tumbling through a narrow defile of fern-covered boulders and deep sphagnum moss banks.',
       'The water temperature tested at exactly 4.2°C at midday. Having filtered down through hundreds of meters of peat moss and crushed quartz scree, the water is utterly crystal clear with a mineral sweetness rarely found outside sub-arctic springs.'
@@ -282,7 +291,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-4',
     slug: 'bjorgeseterfjellet-summit',
-    numberTag: '#08 SUMMIT',
+    numberTag: '#08 WILD CAMP',
     title: 'Bjørgeseterfjellet (607m)',
     areaId: 'nordmarka',
     area: 'Nordmarka',
@@ -313,7 +322,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     },
     elevation: 607,
     distanceKm: 3.2,
-    category: 'SUMMIT',
+    category: 'WILD_CAMP',
     content: [
       'The scramble up the southern face of Bjørgeseterfjellet breaks free from the dense spruce canopy at the 540-meter contour line. From that point upward, the landscape transforms abruptly into open sub-alpine heath: stunted mountain birch, heather, and dwarf juniper.',
       'At 607 meters, a prominent stone cairn anchors the high point. Looking northward, both Langvatnet and Korsvatnet appear like shards of dark glass nestled within a boundless sea of green boreal forest.'
@@ -337,7 +346,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-5',
     slug: 'dalasjohogda-summit',
-    numberTag: '#09 SUMMIT',
+    numberTag: '#09 WILD CAMP',
     title: 'Dalasjøhøgda (603m)',
     areaId: 'nordmarka',
     area: 'Nordmarka',
@@ -364,7 +373,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     },
     elevation: 603,
     distanceKm: 4.1,
-    category: 'SUMMIT',
+    category: 'WILD_CAMP',
     content: [
       'A solitary peak with an old iron surveying bolt driven directly into the granite summit ledge according to historical maps. Few hikers venture up this ridge as no marked footpath leads directly to it.',
       'As this summit remains unvisited, provisions and shelter conditions cannot be verified until a direct route reconnaissance is conducted.'
@@ -375,7 +384,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-6',
     slug: 'saeterberget-vista',
-    numberTag: '#11 VIEWPOINT',
+    numberTag: '#11 WILD CAMP',
     title: 'Sæterberget Vista (587m)',
     areaId: 'nordmarka',
     area: 'Nordmarka',
@@ -398,7 +407,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     longitude: 10.7240,
     elevation: 587,
     distanceKm: 4.6,
-    category: 'VIEWPOINT',
+    category: 'WILD_CAMP',
     content: [
       'Sæterberget is best climbed in late evening when the setting sun strikes the west-facing granite cliffs in warm amber hues. The vantage looks straight down the spine of the valley toward Oslofjord on exceptionally clear evenings.'
     ],
@@ -462,7 +471,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     longitude: 10.6860,
     elevation: 516,
     distanceKm: 2.1,
-    category: 'VIEWPOINT',
+    category: 'WILD_CAMP',
     content: [
       'The ridge provides a natural bird-eye view over the old iron and zinc mining valleys below Grua. The pine trees here are gnarled and low, growing sideways against the prevailing autumn gales.'
     ],
@@ -506,8 +515,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     visitedCount: 1,
     amenities: [
       { icon: 'camping', label: 'Tent Pitches' },
-      { icon: 'outdoor_grill', label: 'Stone Hearth' },
-      { icon: 'forest', label: 'Dry Wood' }
+      { icon: 'local_fire_department', label: 'Fire Pit' }
     ],
     footerFeature: 'Summit 510m',
     footerIcon: 'camping',
@@ -524,7 +532,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     },
     elevation: 510,
     distanceKm: 3.8,
-    category: 'SHELTER',
+    category: 'LEAN_TO',
     content: [
       'Tucked away on a bench of lichen and deep reindeer moss, Svaraberget Camp is one of the quietest wild campsites in this sector of the forest. Protected from the north by towering pine timber, with a clear flat ledge for a tarp or bivy shelter.'
     ],
@@ -545,7 +553,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-kikut',
     slug: 'kikut-peak',
-    numberTag: '#12 VIEWPOINT',
+    numberTag: '#12 WILD CAMP',
     title: 'Kikut Peak (604m)',
     areaId: 'nordmarka',
     area: 'Nordmarka',
@@ -567,7 +575,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     longitude: 10.6550,
     elevation: 604,
     distanceKm: 5.2,
-    category: 'VIEWPOINT',
+    category: 'WILD_CAMP',
     content: [
       'Kikut Peak provides one of the most commanding panoramic vistas in all of Nordmarka. Looking north from the granite ledge, Bjørnsjøen stretches out like dark glass between pine-carpeted ridges.',
       'The trail ascends past historic forestry paths, climbing through blueberry and lichen undergrowth up to the wind-buffeted high bedrock mark.'
@@ -591,7 +599,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-fi-1',
     slug: 'helvetinkolu-gapahuk',
-    numberTag: '#21 SHELTER',
+    numberTag: '#21 LEAN-TO',
     title: 'Helvetinkolu Gapahuk & Gorge',
     areaId: 'pirkanmaa',
     area: 'Pirkanmaa',
@@ -603,9 +611,9 @@ export const mockFieldNotes: MockFieldNote[] = [
     heroImage: 'https://images.unsplash.com/photo-1542273917363-3b1817f69a2d?auto=format&fit=crop&w=1200&q=80',
     visitedCount: 1,
     amenities: [
-      { icon: 'cabin', label: 'Timber Shelter' },
-      { icon: 'outdoor_grill', label: 'Stone Hearth' },
-      { icon: 'forest', label: 'Dry Wood' },
+      { icon: 'cabin', label: 'Wood Shed' },
+      { icon: 'local_fire_department', label: 'Fire Pit' },
+      { icon: 'wc', label: 'Outhouse' },
       { icon: 'visibility', label: 'Gorge View' }
     ],
     footerFeature: 'Fault gorge cleft',
@@ -622,7 +630,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     },
     elevation: 172,
     distanceKm: 2.0,
-    category: 'SHELTER',
+    category: 'LEAN_TO',
     content: [
       'The morning frost coated the sheer granite walls of Helvetinkolu in delicate rime. The cleft, formed billions of years ago during ancient tectonic movements, plunges 40 meters straight down into Lake Helvetinjärvi.',
       'The gapahuk shelter sits just above the gorge descent, constructed from weathered Finnish pine logs. A roaring birch fire in the field-stone hearth took the chill off the morning sub-arctic air in minutes.'
@@ -646,7 +654,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-fi-2',
     slug: 'kintulammi-kirkkokivi',
-    numberTag: '#22 HEARTH',
+    numberTag: '#22 FIRE PIT',
     title: 'Kintulammi Kirkkokivi Hearth',
     areaId: 'pirkanmaa',
     area: 'Pirkanmaa',
@@ -672,7 +680,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     },
     elevation: 145,
     distanceKm: 1.8,
-    category: 'HEARTH',
+    category: 'FIRE_PIT',
     content: [
       'The massive Kirkkokivi ("Church Stone") erratic boulder was deposited here by the retreating Fennoscandian ice sheet. Rumored to have sheltered ancient travelers along forest trading trails.',
       'Field reconnaissance required to verify firewood shed stock and boardwalk condition across the bog margin.'
@@ -683,7 +691,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-fi-3',
     slug: 'seitseminen-pitkajarvi',
-    numberTag: '#23 SPRINGHEAD',
+    numberTag: '#23 WILD CAMP',
     title: 'Seitseminen Pitkäjärvi Spring',
     areaId: 'pirkanmaa',
     area: 'Pirkanmaa',
@@ -696,9 +704,8 @@ export const mockFieldNotes: MockFieldNote[] = [
     visitedCount: 2,
     amenities: [
       { icon: 'water_drop', label: 'Potable Spring' },
-      { icon: 'cabin', label: 'Timber Shelter' },
-      { icon: 'outdoor_grill', label: 'Stone Hearth' },
-      { icon: 'forest', label: 'Dry Wood' }
+      { icon: 'cabin', label: 'Wood Shed' },
+      { icon: 'local_fire_department', label: 'Fire Pit' }
     ],
     footerFeature: 'Natural spring pool',
     footerIcon: 'filter_alt',
@@ -714,7 +721,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     },
     elevation: 165,
     distanceKm: 3.1,
-    category: 'SPRINGHEAD',
+    category: 'WILD_CAMP',
     content: [
       'Water bubbling up from deep sandy glacial moraine into a pristine stone basin at the edge of the Seitsemisharju ridge. Crystal clear at 4.6°C year-round.',
       'Surrounded by primeval pine forest where trees are over 300 years old, scarred by historical forest fires and draped in beard lichen.'
@@ -746,7 +753,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-fi-4',
     slug: 'hervantajarvi-kallio-vista',
-    numberTag: '#24 VIEWPOINT',
+    numberTag: '#24 WILD CAMP',
     title: 'Hervantajärvi Kallio Vista',
     areaId: 'pirkanmaa',
     area: 'Pirkanmaa',
@@ -776,7 +783,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     },
     elevation: 152,
     distanceKm: 1.4,
-    category: 'VIEWPOINT',
+    category: 'WILD_CAMP',
     content: [
       'The trail ascends through dense bilberry undergrowth onto a polished bedrock outcrop. From the rocky ledge, the view opens southward over Hervantajärvi, reflecting the orange hues of the autumn sunset.',
       'An official municipality campfire ring with granite stones provides a sheltered rest spot facing the lake breeze.'
@@ -798,7 +805,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'note-fi-5',
     slug: 'vaha-riutta-laavu',
-    numberTag: '#25 SHELTER',
+    numberTag: '#25 LEAN-TO',
     title: 'Vähä-Riutan laavu',
     areaId: 'pirkanmaa',
     area: 'Pirkanmaa',
@@ -810,9 +817,9 @@ export const mockFieldNotes: MockFieldNote[] = [
     heroImage: 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80',
     visitedCount: 1,
     amenities: [
-      { icon: 'cabin', label: 'Timber Shelter' },
-      { icon: 'outdoor_grill', label: 'Stone Hearth' },
-      { icon: 'forest', label: 'Dry Wood' },
+      { icon: 'cabin', label: 'Wood Shed' },
+      { icon: 'local_fire_department', label: 'Fire Pit' },
+      { icon: 'wc', label: 'Outhouse' },
       { icon: 'visibility', label: 'Lake View' },
       { icon: 'water_drop', label: 'Lake Water' }
     ],
@@ -823,7 +830,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     longitude: 23.9085,
     elevation: 138,
     distanceKm: 1.2,
-    category: 'SHELTER',
+    category: 'LEAN_TO',
     content: [
       'Overnight solo camp at the Vähä-Riutta double lean-to nestled between Iso-Riutta and Vähä-Riutta lakes along Birgitan polku in Lempäälä.'
     ],
@@ -858,7 +865,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     heroImage: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1200&q=80',
     visitedCount: 1,
     amenities: [
-      { icon: 'forest', label: 'Dry Wood' },
+      { icon: 'wc', label: 'Outhouse' },
       { icon: 'directions_car', label: 'Parking' }
     ],
     footerFeature: 'Trailhead Gate',
@@ -887,7 +894,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'vaha-kauas-laavu',
     slug: 'vaha-kauas-laavu',
-    numberTag: '#27 SHELTER',
+    numberTag: '#27 LEAN-TO',
     title: 'Vähä-Kauas laavu',
     areaId: 'pirkanmaa',
     area: 'Pirkanmaa',
@@ -899,9 +906,9 @@ export const mockFieldNotes: MockFieldNote[] = [
     heroImage: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=1200&q=80',
     visitedCount: 1,
     amenities: [
-      { icon: 'cabin', label: 'Timber Shelter' },
-      { icon: 'outdoor_grill', label: 'Stone Hearth' },
-      { icon: 'forest', label: 'Dry Wood' },
+      { icon: 'cabin', label: 'Wood Shed' },
+      { icon: 'local_fire_department', label: 'Fire Pit' },
+      { icon: 'wc', label: 'Outhouse' },
       { icon: 'visibility', label: 'Lake View' },
       { icon: 'water_drop', label: 'Lake Water' }
     ],
@@ -912,7 +919,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     longitude: 23.9246,
     elevation: 132,
     distanceKm: 4.8,
-    category: 'SHELTER',
+    category: 'LEAN_TO',
     content: ['Rauhallinen rantalaavu ja kamiinalla varustettu laavukota Vähä-Kausjärven itärannalla Birgitan polun erämaisella osuudella Lempäälässä.'],
     gallery: [],
     dispatches: [
@@ -943,7 +950,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     heroImage: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=1200&q=80',
     visitedCount: 1,
     amenities: [
-      { icon: 'forest', label: 'Dry Wood' },
+      { icon: 'wc', label: 'Outhouse' },
       { icon: 'directions_car', label: 'Parking' }
     ],
     footerFeature: 'National park gate',
@@ -972,7 +979,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'pirunkirkko-nakoalapaikka',
     slug: 'pirunkirkko-nakoalapaikka',
-    numberTag: '#29 VIEWPOINT',
+    numberTag: '#29 WILD CAMP',
     title: 'Pirunkirkko näköalapaikka',
     areaId: 'pirkanmaa',
     area: 'Pirkanmaa',
@@ -994,7 +1001,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     longitude: 23.8120,
     elevation: 195,
     distanceKm: 3.2,
-    category: 'VIEWPOINT',
+    category: 'WILD_CAMP',
     content: ['Karun kaunis kalliomaisema ja siirtolohkareluola Helvetinjärven jyrkänteillä.'],
     gallery: [],
     dispatches: [
@@ -1013,7 +1020,7 @@ export const mockFieldNotes: MockFieldNote[] = [
   {
     id: 'kirskaanniemi-laavu',
     slug: 'kirskaanniemi-laavu',
-    numberTag: '#30 SHELTER',
+    numberTag: '#30 LEAN-TO',
     title: 'Kirskaanniemi laavu',
     areaId: 'pirkanmaa',
     area: 'Pirkanmaa',
@@ -1025,9 +1032,9 @@ export const mockFieldNotes: MockFieldNote[] = [
     heroImage: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1200&q=80',
     visitedCount: 1,
     amenities: [
-      { icon: 'cabin', label: 'Timber Shelter' },
-      { icon: 'outdoor_grill', label: 'Stone Hearth' },
-      { icon: 'forest', label: 'Dry Wood' },
+      { icon: 'cabin', label: 'Wood Shed' },
+      { icon: 'local_fire_department', label: 'Fire Pit' },
+      { icon: 'wc', label: 'Outhouse' },
       { icon: 'visibility', label: 'Lake View' }
     ],
     footerFeature: 'Peninsula Point',
@@ -1037,7 +1044,7 @@ export const mockFieldNotes: MockFieldNote[] = [
     longitude: 23.7745,
     elevation: 115,
     distanceKm: 6.4,
-    category: 'SHELTER',
+    category: 'LEAN_TO',
     content: ['Kaunis kallioinen niemenkärki ja useampi laavu Höytämönjärven rannalla Birgitan polun reitistöllä.'],
     gallery: [],
     dispatches: [
@@ -1350,14 +1357,16 @@ export const mockLocations: Location[] = mockFieldNotes.map(note => {
   const amenityList: LocationAmenity[] = []
   note.amenities.forEach(a => {
     const l = a.label.toLowerCase()
-    if (l.includes('shelter')) amenityList.push('timber_shelter')
+    if (l.includes('shelter') || l.includes('wood shed')) amenityList.push('timber_shelter')
     else if (l.includes('hearth') || l.includes('fire') || l.includes('grill')) amenityList.push('stone_hearth')
     else if (l.includes('spring') || l.includes('potable')) amenityList.push('potable_water')
-    else if (l.includes('wood')) amenityList.push('dry_wood')
+    else if (l.includes('outhouse')) amenityList.push('outhouse')
+    else if (l.includes('large tent')) amenityList.push('large_tent_pitch')
     else if (l.includes('view') || l.includes('vista')) amenityList.push('lake_view')
     else if (l.includes('water')) amenityList.push('lake_water')
     else if (l.includes('tent') || l.includes('pitch')) amenityList.push('tent_pitch')
     else if (l.includes('parking') || l.includes('trailhead')) amenityList.push('parking')
+    else if (l.includes('picnic')) amenityList.push('picnic_table')
   })
 
   // Trailhead self-referencing Location (or the location itself if it has parking)
@@ -1396,9 +1405,22 @@ export const mockLocations: Location[] = mockFieldNotes.map(note => {
   }
 
   const cat = note.category.toLowerCase() as LocationCategory
-  const hasShelterAmenity = amenityList.includes('timber_shelter') || cat === 'shelter'
+  const hasShelterAmenity =
+    amenityList.includes('timber_shelter') ||
+    cat === 'lean_to' ||
+    cat === 'double_lean_to' ||
+    cat === 'enclosed_lean_to' ||
+    cat === 'lappish_hut'
   const defaultShelterCapacity = note.shelterCapacity ?? (hasShelterAmenity ? 4 : 0)
-  const defaultTentSpaces = note.tentSpaces ?? (cat === 'shelter' ? 3 : cat === 'hearth' ? 2 : cat === 'trailhead' ? 0 : 1)
+  const defaultTentSpaces =
+    note.tentSpaces ??
+    (cat === 'camp_site' || cat === 'wild_camp' || cat === 'lean_to' || cat === 'double_lean_to'
+      ? 3
+      : cat === 'fire_pit'
+        ? 2
+        : cat === 'trailhead'
+          ? 0
+          : 1)
 
   return {
     id: note.id,

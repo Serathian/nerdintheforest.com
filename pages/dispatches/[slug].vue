@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { calculateReadTime, formatDispatchDateRange, extractYouTubeId } from '~/utils/formatters'
+import { calculateReadTime, formatDispatchDateRange, extractYouTubeId, getCategoryIcon } from '~/utils/formatters'
 import { haversineKm, formatDistance, polylineDistanceKm, splitRouteWithRemainder } from '~/utils/geo'
 import type { Dispatch, Location, Loadout } from '~/types/models'
 import { useFieldPass } from '~/composables/useFieldPass'
@@ -129,7 +129,7 @@ const linkedLocations = computed<Location[]>(() => {
         slug: String(locRef.slug || locRef.id),
         name: locRef.name || locRef.title,
         area: locRef.area || 'pirkanmaa',
-        category: (locRef.category || 'shelter').toLowerCase() as any,
+        category: (locRef.category || 'lean_to').toLowerCase() as any,
         latitude: locRef.latitude ?? 61.4,
         longitude: locRef.longitude ?? 23.9,
         elevation: locRef.elevation,
@@ -222,16 +222,6 @@ const dispatchSuffixLeg = computed<DispatchLegItem | null>(() => {
     distanceFormatted: formatDistance(distKm)
   }
 })
-
-function getCategoryIcon(cat?: string): string {
-  const c = (cat || '').toLowerCase()
-  if (c.includes('shelter')) return 'cabin'
-  if (c.includes('hearth') || c.includes('fire')) return 'outdoor_grill'
-  if (c.includes('spring') || c.includes('water')) return 'water_drop'
-  if (c.includes('view') || c.includes('vista') || c.includes('summit')) return 'landscape'
-  if (c.includes('trailhead') || c.includes('parking')) return 'directions_car'
-  return 'explore'
-}
 
 const readTime = computed(() => {
   if (!currentDispatch.value) return '3 MIN READ'
@@ -497,7 +487,7 @@ useHead({
             </span>
             <NuxtLink
               v-if="linkedLoadout"
-              :to="`/gear?tab=gear&loadout=${linkedLoadout.slug || linkedLoadout.id}`"
+              :to="`/gear/${encodeURIComponent(linkedLoadout.slug || linkedLoadout.id)}`"
               class="entry-badge loadout-carried"
               :title="`Inspect ${linkedLoadout.title} loadout in Gear Ledger`"
             >
@@ -538,7 +528,7 @@ useHead({
             <div class="locations-header">
               <div class="locations-title-group">
                 <span class="material-symbols-outlined text-[15px] text-secondary">route</span>
-                <span class="locations-label">VISITED LOCATIONS ({{ linkedLocations.length }})</span>
+                <span class="locations-label">VISITED LOCATIONS</span>
               </div>
 
               <button
@@ -548,7 +538,7 @@ useHead({
                 @click="openInAtlas"
               >
                 <span class="material-symbols-outlined text-[13px]">explore</span>
-                <span>INSPECT ROUTE ON ATLAS</span>
+                <span>INSPECT ROUTE</span>
               </button>
             </div>
 
@@ -1179,8 +1169,14 @@ useHead({
   background-color: var(--color-surface-container, #f3ede1);
   border: 1px solid var(--color-outline-variant, #c2c8c2);
   border-radius: 4px;
-  padding: 14px;
+  padding: 12px;
   margin-bottom: 24px;
+}
+
+@media (min-width: 640px) {
+  .visited-locations-panel {
+    padding: 14px;
+  }
 }
 
 .locations-header {
@@ -1188,23 +1184,26 @@ useHead({
   align-items: center;
   justify-content: space-between;
   flex-wrap: nowrap;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 10px;
 }
 
 .locations-title-group {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .locations-label {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.02em;
   color: var(--color-primary, #1b2e24);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .inspect-route-btn {
@@ -1215,14 +1214,27 @@ useHead({
   border: 1px solid rgba(217, 83, 30, 0.4);
   color: var(--color-secondary, #d9531e);
   border-radius: 4px;
-  padding: 3px 8px;
-  font-size: 9.5px;
+  padding: 3px 6px;
+  font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
   transition: all 0.15s ease;
+}
+
+@media (min-width: 640px) {
+  .locations-label {
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+
+  .inspect-route-btn {
+    padding: 3px 7px;
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
+  }
 }
 
 .inspect-route-btn:hover {
