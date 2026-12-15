@@ -7,7 +7,7 @@ import {
   type LoadoutCategory,
   type LoadoutCategoryItem,
   type LoadoutKit
-} from '../data/mockGearData'
+} from './gearKitTransformers'
 import type { Dispatch } from '../types/models'
 import { formatWeight, resolveGearOutboundLink, slugifyKebab } from './formatters'
 

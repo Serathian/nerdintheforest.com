@@ -3,7 +3,7 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import {
   type LoadoutKit,
   type GearInsight
-} from '~/data/mockGearData'
+} from '~/utils/gearKitTransformers'
 import { useNitfCms } from '~/composables/useNitfCms'
 import CategorySortDropdown from '~/components/gear/CategorySortDropdown.vue'
 import {

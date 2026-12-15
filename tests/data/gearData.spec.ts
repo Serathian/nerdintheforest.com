@@ -4,7 +4,9 @@ import {
   mockGearInsights,
   mockGearItems,
   mockGearReviews,
-  mockLoadouts,
+  mockLoadouts
+} from '../../data/mockGearData'
+import {
   convertGearItemsToCategories,
   convertGearSetsToCategoryItems,
   convertLoadoutToKit,
@@ -14,7 +16,7 @@ import {
   type GearSet,
   type GearReview,
   type Loadout
-} from '../../data/mockGearData'
+} from '../../utils/gearKitTransformers'
 
 describe('Gear Ledger Data Specifications', () => {
   it('validates seasonal loadout kits structure', () => {
@@ -272,37 +274,31 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
     expect(kitRows[0].members?.[1].categoryKey).toBe('water')
   })
 
-  it('supports implicit grouping, partial sets, deduplication, and mixed statuses in convertLoadoutToKit', () => {
-    // 1. Implicit partial set (2 of 3 items listed directly in loadout.items)
-    const partialLoadout: Loadout = {
-      id: 'partial',
-      slug: 'partial',
-      title: 'Fast Boil',
+  it('does not implicitly group standalone loadout.items into unattached gear sets, while deduplicating explicit gearSets', () => {
+    // 1. Standalone loadout.items that happen to belong to an unattached gear set must remain standalone items
+    const standaloneLoadout: Loadout = {
+      id: 'lean-to-loadout-summer',
+      slug: 'lean-to-loadout-summer',
+      title: 'Lean-To Loadout (Summer)',
       season: 'summer',
       tempRange: '10°C',
+      gearSets: [],
       items: [
         { item: pot, status: 'packed', customNote: 'Check lid' },
         { item: burner, status: 'essential' }
       ]
     }
 
-    const partialKit = convertLoadoutToKit(partialLoadout, [potReview], [], [cookingSet])
-    const cookCat = partialKit.categories.find(c => c.name === 'COOK')
-    expect(cookCat?.items).toHaveLength(1)
-
-    const setEntry = cookCat!.items[0]
-    expect(setEntry.id).toBe('set-1')
-    expect(setEntry.isSet).toBe(true)
-    expect(setEntry.members).toHaveLength(2)
-    expect(setEntry.totalSetItemsCount).toBe(3)
-    expect(setEntry.weightGrams).toBe(190) // Carried only: 110 + 80 (not 230)
-    expect(setEntry.hasMixedStatus).toBe(true)
-    expect(setEntry.status).toBe('PACKED')
-    expect(setEntry.members![0].note).toBe('Check lid')
-    expect(setEntry.members![0].status).toBe('PACKED')
-    expect(setEntry.members![1].status).toBe('ESSENTIAL')
-    expect(partialKit.totalItemsCount).toBe(2)
-    expect(partialKit.baseWeightKg).toBe(0.19)
+    const standaloneKit = convertLoadoutToKit(standaloneLoadout, [potReview], [], [cookingSet])
+    const cookCat = standaloneKit.categories.find(c => c.name === 'COOK')
+    expect(cookCat?.items).toHaveLength(2)
+    expect(cookCat?.items.some(i => i.isSet)).toBe(false)
+    expect(cookCat?.items.map(i => i.id)).toEqual(['1', '2'])
+    expect(cookCat?.items[0].note).toBe('Check lid')
+    expect(cookCat?.items[0].status).toBe('PACKED')
+    expect(cookCat?.items[1].status).toBe('ESSENTIAL')
+    expect(standaloneKit.totalItemsCount).toBe(2)
+    expect(standaloneKit.baseWeightKg).toBe(0.19)
 
     // 2. Overlap between gearSets and items deduplicates item and lets items override status
     const overlapLoadout: Loadout = {
@@ -329,7 +325,7 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
     expect(overlapSet.members![0].note).toBe('Carried in pocket')
   })
 
-  it('deterministically resolves multi-set membership without duplicating an item across sets', () => {
+  it('deduplicates shared items across explicitly attached sets without duplicating items', () => {
     const setAlpha: GearSet = {
       id: 'alpha',
       slug: 'alpha-kit',
@@ -345,7 +341,7 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
       items: [pot, stand, filter]
     }
 
-    // Carrying pot + stand + filter: setBeta has 3 carried items (100% complete), setAlpha has 1 (50%)
+    // Both sets explicitly attached: pot belongs to the first set (setAlpha) only, never duplicated
     const kit = convertLoadoutToKit(
       {
         id: 'multi',
@@ -353,11 +349,11 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
         title: 'Multi',
         season: 'spring',
         tempRange: '5°C',
-        items: [
-          { item: pot, status: 'packed' },
-          { item: stand, status: 'packed' },
-          { item: filter, status: 'packed' }
-        ]
+        gearSets: [
+          { gearSet: setAlpha, status: 'packed' },
+          { gearSet: setBeta, status: 'packed' }
+        ],
+        items: []
       },
       [],
       [],
@@ -365,27 +361,31 @@ describe('Gear Sets Grouping & Deduplication Transformers', () => {
     )
 
     const cookItems = kit.categories.find(c => c.name === 'COOK')!.items
-    expect(cookItems).toHaveLength(1)
-    expect(cookItems[0].setId).toBe('beta')
-    expect(cookItems[0].members?.map(m => m.id)).toEqual(['1', '3', '4'])
-    expect(kit.totalItemsCount).toBe(3)
+    expect(cookItems).toHaveLength(2)
+    expect(cookItems[0].setId).toBe('alpha')
+    expect(cookItems[0].members?.map(m => m.id)).toEqual(['1', '2'])
+    expect(cookItems[1].setId).toBe('beta')
+    expect(cookItems[1].members?.map(m => m.id)).toEqual(['3', '4'])
+    expect(kit.totalItemsCount).toBe(4)
 
-    // Tie on carriedCount (1) and completeness (0.5 vs 0.5) falls back to alphabetical slug ('alpha-kit' < 'beta-kit')
-    const setBetaTwoItem: GearSet = { ...setBeta, items: [pot, stand] }
-    const tieKit = convertLoadoutToKit(
+    // Without explicit gearSets, items remain standalone even when they belong to multiple sets
+    const standaloneKit = convertLoadoutToKit(
       {
-        id: 'tie',
-        slug: 'tie',
-        title: 'Tie',
+        id: 'standalone',
+        slug: 'standalone',
+        title: 'Standalone',
         season: 'spring',
         tempRange: '5°C',
         items: [{ item: pot, status: 'packed' }]
       },
       [],
       [],
-      [setBetaTwoItem, setAlpha]
+      [setBeta, setAlpha]
     )
-    expect(tieKit.categories[0].items[0].setId).toBe('alpha')
+    const standaloneCookItems = standaloneKit.categories.find(c => c.name === 'COOK')!.items
+    expect(standaloneCookItems).toHaveLength(1)
+    expect(standaloneCookItems[0].isSet).toBeUndefined()
+    expect(standaloneCookItems[0].id).toBe('1')
   })
 
   it('includes extraItems inside gear sets (mixed and extra-only sets) in Locker and Field Loadouts', () => {

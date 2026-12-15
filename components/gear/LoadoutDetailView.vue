@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import type { LoadoutKit, GearInsight } from '~/data/mockGearData'
+import type { LoadoutKit, GearInsight } from '~/types/gear'
 import {
   getCategoryUnderlyingItemCount,
   formatCategoryHeaderTitle,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { GearInsight } from '~/data/mockGearData'
+import type { GearInsight } from '~/utils/gearKitTransformers'
 import { resolveGearOutboundLink } from '~/utils/formatters'
 
 interface Props {

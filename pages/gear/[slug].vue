@@ -10,7 +10,7 @@ import {
   type GearInsight,
   type GearItemSetRef,
   type LoadoutKit
-} from '~/data/mockGearData'
+} from '~/utils/gearKitTransformers'
 import LoadoutDetailView from '~/components/gear/LoadoutDetailView.vue'
 import {
   getGearItemSubtitle,
