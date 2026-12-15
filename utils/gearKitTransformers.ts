@@ -2,7 +2,6 @@ import type {
   GearItem as ModelGearItem,
   GearSet,
   GearReview,
-  GearBuyLink,
   Loadout,
   LoadoutGearSetEntry,
   GearCategory,
@@ -10,6 +9,17 @@ import type {
   LoadoutSeason,
   LoadoutItemStatus
 } from '../types/models'
+import type {
+  GearInsight,
+  GearItemLoadoutRef,
+  GearItemSetRef,
+  LoadoutDispatchRef,
+  GearItemViewFields,
+  GearSetMemberView,
+  LoadoutCategoryItem,
+  LoadoutCategory,
+  LoadoutKit
+} from '../types/gear'
 import {
   calculateReadTime,
   formatWeight,
@@ -28,116 +38,16 @@ export type {
   GearCategory,
   GearReviewTopic,
   LoadoutSeason,
-  LoadoutItemStatus
-}
-
-export interface GearInsight {
-  id: string
-  gearItemId?: string
-  gearItemName?: string
-  gearCategory?: GearCategory
-  gearCategoryLabel?: string
-  tag: string
-  category: 'DURABILITY' | 'THERMAL' | 'MAINTENANCE' | 'PHILOSOPHY'
-  title: string
-  date: string
-  readTime: string
-  image: string
-  equipmentTested: string
-  duration: string
-  summary: string
-  observations: string[]
-  verdict: string
-  telemetry: { label: string; value: string }[]
-  productUrl?: string
-  affiliateUrl?: string
-  merchantName?: string
-  isAffiliate?: boolean
-}
-
-export interface GearItemLoadoutRef {
-  id: string
-  slug: string
-  title: string
-  season: string
-}
-
-export interface GearItemSetRef {
-  id: string
-  slug: string
-  name: string
-}
-
-export interface LoadoutDispatchRef {
-  id: string
-  slug: string
-  title: string
-  date?: string
-}
-
-export interface GearItemViewFields {
-  id: string
-  slug?: string
-  name: string
-  brand?: string
-  gearType?: string
-  gearTypeSlug?: string
-  spec: string
-  specNote?: string
-  image?: string
-  gallery?: Array<{ url: string; caption?: string }>
-  status: 'PACKED' | 'ESSENTIAL' | 'READY' | 'WORN' | 'CONSUMABLE' | ''
-  weight: string
-  weightGrams: number
-  note: string
-  category: string
-  categoryKey?: GearCategory
-  insightId?: string
-  insightIds?: string[]
-  loadouts?: GearItemLoadoutRef[]
-  productUrl?: string
-  affiliateUrl?: string
-  merchantName?: string
-  isAffiliate?: boolean
-  buyLinks?: GearBuyLink[]
-}
-
-export interface GearSetMemberView extends GearItemViewFields {
-  isExtraItem?: boolean
-  seasons?: LoadoutSeason[]
-}
-
-export interface LoadoutCategoryItem extends GearItemViewFields {
-  gearSets?: GearItemSetRef[]
-  // Gear Set fields (absent or false on standalone items)
-  isSet?: boolean
-  setId?: string
-  setSlug?: string
-  members?: GearSetMemberView[]
-  totalSetItemsCount?: number
-  hasMixedStatus?: boolean
-  hasSeasonalItems?: boolean
-  activeSeasonVariant?: LoadoutSeason
-}
-
-export interface LoadoutCategory {
-  name: string
-  items: LoadoutCategoryItem[]
-}
-
-export interface LoadoutKit {
-  id: string
-  slug?: string
-  season: 'AUTUMN' | 'WINTER' | 'SPRING' | 'SUMMER'
-  label: string
-  title: string
-  subtitle: string
-  tempRange: string
-  terrain?: string
-  baseWeightKg: number
-  totalItemsCount?: number
-  categories: LoadoutCategory[]
-  dispatches?: LoadoutDispatchRef[]
+  LoadoutItemStatus,
+  GearInsight,
+  GearItemLoadoutRef,
+  GearItemSetRef,
+  LoadoutDispatchRef,
+  GearItemViewFields,
+  GearSetMemberView,
+  LoadoutCategoryItem,
+  LoadoutCategory,
+  LoadoutKit
 }
 
 export const CATEGORY_NAMES: Record<GearCategory, string> = {
@@ -172,6 +82,10 @@ function resolveGearGallery(item: ModelGearItem): Array<{ url: string; caption?:
     })
     .filter((g): g is { url: string; caption?: string } => g !== null)
   return entries.length > 0 ? entries : undefined
+}
+
+function formatGearItemSpec(item: ModelGearItem): string {
+  return item.specNote ? `${item.brand} • ${item.specNote}` : `${item.brand} • ${formatWeight(item.weightGrams)}`
 }
 
 function buildGearItemViewFields(
@@ -313,6 +227,19 @@ function buildExtraMemberViews(
   })
 }
 
+function matchesGearItemRef(
+  ref: ModelGearItem | string | null | undefined,
+  itemIdStr: string,
+  itemNameLower?: string
+): boolean {
+  if (!ref) return false
+  if (typeof ref === 'object') {
+    const m = ref as ModelGearItem
+    return String(m.id) === itemIdStr || (!!itemNameLower && m.name?.toLowerCase() === itemNameLower)
+  }
+  return String(ref) === itemIdStr
+}
+
 export function getMatchingLoadoutsForItem(
   item: ModelGearItem,
   loadouts: Loadout[] = [],
@@ -323,37 +250,22 @@ export function getMatchingLoadoutsForItem(
   const itemNameLower = item.name?.toLowerCase()
 
   loadouts.forEach(loadout => {
-    const hasInItems = (loadout.items || []).some(entry => {
-      if (!entry || !entry.item) return false
-      const entryItem = entry.item as ModelGearItem
-      if (entryItem && typeof entryItem === 'object') {
-        return String(entryItem.id) === itemIdStr || (!!itemNameLower && entryItem.name?.toLowerCase() === itemNameLower)
-      }
-      return String(entry.item) === itemIdStr
-    })
+    const hasInItems = (loadout.items || []).some(
+      entry => Boolean(entry && matchesGearItemRef(entry.item, itemIdStr, itemNameLower))
+    )
 
     const hasInSets = (loadout.gearSets || []).some(setEntry => {
       if (!setEntry || !setEntry.gearSet) return false
       const resolvedSet = resolveGearSetRef(setEntry.gearSet, gearSets)
       if (!resolvedSet) return false
       const effectiveSeason = setEntry.seasonVariant || loadout.season
-      return getScopedSetMemberEntries(resolvedSet, effectiveSeason).some(entry => {
-        const memberRef = entry.ref
-        if (typeof memberRef === 'object') {
-          const m = memberRef as ModelGearItem
-          return String(m.id) === itemIdStr || (!!itemNameLower && m.name?.toLowerCase() === itemNameLower)
-        }
-        return String(memberRef) === itemIdStr
-      })
+      return getScopedSetMemberEntries(resolvedSet, effectiveSeason).some(
+        entry => matchesGearItemRef(entry.ref, itemIdStr, itemNameLower)
+      )
     })
 
     if (hasInItems || hasInSets) {
-      matches.push({
-        id: loadout.slug || String(loadout.id),
-        slug: loadout.slug || String(loadout.id),
-        title: loadout.title,
-        season: (loadout.season || 'autumn').toUpperCase()
-      })
+      matches.push(toLoadoutRef(loadout))
     }
   })
   return matches
@@ -372,14 +284,9 @@ export function getMatchingGearSetsForItem(
     if (!set) return
     const setKey = String(set.id || set.slug)
     if (seen.has(setKey)) return
-    const hasMember = getScopedSetMemberEntries(set).some(entry => {
-      const memberRef = entry.ref
-      if (typeof memberRef === 'object' && memberRef !== null) {
-        const m = memberRef as ModelGearItem
-        return String(m.id) === itemIdStr || (!!itemNameLower && m.name?.toLowerCase() === itemNameLower)
-      }
-      return String(memberRef) === itemIdStr
-    })
+    const hasMember = getScopedSetMemberEntries(set).some(
+      entry => matchesGearItemRef(entry.ref, itemIdStr, itemNameLower)
+    )
     if (hasMember) {
       seen.add(setKey)
       matches.push({
@@ -453,7 +360,7 @@ export function convertGearSetsToCategoryItems(
         ...buildGearItemViewFields(member, reviews, {
           status: matchingLoadouts.length > 0 ? 'PACKED' : '',
           note: combinedNote,
-          spec: member.specNote ? `${member.brand} • ${member.specNote}` : `${member.brand} • ${formatWeight(member.weightGrams)}`,
+          spec: formatGearItemSpec(member),
           loadouts: matchingLoadouts
         }),
         ...(seasonalMeta?.seasons && seasonalMeta.seasons.length > 0 ? { seasons: seasonalMeta.seasons } : {})
@@ -538,7 +445,7 @@ export function convertGearItemsToCategories(
       ...buildGearItemViewFields(item, reviews, {
         status: matchingLoadouts.length > 0 ? 'PACKED' : '',
         note: item.notes || '',
-        spec: item.specNote ? `${item.brand} • ${item.specNote}` : `${item.brand} • ${formatWeight(item.weightGrams)}`,
+        spec: formatGearItemSpec(item),
         category: catName,
         loadouts: matchingLoadouts
       }),
@@ -670,33 +577,42 @@ export function convertLoadoutToKit(
     const seasonalById = new Map(scopedEntries.map(e => [e.id, e]))
     const carriedMap = carriedMembersBySetId.get(setId) || new Map<string, CarriedItemEntry>()
 
+    const toMemberView = (
+      mItem: ModelGearItem,
+      status: LoadoutItemStatus,
+      note: string,
+      seasons?: LoadoutSeason[]
+    ): GearSetMemberView => ({
+      ...buildGearItemViewFields(mItem, reviews, {
+        status: (status || 'packed').toUpperCase() as GearSetMemberView['status'],
+        note
+      }),
+      ...(seasons && seasons.length > 0 ? { seasons } : {})
+    })
+
     const trackedMemberViews: GearSetMemberView[] = []
     defIds.forEach(defId => {
       const mEntry = carriedMap.get(defId)
       if (!mEntry) return
       const mItem = mEntry.item
       const seasonalInfo = seasonalById.get(defId)
-      const seasons = mEntry.seasons || seasonalInfo?.seasons
-      trackedMemberViews.push({
-        ...buildGearItemViewFields(mItem, reviews, {
-          status: (mEntry.status || 'packed').toUpperCase() as GearSetMemberView['status'],
-          note: mEntry.customNote || seasonalInfo?.note || mItem.notes || ''
-        }),
-        ...(seasons && seasons.length > 0 ? { seasons } : {})
-      })
+      trackedMemberViews.push(
+        toMemberView(
+          mItem,
+          mEntry.status,
+          mEntry.customNote || seasonalInfo?.note || mItem.notes || '',
+          mEntry.seasons || seasonalInfo?.seasons
+        )
+      )
     })
 
     // Include any carried item explicitly assigned to this set even if not listed in defIds (defensive)
     carriedMap.forEach((mEntry, mId) => {
       if (trackedMemberViews.some(m => m.id === mId)) return
       const mItem = mEntry.item
-      trackedMemberViews.push({
-        ...buildGearItemViewFields(mItem, reviews, {
-          status: (mEntry.status || 'packed').toUpperCase() as GearSetMemberView['status'],
-          note: mEntry.customNote || mItem.notes || ''
-        }),
-        ...(mEntry.seasons && mEntry.seasons.length > 0 ? { seasons: mEntry.seasons } : {})
-      })
+      trackedMemberViews.push(
+        toMemberView(mItem, mEntry.status, mEntry.customNote || mItem.notes || '', mEntry.seasons)
+      )
     })
 
     const explicitStatus = explicitSetStatusById.get(setId)

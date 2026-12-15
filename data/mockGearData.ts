@@ -1,33 +1,16 @@
 import type {
   GearItem as ModelGearItem,
-  GearSet,
   GearReview,
-  Loadout,
-  LoadoutGearSetEntry,
-  GearCategory,
-  GearReviewTopic,
-  LoadoutSeason,
-  LoadoutItemStatus
+  Loadout
 } from '../types/models'
 import {
   convertLoadoutToKit,
-  convertReviewToInsight,
-  type GearInsight,
-  type LoadoutKit
+  convertReviewToInsight
 } from '../utils/gearKitTransformers'
-
-// Re-export model types
-export type {
-  ModelGearItem as GearItem,
-  GearSet,
-  GearReview,
-  Loadout,
-  LoadoutGearSetEntry,
-  GearCategory,
-  GearReviewTopic,
-  LoadoutSeason,
-  LoadoutItemStatus
-}
+import type {
+  GearInsight,
+  LoadoutKit
+} from '../types/gear'
 
 // =============================================================================
 // MASTER GEAR ITEMS CATALOG (nitf_gear_items)
