@@ -209,13 +209,6 @@ useHead(() => {
 <template>
   <div class="gear-product-page">
     <div class="gear-product-container">
-      <nav v-if="!currentLoadout" class="product-breadcrumb font-mono" aria-label="Breadcrumb">
-        <NuxtLink to="/gear?tab=gear" class="back-link">
-          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_back</span>
-          <span>BACK TO GEAR LEDGER</span>
-        </NuxtLink>
-      </nav>
-
       <!-- Dedicated Field Loadout View -->
       <main v-if="currentLoadout">
         <LoadoutDetailView
@@ -481,7 +474,7 @@ useHead(() => {
 .gear-product-page {
   min-height: 100vh;
   min-height: 100dvh;
-  padding-top: 84px;
+  padding-top: 66px;
   padding-bottom: 96px;
   background-color: var(--color-surface, #f4ecda);
   color: var(--color-on-surface, #1d1c14);
@@ -490,27 +483,7 @@ useHead(() => {
 .gear-product-container {
   max-width: 680px;
   margin: 0 auto;
-  padding: 16px;
-}
-
-.product-breadcrumb {
-  margin-bottom: 14px;
-}
-
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: #1b2e24;
-  text-decoration: none;
-  padding: 6px 0;
-}
-
-.back-link:hover {
-  color: #d9531e;
+  padding: 8px 16px 16px;
 }
 
 .product-empty-card {

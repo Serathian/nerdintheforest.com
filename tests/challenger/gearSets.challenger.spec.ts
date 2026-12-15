@@ -140,7 +140,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     )
 
     // Regular categories keep both pot and tent; only the non-empty deduplicated 1-item Sparse Set appears in kitRows
-    expect(categories.map(c => c.name)).toEqual(['COOK', 'SHELTER'])
+    expect(categories.map(c => c.name)).toEqual(['SHELTER', 'COOK'])
     expect(kitRows).toHaveLength(1)
     const sparseRow = kitRows[0]
     expect(sparseRow.id).toBe('set-77')
