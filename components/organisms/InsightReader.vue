@@ -1,14 +1,23 @@
 <script setup lang="ts">
+import { useRouter } from 'vue-router'
 import type { GearInsight } from '~/utils/gearKitTransformers'
 import { resolveGearOutboundLink } from '~/utils/formatters'
+import { getGearItemProductPath, getGearReviewPath } from '~/utils/gearLedger'
 
 interface Props {
   insight: GearInsight | null
   isOpen: boolean
   relatedInsights?: GearInsight[]
+  standalone?: boolean
+  gearItemPath?: string
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  relatedInsights: () => [],
+  standalone: false,
+  gearItemPath: ''
+})
+const router = useRouter()
 const DEFAULT_GEAR_HERO_IMAGE = 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1000&q=80'
 
 const emit = defineEmits<{
@@ -16,6 +25,23 @@ const emit = defineEmits<{
   (e: 'view-gear', gearItemId: string): void
   (e: 'select-insight', insight: GearInsight): void
 }>()
+
+function handleBack() {
+  if (props.standalone) {
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+      router.back()
+    } else {
+      router.push('/gear')
+    }
+    return
+  }
+  emit('close')
+}
+
+function resolveGearPath(gearItemId?: string): string {
+  if (props.gearItemPath) return props.gearItemPath
+  return getGearItemProductPath({ id: gearItemId || '' })
+}
 
 function copyShareUrl() {
   if (typeof window !== 'undefined') {
@@ -25,18 +51,18 @@ function copyShareUrl() {
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport to="body" :disabled="props.standalone">
     <Transition name="fade-slide">
       <div
         v-if="isOpen && insight"
-        class="insight-reader-overlay"
+        :class="props.standalone ? 'insight-reader-page' : 'insight-reader-overlay'"
       >
         <!-- Top Sticky Surveyor Navigation Bar -->
         <nav class="reader-header font-mono">
           <button
             class="reader-back-btn"
             type="button"
-            @click="emit('close')"
+            @click="handleBack"
           >
             <span class="material-symbols-outlined text-[16px]">arrow_back</span>
             <span>GEAR LEDGER</span>
@@ -115,8 +141,16 @@ function copyShareUrl() {
                     <span class="context-key">TESTED EQUIPMENT:</span>
                     <span class="context-val">{{ insight.equipmentTested }}</span>
                   </div>
+                  <NuxtLink
+                    v-if="insight.gearItemId && props.standalone"
+                    :to="resolveGearPath(insight.gearItemId)"
+                    class="view-gear-inline-btn font-mono"
+                  >
+                    <span>VIEW IN MY GEAR</span>
+                    <span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+                  </NuxtLink>
                   <button
-                    v-if="insight.gearItemId"
+                    v-else-if="insight.gearItemId"
                     type="button"
                     class="view-gear-inline-btn font-mono"
                     @click="emit('view-gear', insight.gearItemId)"
@@ -177,20 +211,33 @@ function copyShareUrl() {
                 <span>MORE REVIEWS FOR {{ (insight.gearItemName || 'THIS GEAR').toUpperCase() }} ({{ relatedInsights.length }})</span>
               </h2>
               <div class="sibling-reviews-list">
-                <button
-                  v-for="rel in relatedInsights"
-                  :key="rel.id"
-                  type="button"
-                  class="sibling-review-card"
-                  @click="emit('select-insight', rel)"
-                >
-                  <div class="sibling-review-meta font-mono">
-                    <span class="sibling-review-tag">{{ rel.category }}</span>
-                    <span>•</span>
-                    <span>{{ rel.date }}</span>
-                  </div>
-                  <div class="sibling-review-title font-serif">{{ rel.title }}</div>
-                </button>
+                <template v-for="rel in relatedInsights" :key="rel.id">
+                  <NuxtLink
+                    v-if="props.standalone"
+                    :to="getGearReviewPath(rel)"
+                    class="sibling-review-card"
+                  >
+                    <div class="sibling-review-meta font-mono">
+                      <span class="sibling-review-tag">{{ rel.category }}</span>
+                      <span>•</span>
+                      <span>{{ rel.date }}</span>
+                    </div>
+                    <div class="sibling-review-title font-serif">{{ rel.title }}</div>
+                  </NuxtLink>
+                  <button
+                    v-else
+                    type="button"
+                    class="sibling-review-card"
+                    @click="emit('select-insight', rel)"
+                  >
+                    <div class="sibling-review-meta font-mono">
+                      <span class="sibling-review-tag">{{ rel.category }}</span>
+                      <span>•</span>
+                      <span>{{ rel.date }}</span>
+                    </div>
+                    <div class="sibling-review-title font-serif">{{ rel.title }}</div>
+                  </button>
+                </template>
               </div>
             </section>
 
@@ -221,7 +268,7 @@ function copyShareUrl() {
               <button
                 class="footer-back-btn"
                 type="button"
-                @click="emit('close')"
+                @click="handleBack"
               >
                 <span class="material-symbols-outlined text-[16px]">arrow_back</span>
                 <span>RETURN TO GEAR LEDGER</span>
@@ -243,6 +290,16 @@ function copyShareUrl() {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.insight-reader-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-top: 66px;
+  padding-bottom: 96px;
+  background-color: var(--color-surface);
+  display: flex;
+  flex-direction: column;
 }
 
 /* TOP STICKY BAR */

@@ -807,6 +807,7 @@ export function convertReviewToInsight(r: GearReview): GearInsight {
 
   return {
     id: r.id,
+    slug: (r.slug || '').trim() || String(r.id),
     gearItemId: String(item.id),
     gearItemName: `${item.brand} ${item.name}`.trim(),
     gearCategory: item.category,

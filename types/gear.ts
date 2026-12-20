@@ -6,6 +6,7 @@ import type {
 
 export interface GearInsight {
   id: string
+  slug: string
   gearItemId?: string
   gearItemName?: string
   gearCategory?: GearCategory

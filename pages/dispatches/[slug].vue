@@ -320,7 +320,8 @@ function goToAtlasMap() {
 
 function openInAtlas() {
   if (currentDispatch.value) {
-    router.push(`/?dispatch=${currentDispatch.value.slug || currentDispatch.value.id}`)
+    const key = currentDispatch.value.slug || currentDispatch.value.id
+    router.push(`/atlas/dispatch/${encodeURIComponent(String(key))}`)
   } else {
     router.push('/')
   }

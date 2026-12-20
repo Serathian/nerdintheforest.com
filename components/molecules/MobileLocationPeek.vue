@@ -24,7 +24,7 @@ let copyTimer: ReturnType<typeof setTimeout> | null = null
 async function handleShare() {
   if (typeof window === 'undefined') return
   const slug = props.location.slug || props.location.id
-  const shareUrl = `${window.location.origin}/?location=${encodeURIComponent(slug)}`
+  const shareUrl = `${window.location.origin}/atlas/location/${encodeURIComponent(slug)}`
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       await navigator.share({

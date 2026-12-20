@@ -193,7 +193,7 @@ function handleNavigateTrailhead() {
 }
 
 function openInAtlasMap() {
-  router.push(`/?location=${slug.value}`)
+  router.push(`/atlas/location/${encodeURIComponent(slug.value)}`)
 }
 
 // SEO & Structured Data (JSON-LD)
