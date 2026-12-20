@@ -443,29 +443,29 @@ useHead(() => {
 }
 
 .product-nav {
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .back-to-gear-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 12px;
-  border-radius: 6px;
-  border: 1.5px solid rgba(27, 46, 36, 0.24);
-  background-color: #ffffff;
-  color: #1b2e24;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
+  color: #1b2e24;
   text-decoration: none;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  padding: 6px 0;
+  transition: color 0.15s ease;
 }
 
 .back-to-gear-btn:hover {
-  background-color: #1b2e24;
-  border-color: #1b2e24;
-  color: #fef9ed;
+  color: #d9531e;
+}
+
+.back-to-gear-btn:focus-visible {
+  outline: 2px solid #d9531e;
+  outline-offset: 2px;
 }
 
 .product-empty-card {
