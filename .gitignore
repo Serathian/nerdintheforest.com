@@ -3,6 +3,7 @@
 .nuxt/
 dist
 dist/
+storybook-static/
 
 # Dependencies & package store
 node_modules/

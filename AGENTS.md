@@ -23,6 +23,7 @@ Operational guidelines and contracts for AI agents working in `nerdintheforest.c
 2. **Coordinate Standard**: Coordinates in GeoJSON LineStrings and MapLibre standard are `[longitude, latitude]` (or `[lng, lat, ele]`). Never invert lat and lng.
 3. **Dispatch Inspection Mode**: The active dispatch inspection state in `useState('activeDispatchInspection')` coordinates map zooming, elevation profile contours, and the dispatch reader drawer. Keep state cleanup in route watchers.
 4. **CI/CD Compliance**: Every commit pushed to `main` triggers `.github/workflows/docker-publish.yml` to build the Docker image and trigger Watchtower on the droplet.
+5. **Storybook Component Previews**: Use Storybook (`pnpm run storybook` on port `6006`, or `pnpm run build-storybook` to verify static builds) to preview and capture visual PR screenshots for `Atoms`, `Molecules`, `Organisms`, and `Gear` components in isolation without booting `basecamp-cms`.
 
 ---
 
@@ -30,7 +31,7 @@ Operational guidelines and contracts for AI agents working in `nerdintheforest.c
 
 ### Issue tracker
 
-Cross-repo, CMS-contract, and infra issues are tracked centrally in `Serathian/website-stack` (`gh --repo Serathian/website-stack --label app:nitf`). NITF-only UI/UX, feature, and bug issues are tracked in `Serathian/nerdintheforest.com` (`gh --repo Serathian/nerdintheforest.com`). Both roll up into **GitHub Project #2 (`Website Stack`)**. Agents **must** keep Project #2 `Status` updated automatically (`Backlog` → `Ready` → `In progress` → `Testing` → `Done`) without being reminded. See `docs/agents/issue-tracker.md`.
+Cross-repo, CMS-contract, and infra issues are tracked centrally in `Serathian/website-stack` (`gh --repo Serathian/website-stack --label app:nitf`). NITF-only UI/UX, feature, and bug issues are tracked in `Serathian/nerdintheforest.com` (`gh --repo Serathian/nerdintheforest.com`). Both roll up into **GitHub Project #2 (`Website Stack`)**. Agents **must** keep Project #2 `Status` updated automatically (`Backlog` → `Ready` → `In progress` → `Testing` → `Done`) without being reminded, and attach a rendered screenshot to any PR with visual/UI changes. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
