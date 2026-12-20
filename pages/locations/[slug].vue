@@ -2,12 +2,14 @@
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  buildCmsImageSrcset,
   getLocationVisits,
   getLocationMediaArchive,
   getAmenityMeta,
   formatCoordinates,
   calculateReadTime,
-  extractYouTubeId
+  extractYouTubeId,
+  selectCmsImageUrl
 } from '~/utils/formatters'
 import type { Location, Dispatch } from '~/types/models'
 import ElevationProfile from '~/components/atoms/ElevationProfile.vue'
@@ -212,8 +214,13 @@ const pageDescription = computed(() => {
 
 const coverImageUrl = computed(() => {
   if (!currentLocation.value) return ''
-  return currentLocation.value.coverImage?.url ||
+  return selectCmsImageUrl(currentLocation.value.coverImage, 'hero') ||
     (photoArchive.value.length > 0 ? photoArchive.value[0].url : 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80')
+})
+
+const coverImageSrcset = computed(() => {
+  if (!currentLocation.value) return undefined
+  return buildCmsImageSrcset(currentLocation.value.coverImage)
 })
 
 const heroVideoUrl = computed(() => currentLocation.value?.heroVideo?.url || '')
@@ -333,7 +340,15 @@ useHead({
             data-testid="location-hero-youtube"
           />
           <template v-else>
-            <img :src="coverImageUrl" :alt="currentLocation.name" class="hero-image" fetchpriority="high" />
+            <img
+              :src="coverImageUrl"
+              :srcset="coverImageSrcset"
+              sizes="100vw"
+              :alt="currentLocation.name"
+              class="hero-image"
+              fetchpriority="high"
+              decoding="async"
+            />
             <div class="hero-overlay" />
           </template>
           <div v-if="isFieldPassLocation" class="quiet-corner-seal font-mono">
@@ -556,7 +571,15 @@ useHead({
         <div v-if="photoArchive.length > 0" ref="photoGalleryRef" class="photo-gallery-track">
           <div v-for="(photo, idx) in photoArchive" :key="idx" class="photo-card" @click="activePhotoIndex = idx">
             <div class="photo-img-wrapper">
-              <img :src="photo.url" :alt="photo.alt" loading="lazy" class="photo-img" />
+              <img
+                :src="photo.thumbnailUrl || photo.url"
+                :srcset="buildCmsImageSrcset(photo.media)"
+                sizes="(max-width: 640px) 80vw, 320px"
+                :alt="photo.alt"
+                loading="lazy"
+                decoding="async"
+                class="photo-img"
+              />
               <div class="photo-card-overlay">
                 <span class="material-symbols-outlined zoom-icon">zoom_in</span>
               </div>

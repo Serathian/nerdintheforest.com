@@ -64,8 +64,11 @@ function copyShareUrl() {
             <div class="reader-hero">
               <img
                 :src="insight.image || DEFAULT_GEAR_HERO_IMAGE"
+                :srcset="insight.image ? insight.imageSrcset : undefined"
+                sizes="(max-width: 768px) 100vw, 760px"
                 :alt="insight.title"
                 class="reader-hero-img"
+                decoding="async"
               />
               <div class="reader-hero-overlay" />
               <div class="reader-hero-stamp font-mono">

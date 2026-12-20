@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { calculateReadTime, formatDispatchDateRange, extractYouTubeId, getCategoryIcon, normalizeCmsMediaUrl } from '~/utils/formatters'
+import { buildCmsImageSrcset, calculateReadTime, formatDispatchDateRange, extractYouTubeId, getCategoryIcon, selectCmsImageUrl } from '~/utils/formatters'
 import { haversineKm, formatDistance, polylineDistanceKm, splitRouteWithRemainder } from '~/utils/geo'
 import type { Dispatch, Location, Loadout } from '~/types/models'
 import { useFieldPass } from '~/composables/useFieldPass'
@@ -268,15 +268,17 @@ const isVideoDispatch = computed(() => {
 
 const heroImageUrl = computed(() => {
   if (!currentDispatch.value) return ''
-  const img = currentDispatch.value.heroImage
-  if (typeof img === 'object' && img !== null) {
-    return img.url
-  }
-  if (img) return String(img)
+  const selected = selectCmsImageUrl(currentDispatch.value.heroImage, 'hero')
+  if (selected) return selected
   if (resolvedYoutubeId.value) {
     return `https://i.ytimg.com/vi/${resolvedYoutubeId.value}/hqdefault.jpg`
   }
   return 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80'
+})
+
+const heroImageSrcset = computed(() => {
+  if (!currentDispatch.value) return undefined
+  return buildCmsImageSrcset(currentDispatch.value.heroImage)
 })
 
 const shareNotification = ref<string | null>(null)
@@ -452,8 +454,11 @@ useHead({
         <div v-else-if="heroImageUrl" class="dispatch-hero">
           <img
             :src="heroImageUrl"
+            :srcset="heroImageSrcset"
+            sizes="100vw"
             :alt="currentDispatch.title"
             class="hero-img"
+            decoding="async"
           />
           <div class="hero-overlay" />
           <div v-if="isFieldPassDispatch" class="dispatch-quiet-seal font-mono">
@@ -658,11 +663,14 @@ useHead({
                 class="content-figure"
               >
                 <img
-                  :src="normalizeCmsMediaUrl(block.url) || block.url"
+                  :src="selectCmsImageUrl(block, 'tablet') || block.url"
+                  :srcset="buildCmsImageSrcset(block)"
+                  sizes="(max-width: 768px) 100vw, 760px"
                   :alt="block.alt || block.caption || currentDispatch.title"
                   :width="block.width"
                   :height="block.height"
                   loading="lazy"
+                  decoding="async"
                   class="content-image"
                 >
                 <figcaption
@@ -725,9 +733,12 @@ useHead({
             >
               <div class="gallery-img-wrap">
                 <img
-                  :src="typeof item.image === 'object' && item.image ? (item.image as any).url : String(item.image)"
+                  :src="selectCmsImageUrl(item.image, 'card') || ''"
+                  :srcset="buildCmsImageSrcset(item.image)"
+                  sizes="(max-width: 640px) 80vw, 320px"
                   :alt="item.caption || 'Field Survey Photo'"
                   loading="lazy"
+                  decoding="async"
                   class="gallery-img"
                 />
                 <div class="gallery-overlay">
@@ -820,9 +831,10 @@ useHead({
 
         <div class="lightbox-content" @click.stop>
           <img
-            :src="typeof currentDispatch.gallery[activePhotoIndex].image === 'object' ? (currentDispatch.gallery[activePhotoIndex].image as any).url : String(currentDispatch.gallery[activePhotoIndex].image)"
+            :src="selectCmsImageUrl(currentDispatch.gallery[activePhotoIndex].image, 'full') || ''"
             :alt="currentDispatch.gallery[activePhotoIndex].caption || 'Field Photo'"
             class="lightbox-image"
+            decoding="async"
           />
           <div class="lightbox-caption font-mono">
             <p class="caption-text font-serif">{{ currentDispatch.gallery[activePhotoIndex].caption }}</p>
