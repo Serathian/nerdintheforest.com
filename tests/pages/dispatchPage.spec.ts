@@ -172,4 +172,14 @@ describe('Dedicated Dispatch Page Data Layer (/dispatches/[slug])', () => {
     expect(dispatchParsed.descriptor.template!.content).toContain('normalizeCmsMediaUrl(block.url)')
     expect(dispatchParsed.descriptor.template!.content).toContain('class="content-figure"')
   })
+  it('guards optional dispatch excerpt paragraphs across ledger, location, and dispatch templates', () => {
+    const ledgerSource = readFileSync(resolve(process.cwd(), 'pages/ledger.vue'), 'utf8')
+    const locationSource = readFileSync(resolve(process.cwd(), 'pages/locations/[slug].vue'), 'utf8')
+    const dispatchSource = readFileSync(resolve(process.cwd(), 'pages/dispatches/[slug].vue'), 'utf8')
+
+    expect(ledgerSource).toContain('v-if="entry.dispatch.excerpt" class="card-excerpt')
+    expect(locationSource).toContain('v-if="dispatch.excerpt" class="dispatch-excerpt')
+    expect(dispatchSource).toContain('v-if="currentDispatch.excerpt" class="article-lead')
+    expect(calculateReadTime('')).toBe('1 MIN READ')
+  })
 })

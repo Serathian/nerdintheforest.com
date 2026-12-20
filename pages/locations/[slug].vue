@@ -594,7 +594,7 @@ useHead({
               </NuxtLink>
             </h3>
 
-            <p class="dispatch-excerpt font-serif">
+            <p v-if="dispatch.excerpt" class="dispatch-excerpt font-serif">
               {{ dispatch.excerpt }}
             </p>
 

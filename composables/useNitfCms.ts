@@ -578,7 +578,7 @@ export function transformLocationToFieldNote(
       title: d.title,
       date: d.publishedAt,
       readTime: calculateReadTime(d.content),
-      excerpt: d.excerpt,
+      excerpt: d.excerpt || '',
       weather: d.weather,
       heroImage: typeof d.heroImage === 'object' ? d.heroImage?.url : d.heroImage,
       content: Array.isArray(d.content) ? d.content : [d.content],

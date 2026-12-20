@@ -359,7 +359,7 @@ useHead({
       '@context': 'https://schema.org',
       '@type': 'BlogPosting',
       'headline': currentDispatch.value.title,
-      'description': currentDispatch.value.excerpt,
+      'description': currentDispatch.value.excerpt || pageDescription.value,
       'image': heroImageUrl.value,
       'datePublished': currentDispatch.value.publishedAt,
       'author': {
@@ -497,7 +497,7 @@ useHead({
             </NuxtLink>
           </div>
 
-          <p class="article-lead font-serif">
+          <p v-if="currentDispatch.excerpt" class="article-lead font-serif">
             {{ currentDispatch.excerpt }}
           </p>
 

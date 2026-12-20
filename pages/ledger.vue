@@ -127,7 +127,7 @@ const enrichedDispatches = computed(() => {
       const heroImage = rawHero || (youtubeId ? `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg` : '')
       const primaryArea = resolvedLocs[0]?.areaName || areas.value[0]?.name || 'Pirkanmaa'
       const dateLabel = formatDispatchDateRange(d.startDate, d.endDate, d.publishedAt)
-      const readTime = calculateReadTime(d.content?.length ? d.content : d.excerpt)
+      const readTime = calculateReadTime(d.content?.length ? d.content : d.excerpt || '')
       const loadoutTitle = typeof d.loadout === 'object' && d.loadout !== null ? d.loadout.title : undefined
       const isFieldPass = resolvedLocs.some(loc => loc.accessTier === 'field_pass')
 
@@ -307,7 +307,7 @@ function unlockQuietDispatch(teaser: LockedDispatchTeaser) {
 
               <h2 class="card-headline font-serif">{{ entry.dispatch.title }}</h2>
 
-              <p class="card-excerpt font-serif">
+              <p v-if="entry.dispatch.excerpt" class="card-excerpt font-serif">
                 {{ entry.dispatch.excerpt }}
               </p>
 
