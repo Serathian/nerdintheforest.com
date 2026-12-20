@@ -252,7 +252,7 @@ describe('Acceptance: Gear Sets End-to-End CMS-to-UI Pipeline', () => {
     expect(md).toContain('  - Soto WindMaster Gas Burner (80g)')
     expect(md).toContain('  - Primus Folding Gas Stand (40g)')
 
-    // --- 3. FIELD LOADOUTS (PARTIAL IMPLICIT SET) ---
+    // --- 3. FIELD LOADOUTS (STANDALONE ITEMS WITHOUT EXPLICIT GEAR_SETS) ---
     const partialKit = loadoutKits.value.find(k => k.slug === 'fastpack-partial-cook')!
     expect(partialKit).toBeDefined()
     // Carried items: Tent (1700, packed) + Pot (110, packed) + Burner (80, worn) = 3 items
@@ -260,15 +260,14 @@ describe('Acceptance: Gear Sets End-to-End CMS-to-UI Pipeline', () => {
     expect(partialKit.totalItemsCount).toBe(3)
     expect(partialKit.baseWeightKg).toBe(1.81)
 
-    const partialCookSet = partialKit.categories.find(c => c.name === 'COOK')!.items[0]
-    expect(partialCookSet.id).toBe('set-101')
-    expect(partialCookSet.isSet).toBe(true)
-    expect(partialCookSet.members).toHaveLength(2)
-    expect(partialCookSet.totalSetItemsCount).toBe(3)
-    expect(partialCookSet.weightGrams).toBe(190) // 110 + 80 carried only, NOT 230
-    expect(partialCookSet.hasMixedStatus).toBe(true)
-    expect(getSetBadgeLabel(partialCookSet)).toBe('SET • 2/3 ITEMS')
-    expect(getSetSectionLabel(partialCookSet)).toBe('PACKED FROM SET (2 OF 3)')
+    const partialCookItems = partialKit.categories.find(c => c.name === 'COOK')!.items
+    expect(partialCookItems).toHaveLength(2)
+    expect(partialCookItems[0].id).toBe('101')
+    expect(partialCookItems[0].isSet).toBeUndefined()
+    expect(partialCookItems[1].id).toBe('102')
+    expect(partialCookItems[1].isSet).toBeUndefined()
+    expect(partialCookItems[1].status).toBe('WORN')
+    expect(partialCookItems[1].note).toBe('Stowed in hipbelt')
   })
 
   it('supports cross-category filtering, search across nested members, and deep-link parent set resolution', async () => {

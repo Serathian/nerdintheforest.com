@@ -308,9 +308,10 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
       expect(ledgerSrc).toContain('locked-filler-blur')
       expect(ledgerSrc).toContain('UNLOCK WITH FIELD PASS')
 
-      // Verify Field Loadouts in mockGearData.ts and gear.vue still expose tempRange, status, customNote, and seasons
+      // Verify Field Loadouts in gearKitTransformers.ts, mockGearData.ts, and gear.vue still expose tempRange and customNote
+      const gearKitTransformersSrc = loadSource('utils/gearKitTransformers.ts')
+      expect(gearKitTransformersSrc).toContain('customNote')
       const mockGearSrc = loadSource('data/mockGearData.ts')
-      expect(mockGearSrc).toContain('customNote')
       expect(mockGearSrc).toContain('tempRange')
       const gearSrc = loadSource('pages/gear/index.vue')
       expect(gearSrc).toContain('tempRange')
