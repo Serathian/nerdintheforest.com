@@ -319,8 +319,8 @@ describe('Gear Ledger UI Helpers (utils/gearLedger.ts)', () => {
     expect(getGearItemSubtitle({ brand: 'Helle', gearType: 'Knife' })).toBe('Helle - Knife')
     expect(getGearItemSubtitle({ brand: 'Helle', gearType: { name: 'Knife' } })).toBe('Helle - Knife')
     expect(getGearItemSubtitle({ brand: 'Helle' })).toBe('Helle')
-    expect(getGearItemProductPath({ id: '42', slug: 'helle-jegermester' })).toBe('/gear/helle-jegermester')
-    expect(getGearItemProductPath({ id: '42' })).toBe('/gear/42')
+    expect(getGearItemProductPath({ id: '42', slug: 'helle-jegermester' })).toBe('/gear/items/helle-jegermester')
+    expect(getGearItemProductPath({ id: '42' })).toBe('/gear/items/42')
 
     const fullKit = convertLoadoutToKit(autumnLoadout, [potReview], [], [cookingSet])
     const fullSetEntry = fullKit.categories.find(c => c.name === 'COOK')!.items[0]
@@ -443,13 +443,25 @@ describe('Gear Ledger UI Helpers (utils/gearLedger.ts)', () => {
   })
 })
 
-describe('Gear Page Accordion UI Contracts (pages/gear/index.vue & pages/gear/[slug].vue)', () => {
+describe('Gear Page Accordion UI Contracts (pages/gear/locker.vue, pages/gear/loadouts/, & pages/gear/items/[slug].vue)', () => {
   const gearVueSource = readFileSync(
-    resolve(__dirname, '../../pages/gear/index.vue'),
+    resolve(__dirname, '../../pages/gear/locker.vue'),
+    'utf-8'
+  )
+  const gearShellVueSource = readFileSync(
+    resolve(__dirname, '../../components/gear/GearLedgerShell.vue'),
+    'utf-8'
+  )
+  const gearLoadoutsVueSource = readFileSync(
+    resolve(__dirname, '../../pages/gear/loadouts/index.vue'),
+    'utf-8'
+  )
+  const gearLoadoutDetailVueSource = readFileSync(
+    resolve(__dirname, '../../pages/gear/loadouts/[slug].vue'),
     'utf-8'
   )
   const gearProductVueSource = readFileSync(
-    resolve(__dirname, '../../pages/gear/[slug].vue'),
+    resolve(__dirname, '../../pages/gear/items/[slug].vue'),
     'utf-8'
   )
   const loadoutDetailVueSource = readFileSync(
@@ -512,8 +524,8 @@ describe('Gear Page Accordion UI Contracts (pages/gear/index.vue & pages/gear/[s
   it('guards set-level review triggers and keeps MY GEAR badge equal to gearItems.length', () => {
     expect(gearVueSource).toContain('if (!item || item.isSet) return []')
     expect(loadoutDetailVueSource).toContain('v-if="!item.isSet && getInsightsForItem(item).length > 0"')
-    expect(gearVueSource).toContain('<span class="tab-badge">{{ gearItems.length }}</span>')
-    expect(gearVueSource).toContain('<span class="submode-count">{{ gearItems.length }}</span>')
+    expect(gearShellVueSource).toContain('<span class="tab-badge">{{ props.gearItemsCount }}</span>')
+    expect(gearShellVueSource).toContain('<span class="submode-count">{{ props.gearItemsCount }}</span>')
     expect(gearVueSource).toContain('class="gear-badge-legend font-mono"')
     expect(gearVueSource).toContain('row-icon-badge in-kit')
     expect(gearVueSource).toContain('<span>Packed</span>')
@@ -533,13 +545,14 @@ describe('Gear Page Accordion UI Contracts (pages/gear/index.vue & pages/gear/[s
     expect(gearVueSource).toContain('aria-controls="locker-filter-panel"')
     expect(gearVueSource).toContain('id="locker-filter-panel"')
     expect(gearVueSource).not.toContain('lockerCategoryFilters')
-    expect(gearVueSource).toContain('expandedItemLoadouts.value[targetId] = true')
-    expect(gearVueSource).toContain('class="loadout-listing-grid"')
-    expect(gearVueSource).toContain('getLoadoutPath(kit)')
-    expect(gearVueSource).toContain('switchGearSubMode')
+    expect(gearVueSource).toContain('expandedItemLoadouts.value[rowKey] = true')
+    expect(gearLoadoutsVueSource).toContain('class="loadout-listing-grid"')
+    expect(gearLoadoutsVueSource).toContain('getLoadoutPath(kit)')
+    expect(gearShellVueSource).toContain('to="/gear/locker"')
+    expect(gearShellVueSource).toContain('to="/gear/loadouts"')
     expect(loadoutDetailVueSource).toContain('class="loadout-detail-view"')
     expect(loadoutDetailVueSource).toContain('class="back-to-loadouts-btn"')
-    expect(gearProductVueSource).toContain('LoadoutDetailView')
+    expect(gearLoadoutDetailVueSource).toContain('LoadoutDetailView')
     expect(gearProductVueSource).toContain('lastResolvedItem')
   })
 })

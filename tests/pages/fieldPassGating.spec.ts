@@ -291,6 +291,11 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
       for (const freeFile of [
         'pages/ethos.vue',
         'pages/gear/index.vue',
+        'pages/gear/locker.vue',
+        'pages/gear/loadouts/index.vue',
+        'pages/gear/loadouts/[slug].vue',
+        'pages/gear/items/[slug].vue',
+        'pages/gear/reviews/[slug].vue',
         'pages/gear/[slug].vue',
         'data/mockGearData.ts',
         'components/atoms/MapCanvas.vue'
@@ -313,7 +318,7 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
       expect(gearKitTransformersSrc).toContain('customNote')
       const mockGearSrc = loadSource('data/mockGearData.ts')
       expect(mockGearSrc).toContain('tempRange')
-      const gearSrc = loadSource('pages/gear/index.vue')
+      const gearSrc = loadSource('pages/gear/loadouts/index.vue')
       expect(gearSrc).toContain('tempRange')
       expect(gearSrc).toContain('loadoutKits')
     })
@@ -683,8 +688,8 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
       expect(appSrc).toContain('<FieldPassModal />')
     })
 
-    it('pages/index.vue passes selectedArea, watches hasFieldPass for unlock/logout cleanup, and gates locked deep-links', () => {
-      const indexSrc = loadSource('pages/index.vue')
+    it('AtlasMapView.vue passes selectedArea, watches hasFieldPass for unlock/logout cleanup, and gates locked deep-links', () => {
+      const indexSrc = loadSource('components/organisms/AtlasMapView.vue')
       expect(indexSrc).toContain(':selected-area="filters.area"')
       expect(indexSrc).toContain('/api/field-pass/gate-status')
       expect(indexSrc).toContain('watch(hasFieldPass')
@@ -730,12 +735,12 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
       expect(memberHtmlOffMap).not.toContain('notch-quiet-filter-btn')
     })
 
-    it('app.vue and pages/index.vue wire nitf-map-quiet-only for the top notch quiet spots filter', () => {
+    it('app.vue and AtlasMapView.vue wire nitf-map-quiet-only for the top notch quiet spots filter', () => {
       const appSrc = loadSource('app.vue')
       expect(appSrc).toContain('isMapQuietFilterActive')
       expect(appSrc).toContain('QUIET ONLY')
 
-      const indexSrc = loadSource('pages/index.vue')
+      const indexSrc = loadSource('components/organisms/AtlasMapView.vue')
       expect(indexSrc).toContain('watch(mapQuietOnly')
       expect(indexSrc).toContain('setMapQuietOnly')
     })

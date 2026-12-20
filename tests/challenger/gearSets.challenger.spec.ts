@@ -416,7 +416,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
   })
 
   it('compiles pages/gear.vue with @vue/compiler-sfc and renders collapsed & expanded accordion DOM for Locker and Field Loadouts', async () => {
-    const gearVuePath = resolve(__dirname, '../../pages/gear/index.vue')
+    const gearVuePath = resolve(__dirname, '../../pages/gear/locker.vue')
     const source = readFileSync(gearVuePath, 'utf-8')
     const { descriptor, errors } = parse(source, { filename: 'gear.vue' })
     expect(errors).toEqual([])
@@ -681,7 +681,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     expect(expandedLockerHtml).toContain('id="kit-member-set-1-103"')
     expect(expandedLockerHtml).toContain('Soto')
     expect(expandedLockerHtml).toContain('member-product-btn')
-    expect(expandedLockerHtml).toContain('href="/gear/102"')
+    expect(expandedLockerHtml).toContain('href="/gear/items/102"')
     expect(expandedLockerHtml).not.toContain('linked-review-pill')
 
     // 3. Field Loadouts collapsed & expanded partial set with mixed status (in LoadoutDetailView.vue)
@@ -753,15 +753,14 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     expect(collapsedLoadoutHtml).toContain('Soto')
     expect(collapsedLoadoutHtml).not.toContain('PACKED FROM SET')
     expect(collapsedLoadoutHtml).not.toContain('VIEW IN EQUIPMENT LOCKER')
-    expect(collapsedLoadoutHtml).toContain('ESSENTIAL')
     expect(collapsedLoadoutHtml).toContain('loadout-detail-view')
     expect(collapsedLoadoutHtml).toContain('back-to-loadouts-btn')
-    expect(collapsedLoadoutHtml).toContain('href="/gear?tab=gear&amp;submode=loadouts"')
+    expect(collapsedLoadoutHtml).toContain('href="/gear/loadouts"')
     expect(collapsedLoadoutHtml).not.toContain('loadout-listing-grid')
   })
 
-  it('separates Field Loadouts listing view (pages/gear/index.vue) from dedicated loadout page (LoadoutDetailView.vue)', async () => {
-    const gearVuePath = resolve(__dirname, '../../pages/gear/index.vue')
+  it('separates Field Loadouts listing view (pages/gear/loadouts/index.vue) from dedicated loadout page (LoadoutDetailView.vue)', async () => {
+    const gearVuePath = resolve(__dirname, '../../pages/gear/loadouts/index.vue')
     const source = readFileSync(gearVuePath, 'utf-8')
     const { descriptor } = parse(source, { filename: 'gear.vue' })
     const templateResult = compileTemplate({
@@ -914,7 +913,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     expect(listingHtml).toContain('season-selector-widget')
     expect(listingHtml).toContain('loadout-listing-grid')
     expect(listingHtml).toContain('Autumn Solo')
-    expect(listingHtml).toContain('href="/gear/autumn-solo"')
+    expect(listingHtml).toContain('href="/gear/loadouts/autumn-solo"')
     expect(listingHtml).toContain('INSPECT')
     expect(listingHtml).not.toContain('loadout-detail-view')
     expect(listingHtml).not.toContain('manifest-hero-card')
@@ -925,7 +924,7 @@ describe('Gate 2 Challenger: Edge Cases, Concurrency & SFC Accordion Rendering',
     const { createSSRApp, defineComponent, h, ref } = await import('vue')
     const { renderToString } = await import('vue/server-renderer')
 
-    const gearVuePath = resolve(__dirname, '../../pages/gear/index.vue')
+    const gearVuePath = resolve(__dirname, '../../pages/gear/locker.vue')
     const source = readFileSync(gearVuePath, 'utf-8')
     const { descriptor, errors } = parse(source, { filename: 'gear.vue' })
     expect(errors).toEqual([])

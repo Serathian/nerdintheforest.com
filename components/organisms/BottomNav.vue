@@ -12,7 +12,7 @@ const tabs = [
 
 function isTabActive(path: string) {
   if (path === '/') {
-    return route.path === '/'
+    return route.path === '/' || route.path.startsWith('/atlas/')
   }
   return route.path.startsWith(path)
 }

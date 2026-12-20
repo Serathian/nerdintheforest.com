@@ -154,7 +154,7 @@ async function copyLoadoutManifest() {
 <template>
   <div class="loadout-detail-view">
     <nav class="loadout-detail-nav font-mono" aria-label="Loadout navigation">
-      <NuxtLink to="/gear?tab=gear&submode=loadouts" class="back-to-loadouts-btn">
+      <NuxtLink to="/gear/loadouts" class="back-to-loadouts-btn">
         <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_back</span>
         <span>ALL FIELD LOADOUTS</span>
       </NuxtLink>

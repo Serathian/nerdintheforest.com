@@ -192,8 +192,12 @@ function handleNavigateTrailhead() {
   })
 }
 
+function goToAtlasMap() {
+  router.push('/')
+}
+
 function openInAtlasMap() {
-  router.push(`/?location=${slug.value}`)
+  router.push(`/atlas/location/${encodeURIComponent(slug.value)}`)
 }
 
 // SEO & Structured Data (JSON-LD)
@@ -291,7 +295,7 @@ useHead({
     <!-- Top Sticky Surveyor Navigation Bar -->
     <header class="location-nav">
       <div class="nav-container">
-        <button class="nav-back-btn font-mono" type="button" @click="openInAtlasMap">
+        <button class="nav-back-btn font-mono" type="button" @click="goToAtlasMap">
           <span class="material-symbols-outlined text-[16px]">arrow_back</span>
           <span>ATLAS MAP</span>
         </button>

@@ -38,13 +38,13 @@ useHead(() => {
 
 const activeInspection = useState<ActiveInspection | null>('activeDispatchInspection', () => null)
 const mapQuietPinsCount = useState<number>('nitf-map-quiet-pins-count', () => 0)
-const showMapQuietPins = computed(() => route.path === '/' && hasFieldPass.value && mapQuietPinsCount.value > 0)
-const isMapQuietFilterActive = computed(() => route.path === '/' && hasFieldPass.value && mapQuietOnly.value)
+const showMapQuietPins = computed(() => (route.path === '/' || route.path.startsWith('/atlas/')) && hasFieldPass.value && mapQuietPinsCount.value > 0)
+const isMapQuietFilterActive = computed(() => (route.path === '/' || route.path.startsWith('/atlas/')) && hasFieldPass.value && mapQuietOnly.value)
 
 watch(
   () => route.fullPath,
   () => {
-    if (route.path !== '/' || (!route.query.dispatch && !route.query.story)) {
+    if (!route.path.startsWith('/atlas/dispatch/') && !route.query.dispatch && !route.query.story) {
       activeInspection.value = null
     }
   }
@@ -56,7 +56,7 @@ watch(
     <!-- Top Center Brand Notch + Attached Field Pass Sub-Tab -->
     <div class="top-notch-shell">
       <ClientOnly>
-        <div v-if="activeInspection && route.path === '/'" class="brand-notch inspection font-mono">
+        <div v-if="activeInspection && (route.path === '/' || route.path.startsWith('/atlas/'))" class="brand-notch inspection font-mono">
           <BrandLogo variant="symbol-small" :decorative="true" class="notch-symbol" />
           <span class="notch-title inspection-label">DISPATCH INSPECTION</span>
         </div>

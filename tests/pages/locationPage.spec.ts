@@ -156,13 +156,16 @@ describe('Dedicated Location Page Data Layer (/locations/[slug])', () => {
     expect(peekSrc).toContain('data-testid="peek-details-btn"')
   })
 
-  it('#41 keeps location ATLAS MAP targeting ?location=<slug> and separates dispatch ATLAS MAP (/) from VIEW ON MAP', () => {
+  it('routes location header ATLAS MAP to / (separate from openInAtlasMap) and dispatch back button to /ledger', () => {
     const locSrc = readFileSync(resolve(__dirname, '../../pages/locations/[slug].vue'), 'utf8')
+    expect(locSrc).toContain('function goToAtlasMap()')
+    expect(locSrc).toContain('@click="goToAtlasMap"')
     expect(locSrc).toContain('@click="openInAtlasMap"')
 
     const dispatchSrc = readFileSync(resolve(__dirname, '../../pages/dispatches/[slug].vue'), 'utf8')
-    expect(dispatchSrc).toContain('function goToAtlasMap()')
-    expect(dispatchSrc).toContain('@click="goToAtlasMap"')
+    expect(dispatchSrc).toContain('function goToFieldLedger()')
+    expect(dispatchSrc).toContain('@click="goToFieldLedger"')
+    expect(dispatchSrc).toContain('<span>FIELD LEDGER</span>')
     expect(dispatchSrc).toContain('@click="openInAtlas"')
   })
 

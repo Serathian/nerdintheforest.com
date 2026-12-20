@@ -365,7 +365,7 @@ export function getCompactSetSubtitle(item: LoadoutCategoryItem): string {
  */
 export function getGearItemProductPath(item: { slug?: string; id: string | number }): string {
   const key = (item.slug || '').trim() || String(item.id)
-  return `/gear/${encodeURIComponent(key)}`
+  return `/gear/items/${encodeURIComponent(key)}`
 }
 
 /**
@@ -373,7 +373,70 @@ export function getGearItemProductPath(item: { slug?: string; id: string | numbe
  */
 export function getLoadoutPath(loadout: { slug?: string; id: string | number }): string {
   const key = (loadout.slug || '').trim() || String(loadout.id)
-  return `/gear/${encodeURIComponent(key)}`
+  return `/gear/loadouts/${encodeURIComponent(key)}`
+}
+
+/**
+ * Builds the dedicated page route path for a gear review, preferring its slug with ID fallback.
+ */
+export function getGearReviewPath(review: { slug?: string; id: string | number }): string {
+  const key = (review.slug || '').trim() || String(review.id)
+  return `/gear/reviews/${encodeURIComponent(key)}`
+}
+
+/**
+ * Resolves legacy `/gear?...` query-param URLs to their dedicated path-based routes.
+ */
+export function resolveLegacyGearRedirect(
+  query: Record<string, any>,
+  options?: {
+    insights?: Array<{ id: string | number; slug?: string }>
+    loadouts?: Array<{ id: string | number; slug?: string }>
+  }
+): string | null {
+  const insightParam = query?.insight ? String(query.insight).trim() : ''
+  if (insightParam) {
+    const match = options?.insights?.find(
+      i => String(i.id) === insightParam || (i.slug && i.slug === insightParam)
+    )
+    return getGearReviewPath(match || { id: insightParam, slug: insightParam })
+  }
+
+  const loadoutParam = query?.loadout ? String(query.loadout).trim() : ''
+  if (loadoutParam) {
+    const match = options?.loadouts?.find(
+      k => String(k.id) === loadoutParam || (k.slug && k.slug === loadoutParam)
+    )
+    return getLoadoutPath(match || { id: loadoutParam, slug: loadoutParam })
+  }
+
+  if (query?.submode === 'loadouts') {
+    return '/gear/loadouts'
+  }
+
+  if (query?.tab === 'gear') {
+    return '/gear/locker'
+  }
+
+  return null
+}
+
+/**
+ * Resolves legacy `/?dispatch=...`, `/?story=...`, and `/?location=...` query-param URLs
+ * to their dedicated `/atlas/...` routes.
+ */
+export function resolveLegacyAtlasRedirect(query: Record<string, any>): string | null {
+  const dispatchParam = query?.dispatch || query?.story
+  if (dispatchParam && String(dispatchParam).trim()) {
+    return `/atlas/dispatch/${encodeURIComponent(String(dispatchParam).trim())}`
+  }
+
+  const locationParam = query?.location
+  if (locationParam && String(locationParam).trim()) {
+    return `/atlas/location/${encodeURIComponent(String(locationParam).trim())}`
+  }
+
+  return null
 }
 
 /**
