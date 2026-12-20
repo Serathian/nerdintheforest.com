@@ -58,7 +58,7 @@ function close() {
             <div class="tab-main-info">
               <span class="material-symbols-outlined tab-icon">{{ tabIcon }}</span>
               <span class="tab-text">{{ tabTitle }}</span>
-              <span v-if="tabCount != null && tabCount > 0" class="tab-badge">
+              <span v-if="tabCount != null && tabCount >= 0" class="tab-badge" data-testid="drawer-tab-count">
                 {{ tabCount }}
               </span>
             </div>

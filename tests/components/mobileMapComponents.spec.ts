@@ -1,4 +1,9 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { createSSRApp, defineComponent } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { parse, compileScript, compileTemplate } from 'vue/compiler-sfc'
 import { mockFieldNotes as fallbackFieldNotes } from '../../data/mockNordicTrail'
 import { calculateMapFocusPadding } from '../../utils/mapViewport'
 
@@ -261,6 +266,78 @@ describe('Mobile Map View Component Specifications', () => {
     // 3. When corrupted or out-of-bounds data exists: handles gracefully
     mockStorage.setItem(CAMERA_STORAGE_KEY, JSON.stringify({ center: [999, 999], zoom: -5 }))
     expect(loadSavedCamera(mockStorage)).toBeNull()
+  })
+
+  it('renders item counter badge next to FIELD DISPATCHES label in MobileDrawerContainer for zero and positive counts', async () => {
+    const sfcPath = resolve(process.cwd(), 'components/molecules/MobileDrawerContainer.vue')
+    const source = readFileSync(sfcPath, 'utf8')
+    const { descriptor } = parse(source, { filename: sfcPath })
+    const script = compileScript(descriptor, { id: 'mobile-drawer-container-test', inlineTemplate: true })
+    const templateResult = compileTemplate({
+      source: descriptor.template!.content,
+      filename: sfcPath,
+      id: 'mobile-drawer-container-render',
+      ssr: true,
+      compilerOptions: {
+        bindingMetadata: script.bindings
+      }
+    })
+    expect(templateResult.errors).toEqual([])
+
+    const vueHelpers = await import('vue')
+    const ssrHelpers = await import('vue/server-renderer')
+    const ssrBody = templateResult.code
+      .replace(/^import[\s\S]*?from\s+['"][^'"]+['"];?\s*$/gm, '')
+      .replace('export function ssrRender(', 'return function ssrRender(')
+
+    const scope: Record<string, any> = {}
+    for (const [k, v] of Object.entries(vueHelpers)) scope[`_${k}`] = v
+    for (const [k, v] of Object.entries(ssrHelpers)) scope[`_${k}`] = v
+
+    const keys = Object.keys(scope).filter(k => /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(k))
+    const ssrRender = new Function(...keys, ssrBody)(...keys.map(k => scope[k]))
+
+    const Comp = defineComponent({
+      props: ['isOpen', 'tabTitle', 'tabIcon', 'tabCount'],
+      setup(props) {
+        return {
+          ...props,
+          toggle: () => {},
+          close: () => {}
+        }
+      },
+      ssrRender
+    })
+
+    const renderWithCount = async (tabCount?: number) => {
+      const app = createSSRApp(Comp, {
+        isOpen: false,
+        tabTitle: 'FIELD DISPATCHES',
+        tabIcon: 'history_edu',
+        tabCount
+      })
+      return renderToString(app)
+    }
+
+    const htmlPositive = await renderWithCount(2)
+    expect(htmlPositive).toContain('FIELD DISPATCHES')
+    expect(htmlPositive).toContain('data-testid="drawer-tab-count"')
+    expect(htmlPositive).toMatch(/<span[^>]*class="tab-badge"[^>]*>\s*2\s*<\/span>/)
+
+    const htmlZero = await renderWithCount(0)
+    expect(htmlZero).toContain('FIELD DISPATCHES')
+    expect(htmlZero).toContain('data-testid="drawer-tab-count"')
+    expect(htmlZero).toMatch(/<span[^>]*class="tab-badge"[^>]*>\s*0\s*<\/span>/)
+
+    const htmlUndefined = await renderWithCount(undefined)
+    expect(htmlUndefined).toContain('FIELD DISPATCHES')
+    expect(htmlUndefined).not.toContain('data-testid="drawer-tab-count"')
+  })
+
+  it('wires availableDispatches.length as tab-count for FIELD DISPATCHES in MobileDrawer.vue', () => {
+    const drawerSrc = readFileSync(resolve(process.cwd(), 'components/organisms/MobileDrawer.vue'), 'utf8')
+    expect(drawerSrc).toContain('tab-title="FIELD DISPATCHES"')
+    expect(drawerSrc).toContain(':tab-count="availableDispatches.length"')
   })
 })
 
