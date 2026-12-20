@@ -314,8 +314,8 @@ function copyShareUrl() {
   }
 }
 
-function goToAtlasMap() {
-  router.push('/')
+function goToFieldLedger() {
+  router.push('/ledger')
 }
 
 function openInAtlas() {
@@ -404,10 +404,10 @@ useHead({
         <button
           class="nav-back-btn font-mono"
           type="button"
-          @click="goToAtlasMap"
+          @click="goToFieldLedger"
         >
           <span class="material-symbols-outlined text-[16px]">arrow_back</span>
-          <span>ATLAS MAP</span>
+          <span>FIELD LEDGER</span>
         </button>
 
         <div class="nav-breadcrumbs font-mono">
