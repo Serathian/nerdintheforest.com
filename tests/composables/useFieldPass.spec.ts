@@ -234,15 +234,25 @@ describe('useFieldPass Composable', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
 
-    const { fetchSession, logout, hasFieldPass, member } = useFieldPass()
+    const { fetchSession, logout, hasFieldPass, member, mapQuietOnly, toggleMapQuietOnly, setMapQuietOnly } = useFieldPass()
     const { totalLockedCount } = useNitfCms()
+
+    expect(toggleMapQuietOnly()).toBe(false)
+    expect(mapQuietOnly.value).toBe(false)
 
     await fetchSession()
     expect(hasFieldPass.value).toBe(true)
 
+    expect(toggleMapQuietOnly()).toBe(true)
+    expect(mapQuietOnly.value).toBe(true)
+    setMapQuietOnly(false)
+    expect(mapQuietOnly.value).toBe(false)
+    expect(toggleMapQuietOnly()).toBe(true)
+
     await logout()
     expect(hasFieldPass.value).toBe(false)
     expect(member.value).toBeNull()
+    expect(mapQuietOnly.value).toBe(false)
     expect(totalLockedCount.value).toBe(2)
   })
 })

@@ -90,12 +90,26 @@ export function useFieldPass() {
     'nitf-field-pass-modal-context',
     () => null
   )
+  const mapQuietOnly = sharedRef<boolean>('nitf-map-quiet-only', () => false)
 
   const hasFieldPass = computed<boolean>(() => Boolean(sessionState.value.authenticated))
   const member = computed<FieldPassMember | null>(() => sessionState.value.member)
   const devCapabilities = computed<FieldPassDevCapabilities>(
     () => sessionState.value.devCapabilities || DEFAULT_DEV_CAPABILITIES
   )
+
+  function toggleMapQuietOnly(): boolean {
+    if (!hasFieldPass.value) {
+      mapQuietOnly.value = false
+      return false
+    }
+    mapQuietOnly.value = !mapQuietOnly.value
+    return mapQuietOnly.value
+  }
+
+  function setMapQuietOnly(value: boolean) {
+    mapQuietOnly.value = hasFieldPass.value ? Boolean(value) : false
+  }
 
   function openAuthModal(context?: FieldPassAuthModalContext) {
     authModalContext.value = context || null
@@ -235,6 +249,7 @@ export function useFieldPass() {
         member: null,
         devCapabilities: sessionState.value.devCapabilities || { ...DEFAULT_DEV_CAPABILITIES }
       }
+      mapQuietOnly.value = false
       await refreshCmsData()
       return data
     } finally {
@@ -249,6 +264,9 @@ export function useFieldPass() {
     isLoading,
     isAuthModalOpen,
     authModalContext,
+    mapQuietOnly,
+    toggleMapQuietOnly,
+    setMapQuietOnly,
     openAuthModal,
     closeAuthModal,
     fetchSession,
