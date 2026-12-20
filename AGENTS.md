@@ -30,7 +30,7 @@ Operational guidelines and contracts for AI agents working in `nerdintheforest.c
 
 ### Issue tracker
 
-Issues are tracked centrally in GitHub Issues (`Serathian/website-stack` via `gh --repo Serathian/website-stack`). See `docs/agents/issue-tracker.md`.
+Cross-repo, CMS-contract, and infra issues are tracked centrally in `Serathian/website-stack` (`gh --repo Serathian/website-stack --label app:nitf`). NITF-only UI/UX, feature, and bug issues are tracked in `Serathian/nerdintheforest.com` (`gh --repo Serathian/nerdintheforest.com`). Both roll up into **GitHub Project #2 (`Website Stack`)**. Agents **must** keep Project #2 `Status` updated automatically (`Backlog` → `Ready` → `In progress` → `Testing` → `Done`) without being reminded. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
