@@ -28,7 +28,7 @@ const emit = defineEmits<{
 
 function handleBack() {
   if (props.standalone) {
-    if (typeof window !== 'undefined' && window.history.length > 1) {
+    if (typeof window !== 'undefined' && window.history.state?.back) {
       router.back()
     } else {
       router.push('/gear')

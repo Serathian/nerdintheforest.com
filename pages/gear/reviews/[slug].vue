@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useNitfCms } from '~/composables/useNitfCms'
 import type { GearInsight } from '~/utils/gearKitTransformers'
 import { getGearItemProductPath } from '~/utils/gearLedger'
+import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
 
 const route = useRoute()
 const slug = computed(() => String(route.params.slug || '').trim())
@@ -11,14 +12,17 @@ const slug = computed(() => String(route.params.slug || '').trim())
 const {
   gearItems,
   gearInsights,
+  isLoading: isCmsLoading,
   fetchGear
 } = useNitfCms()
 
-await useAsyncData(
+const { pending: isReviewPending } = await useAsyncData(
   `gear-review-${slug.value}`,
   () => fetchGear(),
   { watch: [slug] }
 )
+
+const isReviewLoading = computed(() => Boolean(isReviewPending?.value || isCmsLoading.value))
 
 const resolvedInsight = computed<GearInsight | null>(() => {
   const key = slug.value
@@ -88,6 +92,12 @@ useHead(() => {
       :related-insights="relatedInsights"
       :gear-item-path="gearItemPath"
     />
+
+    <div v-else-if="isReviewLoading" class="review-empty-wrap">
+      <main class="review-empty-card font-mono">
+        <LoadingSpinner size="lg" tone="pine" label="LOADING GEAR REVIEW..." />
+      </main>
+    </div>
 
     <div v-else class="review-empty-wrap">
       <main class="review-empty-card font-mono">

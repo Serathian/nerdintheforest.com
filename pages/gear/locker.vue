@@ -7,8 +7,8 @@ import {
 import { useNitfCms } from '~/composables/useNitfCms'
 import GearLedgerShell from '~/components/gear/GearLedgerShell.vue'
 import CategorySortDropdown from '~/components/gear/CategorySortDropdown.vue'
+import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
 import {
-  LOCKER_CATEGORY_KEYWORDS,
   filterLockerCategories,
   getAvailableLockerGearTypes,
   computeLockerSummary,
@@ -22,6 +22,7 @@ import {
   getGearItemSubtitle,
   getCompactSetSubtitle,
   getGearItemProductPath,
+  getGearReviewPath,
   getLoadoutPath,
   getSetSectionLabel,
   GEAR_SET_SEASON_FILTERS,
@@ -32,9 +33,10 @@ import {
 } from '~/utils/gearLedger'
 import { resolveGearOutboundLink } from '~/utils/formatters'
 
-const { gearItems, gearTypes, gearInsights, loadoutKits, gearCategories, lockerGearSets, error: cmsError, fetchGear } = useNitfCms()
+const { gearItems, gearTypes, gearInsights, loadoutKits, gearCategories, lockerGearSets, isLoading: isCmsLoading, error: cmsError, fetchGear } = useNitfCms()
 
-await useAsyncData('nitf-gear-ledger', () => fetchGear())
+const { pending: isGearPending } = await useAsyncData('nitf-gear-ledger', () => fetchGear())
+const isGearLoading = computed(() => Boolean(isGearPending?.value || isCmsLoading.value))
 
 useHead({
   title: 'Equipment Locker — Gear Ledger | Nerd in the Forest',
@@ -48,146 +50,7 @@ useHead({
   ]
 })
 
-const route = useRoute()
-const router = useRouter()
-
-// Two Main Ledger Tabs: 'insights' (Reviews) vs 'loadouts' (My Gear)
-type MainTab = 'insights' | 'loadouts'
-const activeMainTab = ref<MainTab>(
-  route.query.tab === 'gear' || Boolean(route.query.loadout) ? 'loadouts' : 'insights'
-)
-
-// INSIGHTS TAB STATE
-const selectedInsightCategory = ref('ALL')
-const insightSearchQuery = ref('')
-const selectedGearItemFilter = ref<string | null>(null)
 const highlightedGearItemId = ref<string | null>(null)
-const DEFAULT_GEAR_HERO_IMAGE = 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1000&q=80'
-
-const GEAR_CATEGORY_FILTERS = [
-  { id: 'PACK', label: 'Packs & Carry' },
-  { id: 'SLEEP', label: 'Bags, Quilts & Pads' },
-  { id: 'SHELTER', label: 'Tents & Shelters' },
-  { id: 'COOK', label: 'Stoves & Cookware' },
-  { id: 'WATER', label: 'Filters & Hydration' },
-  { id: 'APPAREL', label: 'Apparel & Footwear' },
-  { id: 'NAVIGATION & TOOLS', label: 'Tools & Navigation' },
-  { id: 'ELECTRONICS', label: 'Power & Electronics' },
-  { id: 'FIELD REPAIR & HYGIENE', label: 'Repair & Hygiene' }
-]
-
-const insightCategories = [
-  { id: 'ALL', label: 'All Gear' },
-  ...GEAR_CATEGORY_FILTERS
-]
-
-const CATEGORY_KEYWORDS = LOCKER_CATEGORY_KEYWORDS
-
-function getInsightGearCategory(insight: GearInsight): string {
-  if (insight.gearCategoryLabel) return insight.gearCategoryLabel
-  const catTelemetry = insight.telemetry?.find(t => t.label === 'CATEGORY')
-  return catTelemetry?.value || ''
-}
-
-const selectedGearItemFilterName = computed(() => {
-  if (!selectedGearItemFilter.value) return null
-  const foundItem = gearItems.value.find(i => String(i.id) === String(selectedGearItemFilter.value))
-  if (foundItem) return `${foundItem.brand} ${foundItem.name}`.trim()
-  const foundInsight = gearInsights.value.find(i => String(i.gearItemId) === String(selectedGearItemFilter.value))
-  return foundInsight?.gearItemName || 'Selected Gear'
-})
-
-const filteredInsights = computed<GearInsight[]>(() => {
-  const query = insightSearchQuery.value.trim().toLowerCase()
-  return gearInsights.value.filter(i => {
-    const itemCat = getInsightGearCategory(i)
-    const matchesCategory =
-      selectedInsightCategory.value === 'ALL' ||
-      itemCat === selectedInsightCategory.value ||
-      i.category === selectedInsightCategory.value
-    const matchesGearItem = !selectedGearItemFilter.value || String(i.gearItemId) === String(selectedGearItemFilter.value)
-
-    if (!matchesCategory || !matchesGearItem) return false
-    if (!query) return true
-
-    const keywords = CATEGORY_KEYWORDS[itemCat] || []
-    const searchableText = [
-      i.title,
-      i.gearItemName,
-      i.equipmentTested,
-      i.summary,
-      i.verdict,
-      itemCat,
-      i.category,
-      ...(i.observations || []),
-      ...keywords
-    ]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase()
-
-    return query.split(/\s+/).every(term => searchableText.includes(term))
-  })
-})
-
-function resetInsightFilters() {
-  selectedInsightCategory.value = 'ALL'
-  insightSearchQuery.value = ''
-  selectedGearItemFilter.value = null
-}
-
-const insightFilterRowRef = ref<HTMLElement | null>(null)
-const loadoutCardsRowRef = ref<HTMLElement | null>(null)
-const insightScrollPos = ref<'start' | 'mid' | 'end'>('start')
-const loadoutScrollPos = ref<'start' | 'mid' | 'end'>('start')
-
-function updateScrollPos(el: HTMLElement | null, target: 'insight' | 'loadout') {
-  if (!el) return
-  const maxScroll = el.scrollWidth - el.clientWidth
-  let state: 'start' | 'mid' | 'end' = 'start'
-  if (maxScroll <= 4) {
-    state = 'end'
-  } else if (el.scrollLeft <= 6) {
-    state = 'start'
-  } else if (el.scrollLeft >= maxScroll - 6) {
-    state = 'end'
-  } else {
-    state = 'mid'
-  }
-  if (target === 'insight') insightScrollPos.value = state
-  else loadoutScrollPos.value = state
-}
-
-function nudgeHorizontalScroll(el: HTMLElement | null, direction: 'left' | 'right' = 'right', target?: 'insight' | 'loadout') {
-  if (!el || typeof el.scrollBy !== 'function') return
-  const amount = direction === 'right' ? 200 : -200
-  el.scrollBy({ left: amount, behavior: 'smooth' })
-  if (target) {
-    setTimeout(() => updateScrollPos(el, target), 220)
-  }
-}
-
-// Full Review Reader Modal State
-const selectedInsight = ref<GearInsight | null>(null)
-const isInsightReaderOpen = ref(false)
-
-function openInsight(insight: GearInsight) {
-  selectedInsight.value = insight
-  isInsightReaderOpen.value = true
-  if (typeof window !== 'undefined') {
-    router.replace({ query: { ...route.query, insight: insight.id } })
-  }
-}
-
-function closeInsight() {
-  isInsightReaderOpen.value = false
-  selectedInsight.value = null
-  if (typeof window !== 'undefined') {
-    const q = { ...route.query }
-    delete q.insight
-    router.replace({ query: q })
-  }
-}
 
 onMounted(async () => {
   if (typeof document !== 'undefined') {
@@ -195,25 +58,6 @@ onMounted(async () => {
     document.addEventListener('keydown', handleSortMenuKeydown)
   }
   await fetchGear()
-  if (route.query.tab === 'gear') {
-    activeMainTab.value = 'loadouts'
-  }
-  if (route.query.submode === 'loadouts') {
-    activeMainTab.value = 'loadouts'
-    gearSubMode.value = 'loadouts'
-  }
-  if (route.query.loadout) {
-    const target = String(route.query.loadout)
-    const match = loadoutKits.value.find(k => k.id === target || k.slug === target)
-    router.replace(getLoadoutPath(match || { id: target, slug: target }))
-    return
-  }
-  if (route.query.insight) {
-    const match = gearInsights.value.find(i => i.id === route.query.insight)
-    if (match) {
-      openInsight(match)
-    }
-  }
 })
 
 onUnmounted(() => {
@@ -250,30 +94,6 @@ function getInsightsForItem(item: any): GearInsight[] {
     )
   })
 }
-
-function getRelatedInsights(insight: GearInsight | null): GearInsight[] {
-  if (!insight || !insight.gearItemId) return []
-  return gearInsights.value.filter(
-    i => String(i.gearItemId) === String(insight.gearItemId) && i.id !== insight.id
-  )
-}
-
-function openReviewForItem(item: any) {
-  const insights = getInsightsForItem(item)
-  if (insights.length === 1) {
-    openInsight(insights[0])
-  } else if (insights.length > 1) {
-    selectedGearItemFilter.value = String(item.id)
-    selectedInsightCategory.value = 'ALL'
-    activeMainTab.value = 'insights'
-  }
-}
-
-// =========================================================================
-// MY GEAR TAB: DUAL-MODE (EQUIPMENT LOCKER vs FIELD LOADOUTS BROWSER)
-// =========================================================================
-type GearSubMode = 'locker' | 'loadouts'
-const gearSubMode = ref<GearSubMode>(route.query.submode === 'loadouts' || route.query.loadout ? 'loadouts' : 'locker')
 
 // 1. EQUIPMENT LOCKER STATE (Master Gear Catalog with Collapsible Type-Tag Filters & Search)
 const lockerSearchQuery = ref('')
@@ -446,107 +266,6 @@ async function openGearKitInLocker(kitId: string) {
   }
 }
 
-async function navigateToGearItem(gearItemId?: string) {
-  if (!gearItemId) return
-  closeInsight()
-  activeMainTab.value = 'loadouts'
-  gearSubMode.value = 'locker'
-  resetLockerFilters()
-
-  const targetId = String(gearItemId)
-  expandedItemLoadouts.value[targetId] = true
-  highlightedGearItemId.value = targetId
-
-  await nextTick()
-  if (typeof document !== 'undefined') {
-    const el = document.getElementById(`gear-item-${targetId}`)
-    if (el && typeof el.scrollIntoView === 'function') {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }
-  }
-  setTimeout(() => {
-    if (highlightedGearItemId.value === targetId) {
-      highlightedGearItemId.value = null
-    }
-  }, 2600)
-}
-
-// 2. FIELD LOADOUTS BROWSER STATE (Multi-Loadout per Season)
-type LoadoutSeasonFilter = 'SPRING' | 'SUMMER' | 'AUTUMN' | 'WINTER'
-interface SeasonFilterStop {
-  id: LoadoutSeasonFilter
-  name: string
-  icon: string
-}
-
-const loadoutSeasonFilters: SeasonFilterStop[] = [
-  { id: 'SPRING', name: 'Spring', icon: 'eco' },
-  { id: 'SUMMER', name: 'Summer', icon: 'wb_sunny' },
-  { id: 'AUTUMN', name: 'Autumn', icon: 'forest' },
-  { id: 'WINTER', name: 'Winter', icon: 'ac_unit' }
-]
-
-const selectedLoadoutSeasons = ref<LoadoutSeasonFilter[]>([])
-
-function isLoadoutSeasonSelected(season: LoadoutSeasonFilter): boolean {
-  return selectedLoadoutSeasons.value.includes(season)
-}
-
-const filteredLoadoutKits = computed<LoadoutKit[]>(() => {
-  if (selectedLoadoutSeasons.value.length === 0) {
-    return loadoutKits.value
-  }
-  return loadoutKits.value.filter(k =>
-    selectedLoadoutSeasons.value.includes(k.season as LoadoutSeasonFilter)
-  )
-})
-
-function toggleLoadoutSeason(season: LoadoutSeasonFilter) {
-  if (selectedLoadoutSeasons.value.includes(season)) {
-    selectedLoadoutSeasons.value = selectedLoadoutSeasons.value.filter(s => s !== season)
-  } else {
-    selectedLoadoutSeasons.value = [...selectedLoadoutSeasons.value, season]
-  }
-}
-
-function clearLoadoutSeasons() {
-  selectedLoadoutSeasons.value = []
-}
-
-function switchGearSubMode(mode: GearSubMode) {
-  gearSubMode.value = mode
-  if (typeof window !== 'undefined') {
-    const q = { ...route.query, tab: 'gear' } as Record<string, any>
-    if (mode === 'loadouts') {
-      q.submode = 'loadouts'
-    } else {
-      delete q.submode
-    }
-    delete q.loadout
-    router.replace({ query: q })
-  }
-}
-
-watch(
-  () => route.query.submode,
-  (newSubmode) => {
-    if (newSubmode === 'loadouts') {
-      activeMainTab.value = 'loadouts'
-      gearSubMode.value = 'loadouts'
-    } else if (route.query.tab === 'gear' && !newSubmode) {
-      gearSubMode.value = 'locker'
-    }
-  }
-)
-
-function getKitItemsCount(kit: LoadoutKit): number {
-  if (kit.totalItemsCount != null) return kit.totalItemsCount
-  let count = 0
-  kit.categories.forEach(c => {
-    count += c.items.length
-  })
-  return count
-}
 </script>
 
 <template>
@@ -732,7 +451,11 @@ function getKitItemsCount(kit: LoadoutKit): number {
           </div>
 
           <!-- Categorized Master Equipment Inventory -->
-          <div v-if="filteredLockerCategories.length === 0 && filteredLockerGearKits.length === 0" class="insights-empty-state font-mono">
+          <div v-if="filteredLockerCategories.length === 0 && filteredLockerGearKits.length === 0 && isGearLoading" class="insights-empty-state font-mono">
+            <LoadingSpinner size="lg" tone="pine" label="LOADING EQUIPMENT LOCKER..." />
+          </div>
+
+          <div v-else-if="filteredLockerCategories.length === 0 && filteredLockerGearKits.length === 0" class="insights-empty-state font-mono">
             <span class="material-symbols-outlined empty-icon">inventory_2</span>
             <p class="empty-title">
               {{
@@ -1120,19 +843,18 @@ function getKitItemsCount(kit: LoadoutKit): number {
                       />
                       <div class="item-drawer-details">
                         <div v-if="getInsightsForItem(item).length > 0" class="expanded-actions-row">
-                          <button
+                          <NuxtLink
                             v-for="rev in getInsightsForItem(item)"
                             :key="rev.id"
-                            type="button"
+                            :to="getGearReviewPath(rev)"
                             class="linked-review-pill font-mono"
-                            @click="openInsight(rev)"
                           >
                             <span class="material-symbols-outlined icon-xs text-secondary" aria-hidden="true">rate_review</span>
                             <span class="pill-topic">{{ rev.category }}</span>
                             <span class="pill-sep">·</span>
                             <span class="pill-title">{{ rev.title }}</span>
                             <span class="material-symbols-outlined icon-xs" aria-hidden="true">arrow_outward</span>
-                          </button>
+                          </NuxtLink>
                         </div>
 
                         <div class="item-drawer-footer">

@@ -369,7 +369,7 @@ describe('LoadingSpinner & Async Loading States (#31)', () => {
     expect(dispatchHtml).not.toContain('Dispatch Not Found')
   })
 
-  it('renders LoadingSpinner on pages/ledger.vue and pages/gear/[slug].vue while pending', async () => {
+  it('renders LoadingSpinner on pages/ledger.vue and pages/gear/items/[slug].vue while pending', async () => {
     const { factory, resolveImport } = await loadSfc('components/atoms/LoadingSpinner.vue')
     const spinnerSfc = await factory(resolveImport)
 
@@ -391,9 +391,9 @@ describe('LoadingSpinner & Async Loading States (#31)', () => {
     expect(ledgerHtml).toContain('LOADING FIELD DISPATCHES...')
     expect(ledgerHtml).not.toContain('No field dispatches published yet.')
 
-    const gearProductHtml = await renderSfc('pages/gear/[slug].vue', {
+    const gearProductHtml = await renderSfc('pages/gear/items/[slug].vue', {
       mocks: {
-        useRoute: () => ({ params: { slug: 'pending-tent' }, query: {}, fullPath: '/gear/pending-tent' })
+        useRoute: () => ({ params: { slug: 'pending-tent' }, query: {}, fullPath: '/gear/items/pending-tent' })
       },
       globals: {
         useAsyncData: async () => ({
@@ -444,8 +444,8 @@ describe('LoadingSpinner & Async Loading States (#31)', () => {
     expect(verifyHtml).toContain('ACTIVATING SESSION...')
   })
 
-  it('verifies pages/index.vue, pages/gear/index.vue, and pages/field-pass/index.vue wire LoadingSpinner', () => {
-    const indexSrc = loadSource('pages/index.vue')
+  it('verifies AtlasMapView.vue, pages/gear/index.vue, and pages/field-pass/index.vue wire LoadingSpinner', () => {
+    const indexSrc = loadSource('components/organisms/AtlasMapView.vue')
     expect(indexSrc).toContain('LoadingSpinner')
     expect(indexSrc).toContain('isAtlasLoading')
     expect(indexSrc).toContain('isDeepLinkLoading')

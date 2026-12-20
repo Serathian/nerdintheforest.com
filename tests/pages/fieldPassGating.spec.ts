@@ -735,12 +735,12 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
       expect(memberHtmlOffMap).not.toContain('notch-quiet-filter-btn')
     })
 
-    it('app.vue and pages/index.vue wire nitf-map-quiet-only for the top notch quiet spots filter', () => {
+    it('app.vue and AtlasMapView.vue wire nitf-map-quiet-only for the top notch quiet spots filter', () => {
       const appSrc = loadSource('app.vue')
       expect(appSrc).toContain('isMapQuietFilterActive')
       expect(appSrc).toContain('QUIET ONLY')
 
-      const indexSrc = loadSource('pages/index.vue')
+      const indexSrc = loadSource('components/organisms/AtlasMapView.vue')
       expect(indexSrc).toContain('watch(mapQuietOnly')
       expect(indexSrc).toContain('setMapQuietOnly')
     })

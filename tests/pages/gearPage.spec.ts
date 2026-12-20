@@ -545,7 +545,7 @@ describe('Gear Page Accordion UI Contracts (pages/gear/locker.vue, pages/gear/lo
     expect(gearVueSource).toContain('aria-controls="locker-filter-panel"')
     expect(gearVueSource).toContain('id="locker-filter-panel"')
     expect(gearVueSource).not.toContain('lockerCategoryFilters')
-    expect(gearVueSource).toContain('expandedItemLoadouts.value[targetId] = true')
+    expect(gearVueSource).toContain('expandedItemLoadouts.value[rowKey] = true')
     expect(gearLoadoutsVueSource).toContain('class="loadout-listing-grid"')
     expect(gearLoadoutsVueSource).toContain('getLoadoutPath(kit)')
     expect(gearShellVueSource).toContain('to="/gear/locker"')

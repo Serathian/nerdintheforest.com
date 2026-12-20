@@ -182,6 +182,18 @@ describe('Route Architecture & Navigation Contracts (#36)', () => {
 
     const loadoutPageSrc = loadSource('pages/gear/loadouts/[slug].vue')
     expect(loadoutPageSrc).toContain('router.push(getGearReviewPath(insight))')
+
+    const lockerPageSrc = loadSource('pages/gear/locker.vue')
+    expect(lockerPageSrc).toContain('getGearReviewPath(rev)')
+    expect(lockerPageSrc).not.toContain('openInsight(')
+    expect(lockerPageSrc).not.toContain('switchGearSubMode')
+
+    const insightReaderSrc = loadSource('components/organisms/InsightReader.vue')
+    expect(insightReaderSrc).toContain('window.history.state?.back')
+    expect(insightReaderSrc).not.toContain('window.history.length > 1')
+
+    expect(gearIndexSrc).not.toContain('<button\n                type="button"\n                class="coord-tag gear-link-chip')
+    expect(gearIndexSrc).toContain('class="card-stretched-link"')
   })
 
   it('routes Atlas dispatch inspection and location deep links via /atlas/... pages instead of query params', () => {

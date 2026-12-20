@@ -17,8 +17,9 @@ import {
   getTripsForGearItem,
   resolveAllGearBuyLinks
 } from '~/utils/gearLedger'
-import { formatWeight, normalizeCmsMediaUrl } from '~/utils/formatters'
+import { buildCmsImageSrcset, formatWeight, selectCmsImageUrl } from '~/utils/formatters'
 import type { GearItem } from '~/types/models'
+import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
 
 const route = useRoute()
 const slug = computed(() => String(route.params.slug || '').trim())
@@ -29,14 +30,17 @@ const {
   gearReviews,
   loadouts,
   dispatches,
+  isLoading: isCmsLoading,
   fetchGear
 } = useNitfCms()
 
-await useAsyncData(
+const { pending: isGearPending } = await useAsyncData(
   `gear-product-${slug.value}`,
   () => fetchGear(),
   { watch: [slug] }
 )
+
+const isProductLoading = computed(() => Boolean(isGearPending?.value || isCmsLoading.value))
 
 const resolvedItem = computed<GearItem | null>(() => {
   const key = slug.value
@@ -70,22 +74,31 @@ const itemSubtitle = computed(() => {
   })
 })
 
-const galleryImages = computed<Array<{ url: string; caption?: string }>>(() => {
+const galleryImages = computed<Array<{ url: string; thumbnailUrl?: string; srcset?: string; caption?: string }>>(() => {
   if (!currentItem.value) return []
   const seen = new Set<string>()
-  const list: Array<{ url: string; caption?: string }> = []
+  const list: Array<{ url: string; thumbnailUrl?: string; srcset?: string; caption?: string }> = []
 
-  const hero = normalizeCmsMediaUrl(currentItem.value.image)
+  const hero = selectCmsImageUrl(currentItem.value.image, 'hero')
   if (hero) {
     seen.add(hero)
-    list.push({ url: hero })
+    list.push({
+      url: hero,
+      thumbnailUrl: selectCmsImageUrl(currentItem.value.image, 'thumbnail'),
+      srcset: buildCmsImageSrcset(currentItem.value.image)
+    })
   }
 
   for (const entry of currentItem.value.gallery || []) {
-    const url = normalizeCmsMediaUrl(entry?.image)
+    const url = selectCmsImageUrl(entry?.image, 'hero')
     if (!url || seen.has(url)) continue
     seen.add(url)
-    list.push({ url, caption: entry.caption })
+    list.push({
+      url,
+      thumbnailUrl: selectCmsImageUrl(entry?.image, 'thumbnail'),
+      srcset: buildCmsImageSrcset(entry?.image),
+      caption: entry.caption
+    })
   }
 
   return list
@@ -156,8 +169,13 @@ useHead(() => {
 <template>
   <div class="gear-product-page">
     <div class="gear-product-container">
+      <!-- Loading State -->
+      <main v-if="!currentItem && isProductLoading" class="product-empty-card font-mono">
+        <LoadingSpinner size="lg" tone="pine" label="LOADING GEAR SPECIFICATIONS..." />
+      </main>
+
       <!-- Not Found State -->
-      <main v-if="!currentItem" class="product-empty-card font-mono">
+      <main v-else-if="!currentItem" class="product-empty-card font-mono">
         <span class="material-symbols-outlined empty-icon" aria-hidden="true">inventory_2</span>
         <h1 class="empty-title font-serif">Gear Entry Not Found</h1>
         <p class="empty-copy font-serif">
@@ -176,6 +194,8 @@ useHead(() => {
             <div class="product-hero-frame">
               <img
                 :src="activeImage.url"
+                :srcset="activeImage.srcset"
+                sizes="(max-width: 768px) 100vw, 800px"
                 :alt="activeImage.caption || currentItem.name"
                 class="product-hero-image"
                 fetchpriority="high"
@@ -201,7 +221,7 @@ useHead(() => {
                 @click="activeImageIndex = idx"
               >
                 <img
-                  :src="img.url"
+                  :src="img.thumbnailUrl || img.url"
                   :alt="img.caption || `${currentItem.name} photo ${idx + 1}`"
                   class="product-thumb-img"
                   width="64"

@@ -10,13 +10,15 @@ import {
   resolveLegacyGearRedirect
 } from '~/utils/gearLedger'
 import GearLedgerShell from '~/components/gear/GearLedgerShell.vue'
+import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
 
 const route = useRoute()
 const router = useRouter()
 
-const { gearItems, gearInsights, loadoutKits, error: cmsError, fetchGear } = useNitfCms()
+const { gearItems, gearInsights, loadoutKits, isLoading: isCmsLoading, error: cmsError, fetchGear } = useNitfCms()
 
-await useAsyncData('nitf-gear-ledger', () => fetchGear())
+const { pending: isGearPending } = await useAsyncData('nitf-gear-ledger', () => fetchGear())
+const isGearLoading = computed(() => Boolean(isGearPending?.value || isCmsLoading.value))
 
 const initialLegacyRedirect = resolveLegacyGearRedirect(route.query, {
   insights: gearInsights.value,
@@ -143,10 +145,10 @@ function nudgeHorizontalScroll(el: HTMLElement | null, direction: 'left' | 'righ
   setTimeout(() => updateScrollPos(el), 220)
 }
 
-function navigateToGearItem(gearItemId?: string) {
-  if (!gearItemId) return
+function getGearItemPath(gearItemId?: string): string {
+  if (!gearItemId) return '/gear/locker'
   const found = gearItems.value.find(i => String(i.id) === String(gearItemId))
-  router.push(getGearItemProductPath(found || { id: gearItemId }))
+  return getGearItemProductPath(found || { id: gearItemId })
 }
 
 onMounted(async () => {
@@ -261,7 +263,11 @@ onMounted(async () => {
       </div>
 
       <!-- Empty State when no reviews match search/filter -->
-      <div v-if="filteredInsights.length === 0" class="insights-empty-state font-mono">
+      <div v-if="filteredInsights.length === 0 && isGearLoading" class="insights-empty-state font-mono">
+        <LoadingSpinner size="lg" tone="pine" label="LOADING GEAR REVIEWS..." />
+      </div>
+
+      <div v-else-if="filteredInsights.length === 0" class="insights-empty-state font-mono">
         <span class="material-symbols-outlined empty-icon">manage_search</span>
         <p class="empty-title">
           {{
@@ -290,15 +296,22 @@ onMounted(async () => {
 
       <!-- Insights Stream List -->
       <div v-else class="insights-stream">
-        <NuxtLink
+        <article
           v-for="insight in filteredInsights"
           :key="insight.id"
-          :to="getGearReviewPath(insight)"
           class="ledger-card"
         >
           <!-- Card Thumbnail Hero -->
           <div class="card-hero-wrap">
-            <img :src="insight.image || DEFAULT_GEAR_HERO_IMAGE" :alt="insight.title" class="card-hero-img" loading="lazy" />
+            <img
+              :src="insight.image || DEFAULT_GEAR_HERO_IMAGE"
+              :srcset="insight.image ? insight.imageSrcset : undefined"
+              sizes="(max-width: 640px) 100vw, 420px"
+              :alt="insight.title"
+              class="card-hero-img"
+              loading="lazy"
+              decoding="async"
+            />
             <div class="hero-overlay-tag font-mono">
               {{ insight.tag }}
             </div>
@@ -314,7 +327,11 @@ onMounted(async () => {
               <span class="meta-category">{{ insight.category }}</span>
             </div>
 
-            <h2 class="card-headline font-serif">{{ insight.title }}</h2>
+            <h2 class="card-headline font-serif">
+              <NuxtLink :to="getGearReviewPath(insight)" class="card-stretched-link">
+                {{ insight.title }}
+              </NuxtLink>
+            </h2>
 
             <p class="card-excerpt font-serif">
               {{ insight.summary }}
@@ -338,21 +355,21 @@ onMounted(async () => {
 
             <!-- Footer Action: Linked Gear Item + Read Review -->
             <div class="card-footer">
-              <button
-                type="button"
+              <NuxtLink
+                v-if="insight.gearItemId"
+                :to="getGearItemPath(insight.gearItemId)"
                 class="coord-tag gear-link-chip font-mono"
                 title="View this item in My Gear"
-                @click.prevent="navigateToGearItem(insight.gearItemId)"
               >
                 <span class="material-symbols-outlined text-[13px]">backpack</span>
                 <span>{{ insight.gearItemName || insight.equipmentTested.split('(')[0].trim() }}</span>
-              </button>
+              </NuxtLink>
               <span class="read-action font-mono">
                 READ REVIEW <span class="material-symbols-outlined" style="font-size: 14px;">arrow_forward</span>
               </span>
             </div>
           </div>
-        </NuxtLink>
+        </article>
       </div>
     </main>
   </GearLedgerShell>
@@ -598,6 +615,7 @@ onMounted(async () => {
 }
 
 .ledger-card {
+  position: relative;
   display: block;
   text-decoration: none;
   color: inherit;
@@ -608,6 +626,18 @@ onMounted(async () => {
   box-shadow: var(--color-card-shadow);
   cursor: pointer;
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.card-stretched-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.card-stretched-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
 }
 
 .ledger-card:hover {
@@ -763,9 +793,12 @@ onMounted(async () => {
 }
 
 .gear-link-chip {
+  position: relative;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  text-decoration: none;
   background: rgba(238, 223, 197, 0.35);
   border: 1px solid rgba(115, 120, 116, 0.3);
   border-radius: 4px;

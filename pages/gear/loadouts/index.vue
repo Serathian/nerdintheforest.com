@@ -4,10 +4,12 @@ import type { LoadoutKit } from '~/utils/gearKitTransformers'
 import { useNitfCms } from '~/composables/useNitfCms'
 import { getLoadoutPath } from '~/utils/gearLedger'
 import GearLedgerShell from '~/components/gear/GearLedgerShell.vue'
+import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
 
-const { gearItems, gearInsights, loadoutKits, error: cmsError, fetchGear } = useNitfCms()
+const { gearItems, gearInsights, loadoutKits, isLoading: isCmsLoading, error: cmsError, fetchGear } = useNitfCms()
 
-await useAsyncData('nitf-gear-loadouts', () => fetchGear())
+const { pending: isGearPending } = await useAsyncData('nitf-gear-loadouts', () => fetchGear())
+const isGearLoading = computed(() => Boolean(isGearPending?.value || isCmsLoading.value))
 
 useHead({
   title: 'Field Loadouts — Gear Ledger | Nerd in the Forest',
@@ -104,9 +106,11 @@ function getKitItemsCount(kit: LoadoutKit): number {
             :to="getLoadoutPath(kit)"
             class="loadout-browser-card"
           >
-            <div v-if="kit.heroImage || kit.gallery?.[0]?.url" class="loadout-card-media">
+            <div v-if="kit.cardImage || kit.heroImage || kit.gallery?.[0]?.thumbnailUrl || kit.gallery?.[0]?.url" class="loadout-card-media">
               <img
-                :src="kit.heroImage || kit.gallery?.[0]?.url"
+                :src="kit.cardImage || kit.heroImage || kit.gallery?.[0]?.thumbnailUrl || kit.gallery?.[0]?.url"
+                :srcset="kit.heroSrcset || kit.gallery?.[0]?.srcset"
+                sizes="(max-width: 640px) 100vw, 420px"
                 :alt="kit.title"
                 class="loadout-card-img"
                 loading="lazy"
@@ -137,6 +141,10 @@ function getKitItemsCount(kit: LoadoutKit): number {
               </div>
             </div>
           </NuxtLink>
+        </div>
+
+        <div v-else-if="isGearLoading" class="insights-empty-state font-mono">
+          <LoadingSpinner size="lg" tone="pine" label="LOADING FIELD LOADOUTS..." />
         </div>
 
         <div v-else class="insights-empty-state font-mono">
