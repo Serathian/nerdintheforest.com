@@ -118,7 +118,8 @@ const availableAmenities = [
   { id: 'Wood Shed', ...getAmenityMeta('timber_shelter') },
   { id: 'Outhouse', ...getAmenityMeta('outhouse') },
   { id: 'Large Tent Pitch', ...getAmenityMeta('large_tent_pitch') },
-  { id: 'Parking', ...getAmenityMeta('parking') }
+  { id: 'Parking', ...getAmenityMeta('parking') },
+  { id: 'Kitchen', ...getAmenityMeta('forest_kitchen') }
 ]
 
 const hasActiveFilters = computed(() => {

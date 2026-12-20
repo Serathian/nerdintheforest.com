@@ -72,6 +72,7 @@ export type LocationAmenity =
   | 'outhouse'
   | 'parking'
   | 'picnic_table'
+  | 'forest_kitchen'
 
 export interface Location {
   id: string
@@ -140,7 +141,7 @@ export interface Dispatch {
   locations: Relation<Location>[]
   loadout?: Relation<Loadout>
   gallery?: DispatchGalleryItem[]
-  excerpt: string          // summary for ledger cards
+  excerpt?: string         // summary for ledger cards
   weather?: string         // e.g. "4°C • MIST • 1018 HPA"
   heroImage?: CmsMedia | string
   content: string | ContentBlock[] // RichText / paragraphs & inline media

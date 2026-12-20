@@ -79,6 +79,10 @@ describe('utils/formatters Specification', () => {
     const picnicTable = getAmenityMeta('picnic_table')
     expect(picnicTable.label).toBe('Picnic Table')
     expect(picnicTable.icon).toBe('deck')
+
+    const kitchen = getAmenityMeta('forest_kitchen')
+    expect(kitchen.label).toBe('Forest Kitchen')
+    expect(kitchen.icon).toBe('skillet')
   })
 
   it('supports multi-location dispatches registering visits to all linked locations', () => {

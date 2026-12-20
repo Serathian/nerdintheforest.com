@@ -138,7 +138,7 @@ describe('useNitfCms Composable & Data Transformers', () => {
       longitude: 24.125,
       elevation: 180,
       summary: 'Timber kota on the eastern shore of Kaitajärvi lake.',
-      amenities: ['timber_shelter', 'stone_hearth', 'outhouse'],
+      amenities: ['timber_shelter', 'stone_hearth', 'outhouse', 'forest_kitchen'],
       area: {
         id: 6,
         name: 'Pirkanmaa',
@@ -160,7 +160,7 @@ describe('useNitfCms Composable & Data Transformers', () => {
     expect(loc.id).toBe('kaitajarvi-kota')
     expect(loc.category).toBe('lappish_hut')
     expect(loc.latitude).toBe(61.852)
-    expect(loc.amenities).toEqual(['timber_shelter', 'stone_hearth', 'outhouse'])
+    expect(loc.amenities).toEqual(['timber_shelter', 'stone_hearth', 'outhouse', 'forest_kitchen'])
     expect(loc.trailhead).toBeDefined()
     expect(typeof loc.trailhead).toBe('object')
     if (typeof loc.trailhead === 'object') {
@@ -176,6 +176,7 @@ describe('useNitfCms Composable & Data Transformers', () => {
     expect(fieldNote.visitedCount).toBe(0)
     expect(fieldNote.amenities.some(a => a.icon === 'cabin')).toBe(true)
     expect(fieldNote.amenities.some(a => a.icon === 'local_fire_department')).toBe(true)
+    expect(fieldNote.amenities.some(a => a.icon === 'skillet' && a.label === 'Forest Kitchen')).toBe(true)
   })
 
   it('transforms CMS gear sets and loadouts safely skipping null or unresolved set refs', async () => {
