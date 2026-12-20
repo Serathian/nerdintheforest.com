@@ -187,13 +187,15 @@ useHead(() => {
       </main>
 
       <!-- Gear Item Product Page -->
-      <main v-else class="product-dossier">
+      <template v-else>
         <nav class="product-nav font-mono" aria-label="Gear item navigation">
           <NuxtLink to="/gear/locker" class="back-to-gear-btn">
             <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_back</span>
             <span>GEAR LEDGER</span>
           </NuxtLink>
         </nav>
+
+        <main class="product-dossier">
 
         <!-- Hero & Media Card -->
         <section class="product-hero-card">
@@ -421,7 +423,8 @@ useHead(() => {
             Stored in the Equipment Locker — not currently assigned to a field loadout.
           </p>
         </section>
-      </main>
+        </main>
+      </template>
     </div>
   </div>
 </template>
