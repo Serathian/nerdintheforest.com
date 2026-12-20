@@ -13,7 +13,7 @@ const route = useRoute()
 const config = useRuntimeConfig()
 const siteUrl = ((config.public?.siteUrl as string) || 'https://nerdintheforest.com').replace(/\/$/, '')
 
-const { hasFieldPass, fetchSession, openAuthModal } = useFieldPass()
+const { hasFieldPass, fetchSession, openAuthModal, mapQuietOnly } = useFieldPass()
 
 await useAsyncData('nitf-field-pass-session', () => fetchSession())
 
@@ -39,6 +39,7 @@ useHead(() => {
 const activeInspection = useState<ActiveInspection | null>('activeDispatchInspection', () => null)
 const mapQuietPinsCount = useState<number>('nitf-map-quiet-pins-count', () => 0)
 const showMapQuietPins = computed(() => route.path === '/' && hasFieldPass.value && mapQuietPinsCount.value > 0)
+const isMapQuietFilterActive = computed(() => route.path === '/' && hasFieldPass.value && mapQuietOnly.value)
 
 watch(
   () => route.fullPath,
@@ -94,6 +95,10 @@ watch(
             >
               {{ mapQuietPinsCount }} QUIET {{ mapQuietPinsCount === 1 ? 'PIN' : 'PINS' }}
             </span>
+          </template>
+          <template v-if="isMapQuietFilterActive">
+            <span class="global-pass-divider" aria-hidden="true" />
+            <span class="global-pass-filter-pill">QUIET ONLY</span>
           </template>
         </ClientOnly>
       </button>
@@ -261,6 +266,16 @@ watch(
 
 .global-pass-quiet-count {
   color: #f5d27a;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.global-pass-filter-pill {
+  color: #1b2e24;
+  background-color: #f5d27a;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 8.5px;
   font-weight: 700;
   letter-spacing: 0.06em;
 }

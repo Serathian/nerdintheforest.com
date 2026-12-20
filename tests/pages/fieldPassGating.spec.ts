@@ -708,10 +708,36 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
         member: { email: 'hiker@example.com', status: 'active' },
         devCapabilities: { mockCheckout: false, devOutbox: false }
       }
-      const memberHtml = await renderSfcToHtml(Modal)
-      expect(memberHtml).toContain('PASS ACTIVE')
-      expect(memberHtml).toContain('hiker@example.com')
-      expect(memberHtml).toContain('SIGN OUT')
+      currentRoute.path = '/'
+      currentRoute.fullPath = '/'
+      const memberHtmlOnMap = await renderSfcToHtml(Modal)
+      expect(memberHtmlOnMap).toContain('PASS ACTIVE')
+      expect(memberHtmlOnMap).toContain('hiker@example.com')
+      expect(memberHtmlOnMap).toContain('SIGN OUT')
+      expect(memberHtmlOnMap).toContain('FILTER BY QUIET SPOTS')
+      expect(memberHtmlOnMap).toContain('data-testid="notch-quiet-filter-btn"')
+      expect(memberHtmlOnMap).toContain('aria-pressed="false"')
+
+      stateStore.get('nitf-map-quiet-only')!.value = true
+      const memberHtmlQuietActive = await renderSfcToHtml(Modal)
+      expect(memberHtmlQuietActive).toContain('aria-pressed="true"')
+      expect(memberHtmlQuietActive).toContain('>ON<')
+
+      currentRoute.path = '/ledger'
+      currentRoute.fullPath = '/ledger'
+      const memberHtmlOffMap = await renderSfcToHtml(Modal)
+      expect(memberHtmlOffMap).not.toContain('FILTER BY QUIET SPOTS')
+      expect(memberHtmlOffMap).not.toContain('notch-quiet-filter-btn')
+    })
+
+    it('app.vue and pages/index.vue wire nitf-map-quiet-only for the top notch quiet spots filter', () => {
+      const appSrc = loadSource('app.vue')
+      expect(appSrc).toContain('isMapQuietFilterActive')
+      expect(appSrc).toContain('QUIET ONLY')
+
+      const indexSrc = loadSource('pages/index.vue')
+      expect(indexSrc).toContain('watch(mapQuietOnly')
+      expect(indexSrc).toContain('setMapQuietOnly')
     })
 
     it('pages/field-pass/index.vue strictly hides dev helper panel unless devCapabilities flags are enabled', async () => {

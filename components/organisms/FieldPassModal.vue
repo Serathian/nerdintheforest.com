@@ -2,17 +2,23 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useFieldPass } from '~/composables/useFieldPass'
 
+const route = useRoute()
+
 const {
   hasFieldPass,
   member,
   isLoading,
   isAuthModalOpen,
   authModalContext,
+  mapQuietOnly,
+  toggleMapQuietOnly,
   closeAuthModal,
   startCheckout,
   requestMagicLink,
   logout
 } = useFieldPass()
+
+const isMapRoute = computed(() => route.path === '/')
 
 const dialogRef = ref<HTMLDialogElement | null>(null)
 const magicEmailInputRef = ref<HTMLInputElement | null>(null)
@@ -184,6 +190,11 @@ async function handleLogout() {
     errorMessage.value = err?.message || 'Unable to sign out right now.'
   }
 }
+
+function handleToggleQuietSpots() {
+  toggleMapQuietOnly()
+  handleClose()
+}
 </script>
 
 <template>
@@ -236,6 +247,25 @@ async function handleLogout() {
           </div>
 
           <div class="modal-actions-stack font-mono">
+            <button
+              v-if="isMapRoute"
+              type="button"
+              data-testid="notch-quiet-filter-btn"
+              :class="['quiet-filter-action-btn', { active: mapQuietOnly }]"
+              :aria-pressed="mapQuietOnly ? 'true' : 'false'"
+              @click="handleToggleQuietSpots"
+            >
+              <span class="quiet-filter-action-label">
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
+                  {{ mapQuietOnly ? 'filter_alt_off' : 'filter_alt' }}
+                </span>
+                <span>FILTER BY QUIET SPOTS</span>
+              </span>
+              <span :class="['quiet-action-pill', { on: mapQuietOnly }]">
+                {{ mapQuietOnly ? 'ON' : 'OFF' }}
+              </span>
+            </button>
+
             <NuxtLink to="/field-pass" class="secondary-btn" @click="handleClose">
               <span class="material-symbols-outlined text-[15px]" aria-hidden="true">badge</span>
               <span>MANAGE FIELD PASS</span>
@@ -658,6 +688,61 @@ async function handleLogout() {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.quiet-filter-action-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(212, 163, 56, 0.55);
+  background-color: rgba(254, 249, 237, 0.96);
+  color: var(--color-primary, #1b2e24);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.quiet-filter-action-btn:hover {
+  border-color: #d4a338;
+  background-color: #ffffff;
+}
+
+.quiet-filter-action-btn.active {
+  background-color: var(--color-primary, #1b2e24);
+  border-color: #d4a338;
+  color: #faf4e8;
+}
+
+.quiet-filter-action-btn.active:hover {
+  background-color: #233a2e;
+}
+
+.quiet-filter-action-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.quiet-action-pill {
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  background-color: rgba(27, 46, 36, 0.1);
+  color: var(--color-primary, #1b2e24);
+}
+
+.quiet-action-pill.on {
+  background-color: #d4a338;
+  color: #1b2e24;
 }
 
 .secondary-btn,

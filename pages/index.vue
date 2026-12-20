@@ -54,7 +54,19 @@ const filters = ref<FilterState>({
 const ssrCookieHeader = typeof window === 'undefined' ? (captureSsrCookieHeader() ?? '') : undefined
 
 const { fieldNotes, mapWaypoints, locations, dispatches, lockedLocationTeasers, error: cmsError, fetchAreas, fetchPosts, fetchWaypoints, fetchLockedLocationTeasers, fetchDispatchBySlug, fetchLocationBySlug } = useNitfCms()
-const { hasFieldPass, openAuthModal } = useFieldPass()
+const { hasFieldPass, openAuthModal, mapQuietOnly, setMapQuietOnly } = useFieldPass()
+
+watch(mapQuietOnly, (quietOnly) => {
+  const normalized = hasFieldPass.value ? Boolean(quietOnly) : false
+  if (Boolean(filters.value.quietOnly) !== normalized) {
+    filters.value.quietOnly = normalized
+    showNotification(
+      normalized
+        ? `Showing ${filteredFieldNotes.value.length} quiet ${filteredFieldNotes.value.length === 1 ? 'spot' : 'spots'}`
+        : 'Showing all locations'
+    )
+  }
+})
 
 const lockedDeepLink = ref<{ type: 'dispatch' | 'location'; slug: string } | null>(null)
 
@@ -624,6 +636,7 @@ watch(hasFieldPass, async (unlocked, prev) => {
     isDossierOpen.value = false
     isReaderOpen.value = false
     filters.value.quietOnly = false
+    setMapQuietOnly(false)
     await Promise.all([fetchAreas(), fetchWaypoints(), fetchPosts(), fetchLockedLocationTeasers()])
     if (activeDispatchSlug.value) {
       const stillFound = dispatches.value.find(
@@ -736,6 +749,7 @@ watch(
 
 onUnmounted(() => {
   mapQuietPinsCount.value = 0
+  setMapQuietOnly(false)
 })
 
 // Selected Note Details
@@ -872,6 +886,7 @@ function handleOpenFilters() {
 function handleApplyFilters(newFilters: FilterState) {
   const previousArea = filters.value.area
   filters.value = { ...newFilters }
+  setMapQuietOnly(Boolean(newFilters.quietOnly))
   activeCategory.value = newFilters.category
   showNotification(`Filters applied: ${filteredFieldNotes.value.length} discoveries found`)
 
@@ -904,6 +919,7 @@ function handleResetFilters() {
   }
   activeCategory.value = 'ALL'
   searchQuery.value = ''
+  setMapQuietOnly(false)
   showNotification('Filters reset to default')
 
   if (previousArea !== 'ALL') {
