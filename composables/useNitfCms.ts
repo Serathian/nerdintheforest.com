@@ -1032,8 +1032,17 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
   const gearCategories = sharedRef<LoadoutCategory[]>('nitf-gear-categories', () => [])
   const lockerGearSets = sharedRef<LoadoutCategoryItem[]>('nitf-locker-gear-sets', () => [])
   let rawLoadoutDocs: any[] = []
-  const isLoading = ref(false)
+  const pendingRequests = ref(0)
+  const isLoading = computed(() => pendingRequests.value > 0)
   const error = ref<string | null>(null)
+
+  function beginRequest() {
+    pendingRequests.value += 1
+  }
+
+  function endRequest() {
+    pendingRequests.value = Math.max(0, pendingRequests.value - 1)
+  }
   const totalLockedCount = computed(() =>
     areas.value.reduce((sum, a) => sum + (a.lockedCount || 0), 0)
   )
@@ -1107,6 +1116,7 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
   }
 
   async function fetchAreas(): Promise<{ docs: Area[] }> {
+    beginRequest()
     try {
       const base = getResolvedApiBase()
       const data = await fetchFromCms<{ docs: any[] }>('/nitf_areas?limit=100', base, getCapturedCookieArg())
@@ -1116,12 +1126,14 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
       }
     } catch (e: any) {
       error.value = e?.message || 'Could not fetch areas from CMS'
+    } finally {
+      endRequest()
     }
     return { docs: areas.value }
   }
 
   async function fetchPosts(): Promise<{ docs: Dispatch[] }> {
-    isLoading.value = true
+    beginRequest()
     error.value = null
     try {
       const base = getResolvedApiBase()
@@ -1129,18 +1141,18 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
       if (data && Array.isArray(data.docs)) {
         dispatches.value = data.docs.map(transformCmsDispatch)
         rebuildDerivedViews()
-        isLoading.value = false
         return { docs: dispatches.value }
       }
     } catch (e: any) {
       error.value = e?.message || 'Could not fetch dispatches from CMS'
     } finally {
-      isLoading.value = false
+      endRequest()
     }
     return { docs: dispatches.value }
   }
 
   async function fetchLockedDispatchTeasers(): Promise<{ docs: LockedDispatchTeaser[] }> {
+    beginRequest()
     try {
       const isServer = typeof window === 'undefined'
       const base = isServer ? getResolvedApiBase() : '/api'
@@ -1169,11 +1181,14 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
       }
     } catch {
       // Non-critical teaser feed; fail closed with empty list
+    } finally {
+      endRequest()
     }
     return { docs: lockedDispatchTeasers.value }
   }
 
   async function fetchLockedLocationTeasers(): Promise<{ docs: LockedLocationTeaser[] }> {
+    beginRequest()
     try {
       const isServer = typeof window === 'undefined'
       const base = isServer ? getResolvedApiBase() : '/api'
@@ -1194,12 +1209,14 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
       }
     } catch {
       // Non-critical teaser feed; fail closed with empty list
+    } finally {
+      endRequest()
     }
     return { docs: lockedLocationTeasers.value }
   }
 
   async function fetchWaypoints(): Promise<{ docs: TransformedMapWaypoint[] }> {
-    isLoading.value = true
+    beginRequest()
     error.value = null
     try {
       const base = getResolvedApiBase()
@@ -1211,81 +1228,90 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
       if (data && Array.isArray(data.docs)) {
         locations.value = data.docs.map(transformCmsLocation)
         rebuildDerivedViews()
-        isLoading.value = false
         return { docs: mapWaypoints.value }
       }
     } catch (e: any) {
       error.value = e?.message || 'Could not fetch locations from CMS'
     } finally {
-      isLoading.value = false
+      endRequest()
     }
     return { docs: mapWaypoints.value }
   }
 
   async function fetchLocationBySlug(slug: string): Promise<Location | null> {
-    // 1. Try querying CMS for this specific slug first
+    beginRequest()
     try {
-      const base = getResolvedApiBase()
-      const data = await fetchFromCms<{ docs: any[] }>(`/nitf_locations?where[slug][equals]=${encodeURIComponent(slug)}&depth=2&limit=1`, base, getCapturedCookieArg())
-      if (data && Array.isArray(data.docs) && data.docs.length > 0) {
-        const transformed = transformCmsLocation(data.docs[0])
-        const existingIdx = locations.value.findIndex(l => l.slug === slug || l.id === slug)
-        if (existingIdx >= 0) {
-          locations.value[existingIdx] = transformed
-        } else {
-          locations.value.push(transformed)
+      // 1. Try querying CMS for this specific slug first
+      try {
+        const base = getResolvedApiBase()
+        const data = await fetchFromCms<{ docs: any[] }>(`/nitf_locations?where[slug][equals]=${encodeURIComponent(slug)}&depth=2&limit=1`, base, getCapturedCookieArg())
+        if (data && Array.isArray(data.docs) && data.docs.length > 0) {
+          const transformed = transformCmsLocation(data.docs[0])
+          const existingIdx = locations.value.findIndex(l => l.slug === slug || l.id === slug)
+          if (existingIdx >= 0) {
+            locations.value[existingIdx] = transformed
+          } else {
+            locations.value.push(transformed)
+          }
+          await fetchPosts()
+          return transformed
         }
-        await fetchPosts()
-        return transformed
+      } catch {
+        // CMS offline or error, continue to fallback
       }
-    } catch {
-      // CMS offline or error, continue to fallback
-    }
 
-    // 2. Try fetching all waypoints from CMS
-    try {
-      await fetchWaypoints()
-      await fetchPosts()
-      const foundInCms = locations.value.find(l => l.slug === slug || l.id === slug)
-      if (foundInCms) return foundInCms
-    } catch (e: any) {
-      error.value = e?.message || 'Could not fetch locations from CMS'
-    }
+      // 2. Try fetching all waypoints from CMS
+      try {
+        await fetchWaypoints()
+        await fetchPosts()
+        const foundInCms = locations.value.find(l => l.slug === slug || l.id === slug)
+        if (foundInCms) return foundInCms
+      } catch (e: any) {
+        error.value = e?.message || 'Could not fetch locations from CMS'
+      }
 
-    // 3. Return previously fetched location if present, otherwise null
-    return locations.value.find(l => l.slug === slug || l.id === slug) || null
+      // 3. Return previously fetched location if present, otherwise null
+      return locations.value.find(l => l.slug === slug || l.id === slug) || null
+    } finally {
+      endRequest()
+    }
   }
 
   async function fetchDispatchBySlug(slug: string): Promise<Dispatch | null> {
-    // 1. Try querying CMS for this specific slug
+    beginRequest()
     try {
-      const base = getResolvedApiBase()
-      const data = await fetchFromCms<{ docs: any[] }>(`/nitf_dispatches?where[slug][equals]=${encodeURIComponent(slug)}&depth=2&limit=1`, base, getCapturedCookieArg())
-      if (data && Array.isArray(data.docs) && data.docs.length > 0) {
-        const transformed = transformCmsDispatch(data.docs[0])
-        const existingIdx = dispatches.value.findIndex(d => d.slug === slug || d.id === slug)
-        if (existingIdx >= 0) {
-          dispatches.value[existingIdx] = transformed
-        } else {
-          dispatches.value.push(transformed)
+      // 1. Try querying CMS for this specific slug
+      try {
+        const base = getResolvedApiBase()
+        const data = await fetchFromCms<{ docs: any[] }>(`/nitf_dispatches?where[slug][equals]=${encodeURIComponent(slug)}&depth=2&limit=1`, base, getCapturedCookieArg())
+        if (data && Array.isArray(data.docs) && data.docs.length > 0) {
+          const transformed = transformCmsDispatch(data.docs[0])
+          const existingIdx = dispatches.value.findIndex(d => d.slug === slug || d.id === slug)
+          if (existingIdx >= 0) {
+            dispatches.value[existingIdx] = transformed
+          } else {
+            dispatches.value.push(transformed)
+          }
+          return transformed
         }
-        return transformed
+      } catch {
+        // Specific slug query failed; try loading dispatches list
       }
-    } catch {
-      // Specific slug query failed; try loading dispatches list
-    }
 
-    // 2. Fetch all dispatches from CMS
-    try {
-      await fetchPosts()
-      const found = dispatches.value.find(d => d.slug === slug || d.id === slug)
-      if (found) return found
-    } catch (e: any) {
-      error.value = e?.message || 'Could not fetch dispatches from CMS'
-    }
+      // 2. Fetch all dispatches from CMS
+      try {
+        await fetchPosts()
+        const found = dispatches.value.find(d => d.slug === slug || d.id === slug)
+        if (found) return found
+      } catch (e: any) {
+        error.value = e?.message || 'Could not fetch dispatches from CMS'
+      }
 
-    // 3. Return previously fetched dispatch if present, otherwise null
-    return dispatches.value.find(d => d.slug === slug || d.id === slug) || null
+      // 3. Return previously fetched dispatch if present, otherwise null
+      return dispatches.value.find(d => d.slug === slug || d.id === slug) || null
+    } finally {
+      endRequest()
+    }
   }
 
   function rebuildGearViews() {
@@ -1378,7 +1404,7 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
   }
 
   async function fetchGear() {
-    isLoading.value = true
+    beginRequest()
     error.value = null
     try {
       await fetchGearTypes()
@@ -1388,7 +1414,7 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
     } catch (e: any) {
       error.value = e?.message || 'Could not fetch gear ledger from CMS'
     } finally {
-      isLoading.value = false
+      endRequest()
     }
     return {
       gearItems: gearItems.value,

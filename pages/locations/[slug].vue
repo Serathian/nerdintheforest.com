@@ -13,6 +13,7 @@ import type { Location, Dispatch } from '~/types/models'
 import ElevationProfile from '~/components/atoms/ElevationProfile.vue'
 import YouTubeEmbed from '~/components/atoms/YouTubeEmbed.vue'
 import FieldPassGateCard from '~/components/molecules/FieldPassGateCard.vue'
+import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
 import { useTrailheadNav } from '~/composables/useTrailheadNav'
 import { useNitfCms, captureSsrCookieHeader } from '~/composables/useNitfCms'
 import { useFieldPass } from '~/composables/useFieldPass'
@@ -27,7 +28,7 @@ const slug = computed(() => String(route.params.slug || ''))
 // Kept strictly in closure memory — never stored in useState.
 const ssrCookieHeader = typeof window === 'undefined' ? (captureSsrCookieHeader() ?? '') : undefined
 
-const { locations, dispatches, areas, fetchWaypoints, fetchPosts, fetchAreas, fetchLocationBySlug } = useNitfCms()
+const { locations, dispatches, areas, isLoading: isCmsLoading, fetchWaypoints, fetchPosts, fetchAreas, fetchLocationBySlug } = useNitfCms()
 const { hasFieldPass } = useFieldPass()
 
 async function checkGateStatus(
@@ -55,7 +56,7 @@ async function checkGateStatus(
   }
 }
 
-const { data: asyncLocationPayload, refresh: refreshLocation } = await useAsyncData(
+const { data: asyncLocationPayload, pending: isLocationPending, refresh: refreshLocation } = await useAsyncData(
   `location-dossier-${slug.value}`,
   async () => {
     await Promise.all([
@@ -84,6 +85,11 @@ const asyncLocation = computed<Location | null>({
 })
 
 const isLoggingOut = ref(false)
+const isRefreshingLocation = ref(false)
+
+const isLocationLoading = computed(() =>
+  Boolean(isLocationPending?.value || isCmsLoading.value || isRefreshingLocation.value || isLoggingOut.value)
+)
 
 const currentLocation = computed<Location | null>(() => {
   if (isLoggingOut.value) return null
@@ -99,15 +105,20 @@ const isGateLocked = computed<boolean>(() => {
 
 watch(hasFieldPass, async (unlocked, prev) => {
   if (unlocked === prev) return
-  if (unlocked) {
-    isLoggingOut.value = false
-    await refreshLocation()
-  } else {
-    isLoggingOut.value = true
-    asyncLocation.value = null
-    locations.value = locations.value.filter(l => l.slug !== slug.value && l.id !== slug.value)
-    await refreshLocation()
-    isLoggingOut.value = false
+  isRefreshingLocation.value = true
+  try {
+    if (unlocked) {
+      isLoggingOut.value = false
+      await refreshLocation()
+    } else {
+      isLoggingOut.value = true
+      asyncLocation.value = null
+      locations.value = locations.value.filter(l => l.slug !== slug.value && l.id !== slug.value)
+      await refreshLocation()
+      isLoggingOut.value = false
+    }
+  } finally {
+    isRefreshingLocation.value = false
   }
 })
 
@@ -624,6 +635,11 @@ useHead({
         </div>
       </section>
     </main>
+
+    <!-- Loading State -->
+    <div v-else-if="isLocationLoading" class="not-found-state font-mono">
+      <LoadingSpinner size="lg" tone="pine" label="LOADING WAYPOINT DOSSIER..." />
+    </div>
 
     <!-- Gated State (Quiet Location) -->
     <main v-else-if="isGateLocked" class="location-body">

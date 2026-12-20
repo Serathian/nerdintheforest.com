@@ -4,6 +4,7 @@ import type { FieldNote } from '../../types/fieldNotes'
 import type { LockedLocationTeaser } from '~/composables/useNitfCms'
 import { useFieldPass } from '~/composables/useFieldPass'
 import RecentCard from './RecentCard.vue'
+import LoadingSpinner from '../atoms/LoadingSpinner.vue'
 
 interface Props {
   fieldNotes: FieldNote[]
@@ -11,11 +12,13 @@ interface Props {
   selectedId?: string
   hasAnyLocations?: boolean
   cmsError?: string | null
+  isLoading?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   lockedTeasers: () => [],
-  selectedId: ''
+  selectedId: '',
+  isLoading: false
 })
 
 const emit = defineEmits<{
@@ -136,6 +139,11 @@ function unlockQuietPlace(teaser: LockedLocationTeaser) {
           </div>
         </article>
       </template>
+    </div>
+
+    <!-- Loading state when waypoints are still being fetched -->
+    <div v-else-if="isLoading" class="empty-state">
+      <LoadingSpinner size="md" tone="pine" label="LOADING WAYPOINTS..." />
     </div>
 
     <!-- Empty state when active filters yield 0 matches -->

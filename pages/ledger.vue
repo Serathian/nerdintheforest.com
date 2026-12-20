@@ -6,6 +6,7 @@ import CategoryIcon from '~/components/atoms/CategoryIcon.vue'
 import type { Dispatch } from '~/types/models'
 import { useNitfCms, type LockedDispatchTeaser } from '~/composables/useNitfCms'
 import { useFieldPass } from '~/composables/useFieldPass'
+import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
 
 useHead({
   title: 'Field Ledger & Dispatches — Nerd in the Forest',
@@ -25,6 +26,7 @@ const {
   lockedDispatchTeasers,
   locations,
   areas,
+  isLoading: isCmsLoading,
   error: cmsError,
   fetchAreas,
   fetchWaypoints,
@@ -33,7 +35,7 @@ const {
 } = useNitfCms()
 const { hasFieldPass, openAuthModal } = useFieldPass()
 
-await useAsyncData('nitf-ledger-dispatches', async () => {
+const { pending: isLedgerPending } = await useAsyncData('nitf-ledger-dispatches', async () => {
   await Promise.all([
     fetchAreas(),
     fetchWaypoints(),
@@ -42,6 +44,8 @@ await useAsyncData('nitf-ledger-dispatches', async () => {
   ])
   return dispatches.value
 })
+
+const isLedgerLoading = computed(() => Boolean(isLedgerPending?.value || isCmsLoading.value))
 
 onMounted(async () => {
   await Promise.all([
@@ -254,7 +258,15 @@ function unlockQuietDispatch(teaser: LockedDispatchTeaser) {
 
       <!-- Entries Stream -->
       <main class="entries-stream">
-        <div v-if="ledgerEntries.length === 0" class="empty-state font-mono">
+        <div v-if="isLedgerLoading && ledgerEntries.length > 0" class="ledger-sync-banner font-mono">
+          <LoadingSpinner size="xs" tone="pine" inline label="SYNCING FIELD LEDGER..." />
+        </div>
+
+        <div v-if="ledgerEntries.length === 0 && isLedgerLoading" class="empty-state font-mono">
+          <LoadingSpinner size="lg" tone="pine" label="LOADING FIELD DISPATCHES..." />
+        </div>
+
+        <div v-else-if="ledgerEntries.length === 0" class="empty-state font-mono">
           <span class="material-symbols-outlined" style="font-size: 28px; color: var(--color-outline);">travel_explore</span>
           <p>
             {{
@@ -544,6 +556,16 @@ function unlockQuietDispatch(teaser: LockedDispatchTeaser) {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.ledger-sync-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background-color: var(--color-surface-container-low, #f7f0e2);
+  border: 1px solid rgba(27, 46, 36, 0.14);
 }
 
 .empty-state {

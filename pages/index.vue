@@ -7,6 +7,7 @@ import { buildInspectedRoute, collectInspectedRouteFocusPoints } from '~/utils/d
 import { filterFieldNotes } from '~/utils/fieldNoteFilters'
 import { useFieldPass } from '~/composables/useFieldPass'
 import { useNitfCms, captureSsrCookieHeader } from '~/composables/useNitfCms'
+import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
 
 useHead({
   title: 'Nerd in the Forest — Nordic Cartography & Adventure Atlas',
@@ -53,7 +54,7 @@ const filters = ref<FilterState>({
 // Kept strictly in closure memory — never stored in useState.
 const ssrCookieHeader = typeof window === 'undefined' ? (captureSsrCookieHeader() ?? '') : undefined
 
-const { fieldNotes, mapWaypoints, locations, dispatches, lockedLocationTeasers, error: cmsError, fetchAreas, fetchPosts, fetchWaypoints, fetchLockedLocationTeasers, fetchDispatchBySlug, fetchLocationBySlug } = useNitfCms()
+const { fieldNotes, mapWaypoints, locations, dispatches, lockedLocationTeasers, isLoading: isCmsLoading, error: cmsError, fetchAreas, fetchPosts, fetchWaypoints, fetchLockedLocationTeasers, fetchDispatchBySlug, fetchLocationBySlug } = useNitfCms()
 const { hasFieldPass, openAuthModal, mapQuietOnly, setMapQuietOnly } = useFieldPass()
 
 watch(mapQuietOnly, (quietOnly) => {
@@ -69,6 +70,7 @@ watch(mapQuietOnly, (quietOnly) => {
 })
 
 const lockedDeepLink = ref<{ type: 'dispatch' | 'location'; slug: string } | null>(null)
+const isDeepLinkLoading = ref(false)
 
 async function checkGateStatus(
   type: 'dispatch' | 'location',
@@ -96,7 +98,7 @@ async function checkGateStatus(
   }
 }
 
-await useAsyncData('nitf-atlas-cms', async () => {
+const { pending: isAtlasPending } = await useAsyncData('nitf-atlas-cms', async () => {
   await Promise.all([
     fetchAreas(),
     fetchWaypoints(),
@@ -105,6 +107,8 @@ await useAsyncData('nitf-atlas-cms', async () => {
   ])
   return true
 })
+
+const isAtlasLoading = computed(() => Boolean(isAtlasPending?.value || isCmsLoading.value))
 
 const activeDispatchSlug = computed(() => {
   return (route.query.dispatch as string) || (route.query.story as string) || ''
@@ -137,6 +141,7 @@ watch(activeDispatchSlug, async (slug, oldSlug) => {
   }
 
   // 2. Fetch directly from CMS
+  isDeepLinkLoading.value = true
   try {
     const fetched = await fetchDispatchBySlug(slug)
     if (fetched) {
@@ -146,6 +151,8 @@ watch(activeDispatchSlug, async (slug, oldSlug) => {
     }
   } catch {
     // Ignore fetch error
+  } finally {
+    isDeepLinkLoading.value = false
   }
 
   // 3. Fallback: check if slug matches a field note that has linked dispatches
@@ -1026,15 +1033,27 @@ function showNotification(msg: string) {
           @select-waypoint="handleSelectNote" @select-cluster="handleSelectCluster"
           @select-leg="handleSelectLeg" @map-click="handleMapClick"
           @ready="handleMapReady" />
+        <template #fallback>
+          <div class="map-loading-fallback">
+            <LoadingSpinner size="lg" tone="pine" label="LOADING TOPOGRAPHIC MAP..." />
+          </div>
+        </template>
       </ClientOnly>
 
       <!-- Map Controls (Zoom, Current Location, Layer Toggle) -->
       <MapControls :active-layer="activeLayer" :is-locating="isLocating" @zoom-in="handleZoomIn"
         @zoom-out="handleZoomOut" @locate="handleLocate" @toggle-layer="handleToggleLayer" />
 
+      <!-- Deep-link Dispatch Loading Pill -->
+      <Transition name="fade">
+        <div v-if="isDeepLinkLoading" class="toast-notification font-mono">
+          <LoadingSpinner size="xs" tone="inverse" inline label="LOADING DISPATCH..." />
+        </div>
+      </Transition>
+
       <!-- Live Toast Notification Banner -->
       <Transition name="fade">
-        <div v-if="notificationMessage" class="toast-notification font-mono">
+        <div v-if="notificationMessage && !isDeepLinkLoading" class="toast-notification font-mono">
           {{ notificationMessage }}
         </div>
       </Transition>
@@ -1065,7 +1084,7 @@ function showNotification(msg: string) {
     </main>
 
     <!-- TWO-ZONE BOTTOM DRAWER (docked fixed at bottom: 64px) -->
-    <MobileDrawer ref="drawerRef" :field-notes="filteredFieldNotes" :locked-teasers="visibleLockedLocationTeasers" :has-any-locations="fieldNotes.length > 0 || lockedLocationTeasers.length > 0" :cms-error="cmsError" :selected-id="selectedNoteId"
+    <MobileDrawer ref="drawerRef" :field-notes="filteredFieldNotes" :locked-teasers="visibleLockedLocationTeasers" :has-any-locations="fieldNotes.length > 0 || lockedLocationTeasers.length > 0" :cms-error="cmsError" :is-loading="isAtlasLoading" :selected-id="selectedNoteId"
       :search-query="searchQuery" :active-category="activeCategory" :selected-area="filters.area" :active-filter-count="activeFilterCount"
       :active-dispatch="activeInspectedDispatch" :inspected-waypoints="inspectedWaypoints"
       :selected-leg-index="selectedLegIndex"
@@ -1108,6 +1127,16 @@ function showNotification(msg: string) {
   right: 0;
   overflow: hidden;
   background-color: #e8e2d4;
+}
+
+.map-loading-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--color-surface, #f4ecda);
+  padding-bottom: 180px;
 }
 
 /* TOAST NOTIFICATION */

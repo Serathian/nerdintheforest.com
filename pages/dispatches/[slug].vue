@@ -7,6 +7,7 @@ import type { Dispatch, Location, Loadout } from '~/types/models'
 import { useFieldPass } from '~/composables/useFieldPass'
 import { useNitfCms, captureSsrCookieHeader } from '~/composables/useNitfCms'
 import FieldPassGateCard from '~/components/molecules/FieldPassGateCard.vue'
+import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -16,7 +17,7 @@ const slug = computed(() => String(route.params.slug || ''))
 // Kept strictly in closure memory — never stored in useState.
 const ssrCookieHeader = typeof window === 'undefined' ? (captureSsrCookieHeader() ?? '') : undefined
 
-const { dispatches, locations, loadouts, fetchLocationBySlug, fetchDispatchBySlug, fetchPosts, fetchWaypoints, fetchLoadouts } = useNitfCms()
+const { dispatches, locations, loadouts, isLoading: isCmsLoading, fetchLocationBySlug, fetchDispatchBySlug, fetchPosts, fetchWaypoints, fetchLoadouts } = useNitfCms()
 const { hasFieldPass, openAuthModal } = useFieldPass()
 
 async function checkGateStatus(
@@ -44,7 +45,7 @@ async function checkGateStatus(
   }
 }
 
-const { data: asyncDispatchPayload, refresh: refreshDispatch } = await useAsyncData(
+const { data: asyncDispatchPayload, pending: isDispatchPending, refresh: refreshDispatch } = await useAsyncData(
   `dispatch-article-${slug.value}`,
   async () => {
     await Promise.all([
@@ -73,6 +74,11 @@ const asyncDispatch = computed<Dispatch | null>({
 })
 
 const isLoggingOut = ref(false)
+const isRefreshingDispatch = ref(false)
+
+const isDispatchLoading = computed(() =>
+  Boolean(isDispatchPending?.value || isCmsLoading.value || isRefreshingDispatch.value || isLoggingOut.value)
+)
 
 const currentDispatch = computed<Dispatch | null>(() => {
   if (isLoggingOut.value) return null
@@ -86,15 +92,20 @@ const isGateLocked = computed<boolean>(() => {
 
 watch(hasFieldPass, async (unlocked, prev) => {
   if (unlocked === prev) return
-  if (unlocked) {
-    isLoggingOut.value = false
-    await refreshDispatch()
-  } else {
-    isLoggingOut.value = true
-    asyncDispatch.value = null
-    dispatches.value = dispatches.value.filter(d => d.slug !== slug.value && d.id !== slug.value)
-    await refreshDispatch()
-    isLoggingOut.value = false
+  isRefreshingDispatch.value = true
+  try {
+    if (unlocked) {
+      isLoggingOut.value = false
+      await refreshDispatch()
+    } else {
+      isLoggingOut.value = true
+      asyncDispatch.value = null
+      dispatches.value = dispatches.value.filter(d => d.slug !== slug.value && d.id !== slug.value)
+      await refreshDispatch()
+      isLoggingOut.value = false
+    }
+  } finally {
+    isRefreshingDispatch.value = false
   }
 })
 
@@ -750,6 +761,11 @@ useHead({
         </div>
       </article>
     </main>
+
+    <!-- Loading State -->
+    <div v-else-if="isDispatchLoading" class="not-found-state font-mono">
+      <LoadingSpinner size="lg" tone="pine" label="LOADING FIELD DISPATCH..." />
+    </div>
 
     <!-- Gated State (Quiet Location Linked Dispatch) -->
     <main v-else-if="isGateLocked" class="dispatch-body">
