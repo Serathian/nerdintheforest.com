@@ -188,6 +188,13 @@ useHead(() => {
 
       <!-- Gear Item Product Page -->
       <main v-else class="product-dossier">
+        <nav class="product-nav font-mono" aria-label="Gear item navigation">
+          <NuxtLink to="/gear/locker" class="back-to-gear-btn">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_back</span>
+            <span>GEAR LEDGER</span>
+          </NuxtLink>
+        </nav>
+
         <!-- Hero & Media Card -->
         <section class="product-hero-card">
           <div v-if="activeImage" class="product-gallery-block">
@@ -433,6 +440,32 @@ useHead(() => {
   max-width: 680px;
   margin: 0 auto;
   padding: 8px 16px 16px;
+}
+
+.product-nav {
+  margin-bottom: 12px;
+}
+
+.back-to-gear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(27, 46, 36, 0.24);
+  background-color: #ffffff;
+  color: #1b2e24;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.back-to-gear-btn:hover {
+  background-color: #1b2e24;
+  border-color: #1b2e24;
+  color: #fef9ed;
 }
 
 .product-empty-card {
