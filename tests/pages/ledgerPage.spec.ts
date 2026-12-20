@@ -1,0 +1,268 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { createSSRApp, defineComponent, ref, computed } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { parse, compileScript, compileTemplate } from 'vue/compiler-sfc'
+import ts from 'typescript'
+import { MARKER_STYLES, getMarkerStyle } from '../../utils/mapMarkers'
+
+const ROOT_DIR = resolve(__dirname, '../..')
+
+function loadSource(relPath: string): string {
+  return readFileSync(resolve(ROOT_DIR, relPath), 'utf8')
+}
+
+async function compileSfc(
+  relPath: string,
+  resolveImport: (spec: string) => any
+) {
+  const fullPath = resolve(ROOT_DIR, relPath)
+  const source = readFileSync(fullPath, 'utf8')
+  const { descriptor } = parse(source, { filename: fullPath })
+  const id = relPath.replace(/[^a-zA-Z0-9]/g, '_')
+
+  const compiledScript = compileScript(descriptor, {
+    id,
+    inlineTemplate: false
+  })
+
+  const transpiled = ts.transpileModule(compiledScript.content, {
+    compilerOptions: {
+      module: ts.ModuleKind.ESNext,
+      target: ts.ScriptTarget.ES2022,
+      importsNotUsedAsValues: ts.ImportsNotUsedAsValues.Remove
+    }
+  })
+
+  const compiledTemplate = descriptor.template
+    ? compileTemplate({
+        source: descriptor.template.content,
+        filename: fullPath,
+        id,
+        compilerOptions: {
+          expressionPlugins: ['typescript'],
+          bindingMetadata: compiledScript.bindings
+        }
+      })
+    : null
+
+  const vueRuntime = await import('vue')
+
+  const importBindings: string[] = []
+  const bodyCode = transpiled.outputText
+    .replace(
+      /import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?/g,
+      (_match, clause: string, spec: string) => {
+        const key = JSON.stringify(spec)
+        const trimmed = clause.trim()
+        if (trimmed.startsWith('{')) {
+          const normalized = trimmed.replace(/\s+as\s+/g, ': ')
+          importBindings.push(`const ${normalized} = __resolveImport(${key});`)
+        } else {
+          importBindings.push(`const ${trimmed} = __resolveImport(${key}).default || __resolveImport(${key});`)
+        }
+        return ''
+      }
+    )
+    .replace(/export\s+default\s+/, 'const __sfc__ = ')
+
+  let renderFn: any = undefined
+  if (compiledTemplate) {
+    const tplCode = compiledTemplate.code
+      .replace(/import\s+\{([^}]+)\}\s+from\s+['"]vue['"];?/, (_m, names: string) => {
+        const normalized = names.replace(/\s+as\s+/g, ': ')
+        return `const {${normalized}} = __vue__;`
+      })
+      .replace(/export\s+function\s+render/, 'function render')
+    const transpiledTpl = ts.transpileModule(tplCode, {
+      compilerOptions: {
+        module: ts.ModuleKind.ESNext,
+        target: ts.ScriptTarget.ES2022
+      }
+    })
+    renderFn = new Function('__vue__', `${transpiledTpl.outputText}; return render;`)(vueRuntime)
+  }
+
+  const AsyncFn = Object.getPrototypeOf(async function () {}).constructor
+  const factory = new AsyncFn(
+    '__resolveImport',
+    '__vue__',
+    `
+    ${importBindings.join('\n')}
+    ${bodyCode}
+    return __sfc__;
+    `
+  )
+  const sfc = await factory(resolveImport, vueRuntime)
+  if (renderFn) {
+    sfc.render = renderFn
+  }
+  return sfc
+}
+
+async function renderComponentToHtml(comp: any, props: Record<string, any> = {}): Promise<string> {
+  const Wrapper = defineComponent({
+    name: 'LedgerTestApp',
+    setup() {
+      return { comp, props }
+    },
+    template: `<Suspense><component :is="comp" v-bind="props" /></Suspense>`
+  })
+  const app = createSSRApp(Wrapper)
+  return renderToString(app)
+}
+
+describe('Ledger Page Location Badge Icons (Issue #65)', () => {
+  const stateStore = new Map<string, any>()
+
+  beforeEach(() => {
+    stateStore.clear()
+    vi.stubGlobal('useState', (key: string, init?: () => any) => {
+      if (!stateStore.has(key)) {
+        stateStore.set(key, ref(init ? init() : undefined))
+      }
+      return stateStore.get(key)
+    })
+    vi.stubGlobal('useRuntimeConfig', () => ({
+      public: { cmsUrl: 'http://localhost:3000/api' },
+      cmsApiInternal: ''
+    }))
+    vi.stubGlobal('useRequestHeaders', () => ({}))
+    vi.stubGlobal('useRequestEvent', () => null)
+    vi.stubGlobal('useHead', () => {})
+    vi.stubGlobal('useRouter', () => ({ push: vi.fn(), replace: vi.fn() }))
+    vi.stubGlobal('useRoute', () => ({ path: '/ledger', query: {}, params: {} }))
+    vi.stubGlobal('useAsyncData', async (_key: string, handler: () => Promise<any>) => {
+      const data = ref(await handler())
+      return { data, pending: ref(false), error: ref(null), refresh: vi.fn() }
+    })
+    vi.stubGlobal('computed', computed)
+    vi.stubGlobal('ref', ref)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ docs: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      })
+    ))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('uses CategoryIcon instead of Material Symbols getCategoryIcon in pages/ledger.vue', () => {
+    const ledgerSource = loadSource('pages/ledger.vue')
+    expect(ledgerSource).toContain('<CategoryIcon')
+    expect(ledgerSource).not.toContain('getCategoryIcon(')
+  })
+
+  it('renders CategoryIcon with the exact atlas map SVG path for every category in MARKER_STYLES', async () => {
+    const vueRuntime = await import('vue')
+    const mapMarkersMod = await import('../../utils/mapMarkers')
+    const CategoryIcon = await compileSfc('components/atoms/CategoryIcon.vue', (spec) => {
+      if (spec === 'vue') return vueRuntime
+      if (spec.includes('mapMarkers')) return mapMarkersMod
+      return {}
+    })
+
+    for (const [category, style] of Object.entries(MARKER_STYLES)) {
+      const html = await renderComponentToHtml(CategoryIcon, { category, size: 12 })
+      expect(html).toContain('<svg')
+      expect(html).toContain(`d="${style.icon}"`)
+    }
+
+    const fallbackHtml = await renderComponentToHtml(CategoryIcon, { category: 'unknown_type', size: 12 })
+    expect(fallbackHtml).toContain(`d="${getMarkerStyle('unknown_type').icon}"`)
+  })
+
+  it('renders ledger dispatch card location badges with the exact same SVG icons as the atlas map', async () => {
+    const vueRuntime = await import('vue')
+    const mapMarkersMod = await import('../../utils/mapMarkers')
+    const formattersMod = await import('../../utils/formatters')
+    const nitfCmsMod = await import('../../composables/useNitfCms')
+    const fieldPassMod = await import('../../composables/useFieldPass')
+
+    const CategoryIcon = await compileSfc('components/atoms/CategoryIcon.vue', (spec) => {
+      if (spec === 'vue') return vueRuntime
+      if (spec.includes('mapMarkers')) return mapMarkersMod
+      return {}
+    })
+
+    const LedgerPage = await compileSfc('pages/ledger.vue', (spec) => {
+      if (spec === 'vue') return vueRuntime
+      if (spec === 'vue-router') {
+        return {
+          useRouter: () => (globalThis as any).useRouter(),
+          useRoute: () => (globalThis as any).useRoute()
+        }
+      }
+      if (spec.includes('CategoryIcon.vue')) return { default: CategoryIcon }
+      if (spec.includes('formatters')) return formattersMod
+      if (spec.includes('useNitfCms')) return nitfCmsMod
+      if (spec.includes('useFieldPass')) return fieldPassMod
+      return {}
+    })
+
+    const cms = nitfCmsMod.useNitfCms()
+    cms.areas.value = [
+      { id: 'area-1', slug: 'pirkanmaa', name: 'Pirkanmaa', country: 'Finland', description: 'Forest', center: [23.8, 61.5] }
+    ]
+    cms.locations.value = [
+      {
+        id: 'loc-lean',
+        slug: 'loc-lean',
+        name: 'Kuusijärvi Laavu',
+        category: 'lean_to',
+        area: 'pirkanmaa',
+        amenities: [],
+        latitude: 61.5,
+        longitude: 23.8
+      },
+      {
+        id: 'loc-hut',
+        slug: 'loc-hut',
+        name: 'Korsbekken Kota',
+        category: 'lappish_hut',
+        area: 'pirkanmaa',
+        amenities: [],
+        latitude: 61.6,
+        longitude: 23.9
+      },
+      {
+        id: 'loc-fire',
+        slug: 'loc-fire',
+        name: 'Harju Hearth',
+        category: 'fire_pit',
+        area: 'pirkanmaa',
+        amenities: [],
+        latitude: 61.7,
+        longitude: 24.0
+      }
+    ]
+    cms.dispatches.value = [
+      {
+        id: 'disp-1',
+        slug: 'ridge-traverse',
+        title: 'Ridge Traverse',
+        status: 'published',
+        publishedAt: '2026-10-12T00:00:00.000Z',
+        excerpt: 'Autumn ridge survey.',
+        content: 'Survey notes.',
+        locations: ['loc-lean', 'loc-hut', 'loc-fire']
+      }
+    ]
+
+    const html = await renderComponentToHtml(LedgerPage)
+
+    expect(html).toContain('Kuusijärvi Laavu')
+    expect(html).toContain('Korsbekken Kota')
+    expect(html).toContain('Harju Hearth')
+
+    // Each location badge must render the exact atlas map SVG path from getMarkerStyle
+    expect(html).toContain(`d="${getMarkerStyle('lean_to').icon}"`)
+    expect(html).toContain(`d="${getMarkerStyle('lappish_hut').icon}"`)
+    expect(html).toContain(`d="${getMarkerStyle('fire_pit').icon}"`)
+    expect(html).toContain('class="category-svg-icon shrink-0 tag-icon"')
+  })
+})

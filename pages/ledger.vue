@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { calculateReadTime, formatDispatchDateRange, extractYouTubeId, getCategoryIcon, LOCATION_CATEGORY_LIST } from '~/utils/formatters'
+import { calculateReadTime, formatDispatchDateRange, extractYouTubeId, LOCATION_CATEGORY_LIST } from '~/utils/formatters'
+import CategoryIcon from '~/components/atoms/CategoryIcon.vue'
 import type { Dispatch } from '~/types/models'
 import { useNitfCms, type LockedDispatchTeaser } from '~/composables/useNitfCms'
 import { useFieldPass } from '~/composables/useFieldPass'
@@ -318,7 +319,7 @@ function unlockQuietDispatch(teaser: LockedDispatchTeaser) {
                   :key="loc.id"
                   :class="['tag-pill font-mono', { 'quiet-pill': loc.accessTier === 'field_pass' }]"
                 >
-                  <span class="material-symbols-outlined tag-icon">{{ getCategoryIcon(loc.category) }}</span>
+                  <CategoryIcon :category="loc.category" :size="12" class="tag-icon" />
                   {{ loc.name }}
                 </span>
                 <span
