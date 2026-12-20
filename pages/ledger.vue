@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { calculateReadTime, formatDispatchDateRange, extractYouTubeId, LOCATION_CATEGORY_LIST } from '~/utils/formatters'
+import { buildCmsImageSrcset, calculateReadTime, formatDispatchDateRange, extractYouTubeId, LOCATION_CATEGORY_LIST, selectCmsImageUrl } from '~/utils/formatters'
 import CategoryIcon from '~/components/atoms/CategoryIcon.vue'
 import type { Dispatch } from '~/types/models'
 import { useNitfCms, type LockedDispatchTeaser } from '~/composables/useNitfCms'
@@ -128,8 +128,9 @@ const enrichedDispatches = computed(() => {
       const resolvedLocs = resolveDispatchLocations(d)
       const youtubeId = d.youtubeId || extractYouTubeId(d.youtubeUrl) || undefined
       const isVideo = Boolean(youtubeId || d.youtubeUrl)
-      const rawHero = typeof d.heroImage === 'object' && d.heroImage !== null ? d.heroImage.url : d.heroImage
+      const rawHero = selectCmsImageUrl(d.heroImage, 'card')
       const heroImage = rawHero || (youtubeId ? `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg` : '')
+      const heroSrcset = buildCmsImageSrcset(d.heroImage)
       const primaryArea = resolvedLocs[0]?.areaName || areas.value[0]?.name || 'Pirkanmaa'
       const dateLabel = formatDispatchDateRange(d.startDate, d.endDate, d.publishedAt)
       const readTime = calculateReadTime(d.content?.length ? d.content : d.excerpt || '')
@@ -142,6 +143,7 @@ const enrichedDispatches = computed(() => {
         isVideo,
         resolvedLocs,
         heroImage,
+        heroSrcset,
         primaryArea,
         dateLabel,
         readTime,
@@ -287,7 +289,15 @@ function unlockQuietDispatch(teaser: LockedDispatchTeaser) {
           >
             <!-- Card Thumbnail Hero -->
             <div class="card-hero-wrap">
-              <img :src="entry.dispatch.heroImage || defaultHeroImages[idx % defaultHeroImages.length]" :alt="entry.dispatch.title" class="card-hero-img" loading="lazy" />
+              <img
+                :src="entry.dispatch.heroImage || defaultHeroImages[idx % defaultHeroImages.length]"
+                :srcset="entry.dispatch.heroImage ? entry.dispatch.heroSrcset : undefined"
+                sizes="(max-width: 640px) 100vw, 420px"
+                :alt="entry.dispatch.title"
+                class="card-hero-img"
+                loading="lazy"
+                decoding="async"
+              />
               <div v-if="entry.dispatch.primaryArea" class="hero-overlay-tag font-mono">
                 {{ entry.dispatch.primaryArea }}
               </div>
@@ -376,6 +386,7 @@ function unlockQuietDispatch(teaser: LockedDispatchTeaser) {
                 :alt="`Quiet backcountry dispatch in ${entry.teaser.areaName || 'Finland'}`"
                 class="card-hero-img"
                 loading="lazy"
+                decoding="async"
               />
               <div class="hero-overlay-tag font-mono">
                 {{ entry.teaser.areaName || areas[0]?.name || 'Pirkanmaa' }}

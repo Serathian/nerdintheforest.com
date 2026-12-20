@@ -282,4 +282,101 @@ describe('utils/formatters Specification', () => {
     expect(overrideStats.itemCount).toBe(4)
     expect(overrideStats.baseWeightKg).toBe('1.60')
   })
+
+  it('selects appropriate CMS image size variants with fallback and builds responsive srcset', async () => {
+    const { buildCmsImageSrcset, buildCmsMedia, selectCmsImageUrl } = await import('../../utils/formatters')
+
+    const media = buildCmsMedia({
+      id: 42,
+      url: '/api/nitf_media/file/shelter-orig.jpg',
+      alt: 'Timber lean-to',
+      width: 2400,
+      height: 1600,
+      sizes: {
+        thumbnail: { url: '/api/nitf_media/file/shelter-400.webp', width: 400, height: 267 },
+        card: { url: '/api/nitf_media/file/shelter-768.webp', width: 768, height: 512 },
+        tablet: { url: '/api/nitf_media/file/shelter-1024.webp', width: 1024, height: 683 },
+        hero: { url: '/api/nitf_media/file/shelter-1600.webp', width: 1600, height: 1067 }
+      }
+    })
+
+    expect(media).toBeDefined()
+    expect(selectCmsImageUrl(media, 'thumbnail')).toBe('/api/cms/nitf_media/file/shelter-400.webp')
+    expect(selectCmsImageUrl(media, 'card')).toBe('/api/cms/nitf_media/file/shelter-768.webp')
+    expect(selectCmsImageUrl(media, 'tablet')).toBe('/api/cms/nitf_media/file/shelter-1024.webp')
+    expect(selectCmsImageUrl(media, 'hero')).toBe('/api/cms/nitf_media/file/shelter-1600.webp')
+    expect(selectCmsImageUrl(media, 'full')).toBe('/api/cms/nitf_media/file/shelter-orig.jpg')
+
+    expect(buildCmsImageSrcset(media)).toBe(
+      '/api/cms/nitf_media/file/shelter-400.webp 400w, ' +
+      '/api/cms/nitf_media/file/shelter-768.webp 768w, ' +
+      '/api/cms/nitf_media/file/shelter-1024.webp 1024w, ' +
+      '/api/cms/nitf_media/file/shelter-1600.webp 1600w, ' +
+      '/api/cms/nitf_media/file/shelter-orig.jpg 2400w'
+    )
+
+    // Graceful fallback when requested size is missing or sizes are absent
+    const partial = { url: '/api/nitf_media/file/only-orig.jpg', sizes: { thumbnail: { url: '/api/nitf_media/file/only-400.webp', width: 400 } } }
+    expect(selectCmsImageUrl(partial, 'card')).toBe('/api/cms/nitf_media/file/only-400.webp')
+    expect(selectCmsImageUrl({ url: '/api/nitf_media/file/legacy.jpg' }, 'card')).toBe('/api/cms/nitf_media/file/legacy.jpg')
+    expect(selectCmsImageUrl('/api/nitf_media/file/raw.jpg', 'thumbnail')).toBe('/api/cms/nitf_media/file/raw.jpg')
+    expect(selectCmsImageUrl(undefined, 'card')).toBeUndefined()
+    expect(buildCmsImageSrcset({ url: '/api/nitf_media/file/no-width.jpg' })).toBeUndefined()
+  })
+
+  it('uses smaller card/thumbnail CMS variants for cards and hero variants for detail views', async () => {
+    const { transformCmsDispatch, transformCmsLocation, transformLocationToFieldNote, transformCmsLoadout } = await import('../../composables/useNitfCms')
+    const { convertLoadoutToKit } = await import('../../utils/gearKitTransformers')
+
+    const makeMedia = (name: string) => ({
+      id: 10,
+      url: `https://cdn.example.com/${name}-orig.jpg`,
+      alt: name,
+      width: 2400,
+      sizes: {
+        thumbnail: { url: `https://cdn.example.com/${name}-400.webp`, width: 400 },
+        card: { url: `https://cdn.example.com/${name}-768.webp`, width: 768 },
+        tablet: { url: `https://cdn.example.com/${name}-1024.webp`, width: 1024 },
+        hero: { url: `https://cdn.example.com/${name}-1600.webp`, width: 1600 }
+      }
+    })
+
+    const loc = transformCmsLocation({
+      id: 1,
+      slug: 'helvetinjarvi-laavu',
+      name: 'Helvetinjärvi Lean-to',
+      area: { id: 2, slug: 'pirkanmaa', name: 'Pirkanmaa' },
+      category: 'lean_to',
+      latitude: 62.03,
+      longitude: 23.85,
+      cover_image: makeMedia('laavu')
+    })
+    const dispatch = transformCmsDispatch({
+      id: 3,
+      slug: 'winter-ridge',
+      title: 'Winter Ridge',
+      status: 'published',
+      locations: [{ id: 1, slug: 'helvetinjarvi-laavu', name: 'Helvetinjärvi Lean-to' }],
+      hero_image: makeMedia('ridge')
+    })
+
+    const note = transformLocationToFieldNote(loc, 'Pirkanmaa', 0, [dispatch])
+    expect(note.heroImage).toBe('https://cdn.example.com/laavu-768.webp')
+    expect(note.dispatches?.[0]?.heroImage).toBe('https://cdn.example.com/ridge-768.webp')
+
+    const loadout = transformCmsLoadout({
+      id: 5,
+      slug: 'autumn-kit',
+      title: 'Autumn Kit',
+      season: 'autumn',
+      temp_range: '0°C',
+      hero_image: makeMedia('kit'),
+      items: [],
+      gear_sets: []
+    })
+    const kit = convertLoadoutToKit(loadout, [], [])
+    expect(kit.cardImage).toBe('https://cdn.example.com/kit-768.webp')
+    expect(kit.heroImage).toBe('https://cdn.example.com/kit-1600.webp')
+    expect(kit.heroSrcset).toContain('https://cdn.example.com/kit-400.webp 400w')
+  })
 })

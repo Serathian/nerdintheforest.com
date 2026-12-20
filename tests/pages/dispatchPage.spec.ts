@@ -69,7 +69,7 @@ describe('Dedicated Dispatch Page Data Layer (/dispatches/[slug])', () => {
     const source = readFileSync(sfcPath, 'utf8')
     const { descriptor } = parse(source, { filename: sfcPath })
     const script = compileScript(descriptor, { id: 'dispatch-reader-test', inlineTemplate: true })
-    const { normalizeCmsMediaUrl } = await import('../../utils/formatters')
+    const { buildCmsImageSrcset, normalizeCmsMediaUrl, selectCmsImageUrl } = await import('../../utils/formatters')
 
     // Compile template in SSR mode and render with a mock note containing an image block
     const templateResult = compileTemplate({
@@ -101,7 +101,9 @@ describe('Dedicated Dispatch Page Data Layer (/dispatches/[slug])', () => {
       setup(props) {
         return {
           ...props,
+          buildCmsImageSrcset,
           normalizeCmsMediaUrl,
+          selectCmsImageUrl,
           emit: () => {},
           copyShareUrl: () => {}
         }
@@ -169,7 +171,7 @@ describe('Dedicated Dispatch Page Data Layer (/dispatches/[slug])', () => {
     })
     expect(dispatchTemplate.errors).toEqual([])
     expect(dispatchParsed.descriptor.template!.content).toContain("block.type === 'image'")
-    expect(dispatchParsed.descriptor.template!.content).toContain('normalizeCmsMediaUrl(block.url)')
+    expect(dispatchParsed.descriptor.template!.content).toContain("selectCmsImageUrl(block, 'tablet')")
     expect(dispatchParsed.descriptor.template!.content).toContain('class="content-figure"')
   })
   it('guards optional dispatch excerpt paragraphs across ledger, location, and dispatch templates', () => {

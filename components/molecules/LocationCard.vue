@@ -40,7 +40,7 @@ const emit = defineEmits<{
         playsinline
         preload="metadata"
       />
-      <img v-else-if="thumbnailUrl" :src="thumbnailUrl" :alt="title" class="thumbnail-img" fetchpriority="low" decoding="async" />
+      <img v-else-if="thumbnailUrl" :src="thumbnailUrl" :alt="title" class="thumbnail-img" loading="lazy" fetchpriority="low" decoding="async" />
     </div>
 
     <div class="card-body">

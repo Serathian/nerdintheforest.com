@@ -1,4 +1,4 @@
-import type { Location, Dispatch, Loadout, LocationCategory, LocationAmenity, GearItem, GearSet, GearSetExtraItem, LoadoutSeason, LoadoutItemStatus, ContentBlock } from '../types/models'
+import type { Location, Dispatch, Loadout, LocationCategory, LocationAmenity, GearItem, GearSet, GearSetExtraItem, LoadoutSeason, LoadoutItemStatus, ContentBlock, CmsMedia, CmsMediaSize, CmsMediaSizes } from '../types/models'
 
 /**
  * Derives visit status and count for a location from linked dispatches.
@@ -24,6 +24,8 @@ export function getLocationVisits(loc: Location, allDispatches: Dispatch[] = [])
 
 export interface LocationPhotoArchiveItem {
   url: string
+  thumbnailUrl?: string
+  media?: CmsMedia
   alt: string
   caption?: string
   dispatchTitle: string
@@ -43,7 +45,9 @@ export function getLocationMediaArchive(
   // Include cover image if available
   if (loc.coverImage?.url) {
     photos.push({
-      url: loc.coverImage.url,
+      url: selectCmsImageUrl(loc.coverImage, 'full') || loc.coverImage.url,
+      thumbnailUrl: selectCmsImageUrl(loc.coverImage, 'card') || loc.coverImage.url,
+      media: loc.coverImage,
       alt: loc.coverImage.alt || loc.name,
       caption: 'Initial survey waypoint reference photo',
       dispatchTitle: 'Survey Log',
@@ -64,13 +68,15 @@ export function getLocationMediaArchive(
         : (locRef === loc.id || locRef === loc.slug)
 
       if (matches) {
-        const url = typeof item.image === 'object' && item.image !== null
-          ? item.image.url
-          : String(item.image || '')
+        const mediaObj = typeof item.image === 'object' && item.image !== null ? item.image : undefined
+        const url = selectCmsImageUrl(item.image, 'full') || ''
+        const thumbnailUrl = selectCmsImageUrl(item.image, 'card') || url
 
         if (url) {
           photos.push({
             url,
+            thumbnailUrl,
+            ...(mediaObj ? { media: mediaObj } : {}),
             alt: item.caption || `${loc.name} field survey`,
             caption: item.caption,
             dispatchTitle: dispatch.title,
@@ -388,14 +394,128 @@ export function slugifyKebab(value: string): string {
   return trimmed.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 }
 
+export type CmsImageSizeVariant = 'thumbnail' | 'card' | 'tablet' | 'hero' | 'full'
+
+export type CmsImageInput =
+  | string
+  | CmsMedia
+  | { url?: string | null; width?: number | null; sizes?: CmsMediaSizes | null }
+  | null
+  | undefined
+
+const SIZE_FALLBACK_ORDER: Record<Exclude<CmsImageSizeVariant, 'full'>, Array<keyof CmsMediaSizes>> = {
+  thumbnail: ['thumbnail', 'card', 'tablet', 'hero'],
+  card: ['card', 'tablet', 'thumbnail', 'hero'],
+  tablet: ['tablet', 'hero', 'card', 'thumbnail'],
+  hero: ['hero', 'tablet', 'card', 'thumbnail']
+}
+
 /**
  * Rewrites direct Payload `/api/nitf_media/` paths to the Nuxt `/api/cms/` proxy.
  */
-export function normalizeCmsMediaUrl(image?: string | { url?: string } | null): string | undefined {
+export function normalizeCmsMediaUrl(image?: string | { url?: string | null } | null): string | undefined {
   const raw = typeof image === 'string' ? image.trim() : image?.url?.trim()
   if (!raw) return undefined
   if (raw.startsWith('/api/nitf_media/')) {
     return `/api/cms${raw.slice('/api'.length)}`
   }
   return raw
+}
+
+/**
+ * Normalizes Payload `sizes` URLs through the Nuxt `/api/cms/` proxy while preserving dimensions.
+ */
+export function normalizeCmsMediaSizes(rawSizes?: Record<string, any> | null): CmsMediaSizes | undefined {
+  if (!rawSizes || typeof rawSizes !== 'object') return undefined
+  const keys: Array<keyof CmsMediaSizes> = ['thumbnail', 'card', 'tablet', 'hero']
+  const normalized: CmsMediaSizes = {}
+  let hasAny = false
+
+  for (const key of keys) {
+    const entry = rawSizes[key]
+    if (!entry || typeof entry !== 'object') continue
+    const url = normalizeCmsMediaUrl(entry.url)
+    if (!url) continue
+    const sizeEntry: CmsMediaSize = {
+      url,
+      ...(typeof entry.width === 'number' ? { width: entry.width } : {}),
+      ...(typeof entry.height === 'number' ? { height: entry.height } : {}),
+      ...(typeof entry.mimeType === 'string' ? { mimeType: entry.mimeType } : {}),
+      ...(typeof entry.filesize === 'number' ? { filesize: entry.filesize } : {}),
+      ...(typeof entry.filename === 'string' ? { filename: entry.filename } : {})
+    }
+    normalized[key] = sizeEntry
+    hasAny = true
+  }
+
+  return hasAny ? normalized : undefined
+}
+
+/**
+ * Builds a normalized CmsMedia object from a raw Payload media document, preserving `sizes`.
+ */
+export function buildCmsMedia(raw: any, fallbackId = 'media', fallbackAlt = ''): CmsMedia | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const url = normalizeCmsMediaUrl(raw.url)
+  if (!url) return undefined
+  const sizes = normalizeCmsMediaSizes(raw.sizes)
+  return {
+    id: String(raw.id || fallbackId),
+    url,
+    alt: String(raw.alt || fallbackAlt || ''),
+    ...(typeof raw.width === 'number' ? { width: raw.width } : {}),
+    ...(typeof raw.height === 'number' ? { height: raw.height } : {}),
+    ...(typeof raw.mimeType === 'string' ? { mimeType: raw.mimeType } : {}),
+    ...(sizes ? { sizes } : {})
+  }
+}
+
+/**
+ * Selects the most appropriate CMS image variant URL with graceful fallback to the original URL.
+ */
+export function selectCmsImageUrl(
+  image: CmsImageInput,
+  preferredSize: CmsImageSizeVariant = 'card'
+): string | undefined {
+  if (!image) return undefined
+  if (typeof image === 'string') return normalizeCmsMediaUrl(image)
+
+  if (preferredSize !== 'full' && image.sizes) {
+    for (const key of SIZE_FALLBACK_ORDER[preferredSize]) {
+      const candidate = normalizeCmsMediaUrl(image.sizes[key]?.url)
+      if (candidate) return candidate
+    }
+  }
+
+  return normalizeCmsMediaUrl(image.url)
+}
+
+/**
+ * Builds a responsive `srcset` string from available CMS image variants and original width.
+ */
+export function buildCmsImageSrcset(image: CmsImageInput): string | undefined {
+  if (!image || typeof image === 'string') return undefined
+  const candidates: Array<{ url: string; width: number }> = []
+  const seenUrls = new Set<string>()
+
+  const addCandidate = (rawUrl?: string | null, width?: number | null) => {
+    const url = normalizeCmsMediaUrl(rawUrl)
+    if (!url || typeof width !== 'number' || width <= 0 || seenUrls.has(url)) return
+    seenUrls.add(url)
+    candidates.push({ url, width })
+  }
+
+  if (image.sizes) {
+    const keys: Array<keyof CmsMediaSizes> = ['thumbnail', 'card', 'tablet', 'hero']
+    for (const key of keys) {
+      const entry = image.sizes[key]
+      if (entry) addCandidate(entry.url, entry.width)
+    }
+  }
+
+  addCandidate(image.url, image.width)
+
+  if (candidates.length === 0) return undefined
+  candidates.sort((a, b) => a.width - b.width)
+  return candidates.map(c => `${c.url} ${c.width}w`).join(', ')
 }

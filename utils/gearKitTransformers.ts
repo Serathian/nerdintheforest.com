@@ -21,12 +21,13 @@ import type {
   LoadoutKit
 } from '../types/gear'
 import {
+  buildCmsImageSrcset,
   calculateReadTime,
   formatWeight,
   calculateLoadoutStats,
   doesExtraItemApplyToSeason,
   getMatchingSeasonalGearEntries,
-  normalizeCmsMediaUrl
+  selectCmsImageUrl
 } from './formatters'
 
 export type {
@@ -103,15 +104,24 @@ function pickGearLinkFields(item: ModelGearItem) {
   }
 }
 
-function resolveGearGallery(item: ModelGearItem): Array<{ url: string; caption?: string }> | undefined {
+function resolveGearGallery(
+  item: { gallery?: Array<{ image: any; caption?: string }> }
+): Array<{ url: string; thumbnailUrl?: string; srcset?: string; caption?: string }> | undefined {
   if (!Array.isArray(item.gallery) || item.gallery.length === 0) return undefined
   const entries = item.gallery
     .map(g => {
-      const url = normalizeCmsMediaUrl(g.image)
+      const url = selectCmsImageUrl(g.image, 'hero')
       if (!url) return null
-      return { url, ...(g.caption ? { caption: g.caption } : {}) }
+      const thumbnailUrl = selectCmsImageUrl(g.image, 'thumbnail')
+      const srcset = buildCmsImageSrcset(g.image)
+      return {
+        url,
+        ...(thumbnailUrl && thumbnailUrl !== url ? { thumbnailUrl } : {}),
+        ...(srcset ? { srcset } : {}),
+        ...(g.caption ? { caption: g.caption } : {})
+      }
     })
-    .filter((g): g is { url: string; caption?: string } => g !== null)
+    .filter((g): g is { url: string; thumbnailUrl?: string; srcset?: string; caption?: string } => g !== null)
   return entries.length > 0 ? entries : undefined
 }
 
@@ -140,7 +150,8 @@ function buildGearItemViewFields(
     gearTypeSlug: item.gearType?.slug,
     spec: options.spec ?? (item.specNote || `${item.brand} • ${formatWeight(item.weightGrams)}`),
     specNote: item.specNote,
-    image: normalizeCmsMediaUrl(item.image),
+    image: selectCmsImageUrl(item.image, 'thumbnail'),
+    imageSrcset: buildCmsImageSrcset(item.image),
     gallery: resolveGearGallery(item),
     status: options.status,
     weight: formatWeight(item.weightGrams),
@@ -433,7 +444,7 @@ export function convertGearSetsToCategoryItems(
       name: set.name,
       spec: set.specNote || `${memberViews.length}-piece kit • ${memberViews.map(m => m.name).join(', ')}`,
       specNote: set.specNote,
-      image: normalizeCmsMediaUrl(set.image),
+      image: selectCmsImageUrl(set.image, 'thumbnail'),
       status: setLoadouts.length > 0 ? 'PACKED' : '',
       weight: formatWeight(totalWeightGrams),
       weightGrams: totalWeightGrams,
@@ -674,7 +685,7 @@ export function convertLoadoutToKit(
       name: resolvedSet.name,
       spec: resolvedSet.specNote || `${memberViews.length}-piece kit • ${memberViews.map(m => m.name).join(', ')}`,
       specNote: resolvedSet.specNote,
-      image: normalizeCmsMediaUrl(resolvedSet.image),
+      image: selectCmsImageUrl(resolvedSet.image, 'thumbnail'),
       status: setStatus,
       hasMixedStatus,
       weight: formatWeight(carriedWeightGrams),
@@ -748,8 +759,10 @@ export function convertLoadoutToKit(
     }
   })
 
-  const heroImage = normalizeCmsMediaUrl(loadout.heroImage)
-  const gallery = resolveGearGallery({ gallery: loadout.gallery } as ModelGearItem)
+  const heroImage = selectCmsImageUrl(loadout.heroImage, 'hero')
+  const cardImage = selectCmsImageUrl(loadout.heroImage, 'card')
+  const heroSrcset = buildCmsImageSrcset(loadout.heroImage)
+  const gallery = resolveGearGallery({ gallery: loadout.gallery })
 
   return {
     id: loadoutSlug,
@@ -761,6 +774,8 @@ export function convertLoadoutToKit(
     tempRange: loadout.tempRange,
     terrain: loadout.description || 'Nordic Wilderness',
     ...(heroImage ? { heroImage } : {}),
+    ...(cardImage ? { cardImage } : {}),
+    ...(heroSrcset ? { heroSrcset } : {}),
     ...(gallery ? { gallery } : {}),
     baseWeightKg: Number(stats.baseWeightKg),
     totalItemsCount: stats.itemCount,
@@ -776,10 +791,9 @@ export function convertReviewToInsight(r: GearReview): GearInsight {
     ? r.gearItem
     : { id: String(r.gearItem || ''), name: r.title, brand: 'Field Tested', category: 'shelter' as GearCategory, weightGrams: 0 }) as ModelGearItem
   const categoryUpper = (r.topic || 'durability').toUpperCase() as 'DURABILITY' | 'THERMAL' | 'MAINTENANCE' | 'PHILOSOPHY'
-  const rawImage = typeof r.heroImage === 'string'
-    ? r.heroImage
-    : r.heroImage?.url || (typeof item.image === 'string' ? item.image : item.image?.url) || ''
-  const image = rawImage
+  const mediaSource = r.heroImage || item.image
+  const image = selectCmsImageUrl(mediaSource, 'card') || ''
+  const imageSrcset = buildCmsImageSrcset(mediaSource)
 
   let formattedDate = r.publishedAt
   if (r.publishedAt && /^\d{4}-\d{2}-\d{2}/.test(r.publishedAt) && r.publishedAt.includes('T')) {
@@ -803,6 +817,7 @@ export function convertReviewToInsight(r: GearReview): GearInsight {
     date: formattedDate,
     readTime: calculateReadTime(r.keyTakeaways?.length ? r.keyTakeaways : r.content),
     image,
+    ...(imageSrcset ? { imageSrcset } : {}),
     equipmentTested: item.specNote ? `${item.brand} ${item.name} (${item.specNote})` : `${item.brand} ${item.name}`,
     duration: r.durationTested,
     summary: r.summary,

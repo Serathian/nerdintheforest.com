@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MockFieldNote } from '~/data/mockNordicTrail'
-import { normalizeCmsMediaUrl } from '~/utils/formatters'
+import { buildCmsImageSrcset, selectCmsImageUrl } from '~/utils/formatters'
 
 interface Props {
   note: MockFieldNote | null
@@ -132,11 +132,14 @@ function copyShareUrl() {
                 class="body-figure"
               >
                 <img
-                  :src="normalizeCmsMediaUrl(block.url) || block.url"
+                  :src="selectCmsImageUrl(block, 'tablet') || block.url"
+                  :srcset="buildCmsImageSrcset(block)"
+                  sizes="(max-width: 768px) 100vw, 720px"
                   :alt="block.alt || block.caption || note.title"
                   :width="block.width"
                   :height="block.height"
                   loading="lazy"
+                  decoding="async"
                   class="body-image"
                 >
                 <figcaption
@@ -172,6 +175,8 @@ function copyShareUrl() {
                 <img
                   :src="item.url"
                   :alt="item.caption"
+                  loading="lazy"
+                  decoding="async"
                   class="gallery-img"
                 />
                 <figcaption class="gallery-caption font-mono">

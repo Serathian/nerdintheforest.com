@@ -1,5 +1,13 @@
 import { ref, computed, type Ref } from 'vue'
-import { getCategoryIcon, getLocationCategoryMeta, normalizeCmsMediaUrl, slugifyKebab } from '../utils/formatters'
+import {
+  buildCmsMedia,
+  getCategoryIcon,
+  getLocationCategoryMeta,
+  normalizeCmsMediaSizes,
+  normalizeCmsMediaUrl,
+  selectCmsImageUrl,
+  slugifyKebab
+} from '../utils/formatters'
 import type {
   MockFieldNote,
   MockMapWaypoint,
@@ -98,6 +106,7 @@ function buildLexicalImageBlock(node: any): ContentImageBlock | null {
 
     const resolvedUrl = resolveCmsMediaUrl(rawUrl)
     if (!resolvedUrl) return null
+    const sizes = val && typeof val === 'object' ? normalizeCmsMediaSizes(val.sizes) : undefined
 
     return {
       type: 'image',
@@ -105,7 +114,8 @@ function buildLexicalImageBlock(node: any): ContentImageBlock | null {
       ...(alt ? { alt } : {}),
       ...(caption ? { caption } : {}),
       ...(width != null ? { width } : {}),
-      ...(height != null ? { height } : {})
+      ...(height != null ? { height } : {}),
+      ...(sizes ? { sizes } : {})
     }
   }
 
@@ -252,11 +262,7 @@ export function transformCmsArea(doc: any): Area {
     center,
     zoom: doc.default_zoom ?? doc.bounds?.zoom ?? 10,
     lockedCount: Number(doc.locked_count ?? doc.lockedCount ?? 0),
-    heroImage: doc.hero_image?.url ? {
-      id: String(doc.hero_image.id || 'hero'),
-      url: doc.hero_image.url,
-      alt: doc.hero_image.alt || doc.name
-    } : undefined
+    heroImage: buildCmsMedia(doc.hero_image, 'hero', doc.name)
   }
 }
 
@@ -315,9 +321,7 @@ export function transformCmsLocation(doc: any): Location {
     }
   }
 
-  const coverImageUrl = doc.cover_image && typeof doc.cover_image === 'object'
-    ? resolveCmsMediaUrl(doc.cover_image.url)
-    : undefined
+  const coverImage = buildCmsMedia(doc.cover_image, String(doc.id || doc.slug || 'cover'), doc.name)
 
   const rawHeroVideo = doc.hero_video ?? doc.heroVideo
   const resolvedHeroVideoUrl = rawHeroVideo && typeof rawHeroVideo === 'object' && rawHeroVideo.url
@@ -370,11 +374,7 @@ export function transformCmsLocation(doc: any): Location {
     heroVideo: heroVideoMedia,
     youtubeUrl: resolvedYoutubeUrl,
     youtubeId: resolvedYoutubeId,
-    coverImage: coverImageUrl ? {
-      id: String(doc.cover_image.id || doc.id),
-      url: coverImageUrl,
-      alt: doc.name
-    } : undefined,
+    coverImage,
     dispatches: []
   }
 }
@@ -436,7 +436,7 @@ export function transformCmsDispatch(doc: any): Dispatch {
           : (g.location ? String(g.location) : undefined)
         return {
           id: g.id ? String(g.id) : undefined,
-          image: g.image?.url || g.image,
+          image: buildCmsMedia(g.image, g.id ? String(g.id) : 'gallery', g.caption || doc.title) || g.image,
           location: locRef,
           caption: g.caption || ''
         }
@@ -490,7 +490,7 @@ export function transformCmsDispatch(doc: any): Dispatch {
     gallery: galleryList,
     excerpt: doc.excerpt || '',
     weather: doc.weather || '4°C • MIST',
-    heroImage: doc.hero_image?.url || doc.hero_image,
+    heroImage: buildCmsMedia(doc.hero_image, slugStr, doc.title) || (typeof doc.hero_image === 'string' ? normalizeCmsMediaUrl(doc.hero_image) : undefined),
     content: contentList,
     hasGpxFile,
     gpxFile: resolvedGpxFile,
@@ -527,7 +527,8 @@ export function transformLocationToFieldNote(
   const mediaArchive = getLocationMediaArchive(loc, dispatches)
   const resolvedYoutubeId = loc.youtubeId || extractYouTubeId(loc.youtubeUrl) || undefined
   const resolvedHeroImage =
-    loc.coverImage?.url ||
+    selectCmsImageUrl(loc.coverImage, 'card') ||
+    mediaArchive[0]?.thumbnailUrl ||
     mediaArchive[0]?.url ||
     (resolvedYoutubeId ? `https://i.ytimg.com/vi/${resolvedYoutubeId}/hqdefault.jpg` : '')
   const areaId = (typeof loc.area === 'object' && loc.area !== null
@@ -571,7 +572,7 @@ export function transformLocationToFieldNote(
     weather: latestDispatch?.weather || 'UNSURVEYED',
     heroImage: resolvedHeroImage,
     content: loc.summary ? [loc.summary] : ['Surveyed backcountry location.'],
-    gallery: mediaArchive.map(m => ({ url: m.url, caption: m.caption || m.alt })),
+    gallery: mediaArchive.map(m => ({ url: m.thumbnailUrl || m.url, caption: m.caption || m.alt })),
     dispatches: linked.map(d => ({
       id: d.id,
       slug: d.slug,
@@ -580,7 +581,7 @@ export function transformLocationToFieldNote(
       readTime: calculateReadTime(d.content),
       excerpt: d.excerpt || '',
       weather: d.weather,
-      heroImage: typeof d.heroImage === 'object' ? d.heroImage?.url : d.heroImage,
+      heroImage: selectCmsImageUrl(d.heroImage, 'card'),
       content: Array.isArray(d.content) ? d.content : [d.content],
       hasGpxFile: d.hasGpxFile,
       isFieldPass:
@@ -632,11 +633,12 @@ export function transformCmsGearItem(doc: any, knownGearTypes: GearType[] = []):
   const gallery = rawGallery
     .map((entry: any) => {
       if (!entry) return null
-      const normalizedUrl = normalizeCmsMediaUrl(entry.image)
-      if (!normalizedUrl) return null
+      const resolvedImage = buildCmsMedia(entry.image, entry.id != null ? String(entry.id) : 'gear-gallery', entry.caption || doc.name)
+        || normalizeCmsMediaUrl(entry.image)
+      if (!resolvedImage) return null
       return {
         id: entry.id != null ? String(entry.id) : undefined,
-        image: normalizedUrl,
+        image: resolvedImage,
         caption: typeof entry.caption === 'string' && entry.caption.trim() ? entry.caption.trim() : undefined
       }
     })
@@ -679,7 +681,8 @@ export function transformCmsGearItem(doc: any, knownGearTypes: GearType[] = []):
     weightGrams: Number(doc.weight_grams ?? doc.weightGrams ?? 0),
     specNote: doc.spec_note || doc.specNote || undefined,
     notes: doc.notes || undefined,
-    image: doc.image?.url || doc.image || undefined,
+    image: buildCmsMedia(doc.image, String(doc.id || doc.slug || 'gear'), doc.name)
+      || (typeof doc.image === 'string' ? normalizeCmsMediaUrl(doc.image) : undefined),
     ...(gallery.length > 0 ? { gallery } : {}),
     productUrl: doc.product_url || doc.productUrl || undefined,
     affiliateUrl: doc.affiliate_url || doc.affiliateUrl || undefined,
@@ -773,7 +776,8 @@ export function transformCmsGearSet(doc: any, knownItems: GearItem[] = []): Gear
     category: (doc.category || 'cook') as GearCategory,
     specNote: doc.spec_note || doc.specNote || undefined,
     description: doc.description || doc.notes || undefined,
-    image: doc.image?.url || doc.image || undefined,
+    image: buildCmsMedia(doc.image, String(doc.id || doc.slug || 'set'), doc.name)
+      || (typeof doc.image === 'string' ? normalizeCmsMediaUrl(doc.image) : undefined),
     items: resolvedItems,
     ...(seasonalItems.length > 0 ? { seasonalItems } : {}),
     ...(extraItems.length > 0 ? { extraItems } : {})
@@ -814,7 +818,8 @@ export function transformCmsGearReview(doc: any, knownItems: GearItem[] = []): G
     summary: doc.summary || '',
     verdict: doc.verdict || '',
     keyTakeaways: takeaways,
-    heroImage: doc.hero_image?.url || doc.hero_image || doc.heroImage,
+    heroImage: buildCmsMedia(doc.hero_image ?? doc.heroImage, slugStr, doc.title)
+      || (typeof (doc.hero_image ?? doc.heroImage) === 'string' ? normalizeCmsMediaUrl(doc.hero_image ?? doc.heroImage) : undefined),
     content: contentList
   }
 }
@@ -909,12 +914,13 @@ export function transformCmsLoadout(
     ? doc.gallery
         .filter((g: any) => g && g.image)
         .map((g: any) => ({
-          image: g.image,
+          image: buildCmsMedia(g.image, undefined, g.caption || doc.title) || g.image,
           ...(g.caption ? { caption: g.caption } : {})
         }))
     : undefined
 
   const slugStr = doc.slug || String(doc.id)
+  const rawLoadoutHero = doc.hero_image ?? doc.heroImage
   return {
     id: slugStr,
     slug: slugStr,
@@ -922,7 +928,8 @@ export function transformCmsLoadout(
     season: (doc.season || 'autumn') as LoadoutSeason,
     tempRange: doc.temp_range || doc.tempRange || '0°C',
     description: doc.description || '',
-    heroImage: doc.hero_image ?? doc.heroImage ?? undefined,
+    heroImage: buildCmsMedia(rawLoadoutHero, slugStr, doc.title)
+      || (typeof rawLoadoutHero === 'string' ? normalizeCmsMediaUrl(rawLoadoutHero) : undefined),
     ...(rawGallery && rawGallery.length > 0 ? { gallery: rawGallery } : {}),
     items: entries,
     gearSets: gearSetEntries,

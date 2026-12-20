@@ -29,19 +29,26 @@ const copyNotification = ref(false)
 const carouselTrackRef = ref<HTMLElement | null>(null)
 const activeSlideIndex = ref(0)
 
-const heroImages = computed<Array<{ url: string; caption?: string }>>(() => {
+const heroImages = computed<Array<{ url: string; srcset?: string; caption?: string }>>(() => {
   const seen = new Set<string>()
-  const list: Array<{ url: string; caption?: string }> = []
+  const list: Array<{ url: string; srcset?: string; caption?: string }> = []
 
   if (props.loadout.heroImage) {
     seen.add(props.loadout.heroImage)
-    list.push({ url: props.loadout.heroImage })
+    list.push({
+      url: props.loadout.heroImage,
+      ...(props.loadout.heroSrcset ? { srcset: props.loadout.heroSrcset } : {})
+    })
   }
 
   for (const entry of props.loadout.gallery || []) {
     if (!entry?.url || seen.has(entry.url)) continue
     seen.add(entry.url)
-    list.push({ url: entry.url, ...(entry.caption ? { caption: entry.caption } : {}) })
+    list.push({
+      url: entry.url,
+      ...(entry.srcset ? { srcset: entry.srcset } : {}),
+      ...(entry.caption ? { caption: entry.caption } : {})
+    })
   }
 
   return list
@@ -171,6 +178,8 @@ async function copyLoadoutManifest() {
           >
             <img
               :src="slide.url"
+              :srcset="slide.srcset"
+              sizes="(max-width: 768px) 100vw, 1024px"
               :alt="slide.caption || `${loadout.title} photo ${idx + 1}`"
               class="hero-carousel-img"
               :loading="idx === 0 ? 'eager' : 'lazy'"

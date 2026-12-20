@@ -16,6 +16,7 @@ export interface GearInsight {
   date: string
   readTime: string
   image: string
+  imageSrcset?: string
   equipmentTested: string
   duration: string
   summary: string
@@ -58,7 +59,8 @@ export interface GearItemViewFields {
   spec: string
   specNote?: string
   image?: string
-  gallery?: Array<{ url: string; caption?: string }>
+  imageSrcset?: string
+  gallery?: Array<{ url: string; thumbnailUrl?: string; srcset?: string; caption?: string }>
   status: 'PACKED' | 'ESSENTIAL' | 'READY' | 'WORN' | 'CONSUMABLE' | ''
   weight: string
   weightGrams: number
@@ -108,7 +110,9 @@ export interface LoadoutKit {
   tempRange: string
   terrain?: string
   heroImage?: string
-  gallery?: Array<{ url: string; caption?: string }>
+  cardImage?: string
+  heroSrcset?: string
+  gallery?: Array<{ url: string; thumbnailUrl?: string; srcset?: string; caption?: string }>
   baseWeightKg: number
   totalItemsCount?: number
   categories: LoadoutCategory[]

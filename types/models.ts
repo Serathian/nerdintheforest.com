@@ -15,6 +15,22 @@ export interface FilterState {
   amenities: string[]
 }
 
+export interface CmsMediaSize {
+  url?: string | null
+  width?: number | null
+  height?: number | null
+  mimeType?: string | null
+  filesize?: number | null
+  filename?: string | null
+}
+
+export interface CmsMediaSizes {
+  thumbnail?: CmsMediaSize | null
+  card?: CmsMediaSize | null
+  tablet?: CmsMediaSize | null
+  hero?: CmsMediaSize | null
+}
+
 export interface CmsMedia {
   id: string
   url: string
@@ -22,6 +38,7 @@ export interface CmsMedia {
   width?: number
   height?: number
   mimeType?: string
+  sizes?: CmsMediaSizes
 }
 
 /** Standard Payload CMS relation: string ID or populated document */
@@ -119,6 +136,7 @@ export interface ContentImageBlock {
   caption?: string
   width?: number
   height?: number
+  sizes?: CmsMediaSizes
 }
 
 export type ContentBlock = string | ContentImageBlock
@@ -295,8 +313,8 @@ export interface Loadout {
   season: LoadoutSeason
   tempRange: string      // e.g. "-2°C to 10°C"
   description?: string   // e.g. "Solo gapahuk bivouac, cold mist, peat wetlands"
-  heroImage?: Media | string
-  gallery?: Array<{ image: Media | string; caption?: string }>
+  heroImage?: CmsMedia | string
+  gallery?: Array<{ image: CmsMedia | string; caption?: string }>
   items: LoadoutItemEntry[]
   gearSets?: LoadoutGearSetEntry[]
   dispatches?: Relation<Dispatch>[]

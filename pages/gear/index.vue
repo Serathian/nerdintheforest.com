@@ -738,7 +738,15 @@ function getKitItemsCount(kit: LoadoutKit): number {
           >
             <!-- Card Thumbnail Hero -->
             <div class="card-hero-wrap">
-              <img :src="insight.image || DEFAULT_GEAR_HERO_IMAGE" :alt="insight.title" class="card-hero-img" loading="lazy" />
+              <img
+                :src="insight.image || DEFAULT_GEAR_HERO_IMAGE"
+                :srcset="insight.image ? insight.imageSrcset : undefined"
+                sizes="(max-width: 640px) 100vw, 420px"
+                :alt="insight.title"
+                class="card-hero-img"
+                loading="lazy"
+                decoding="async"
+              />
               <div class="hero-overlay-tag font-mono">
                 {{ insight.tag }}
               </div>
@@ -1496,9 +1504,11 @@ function getKitItemsCount(kit: LoadoutKit): number {
                 :to="getLoadoutPath(kit)"
                 class="loadout-browser-card"
               >
-                <div v-if="kit.heroImage || kit.gallery?.[0]?.url" class="loadout-card-media">
+                <div v-if="kit.cardImage || kit.heroImage || kit.gallery?.[0]?.thumbnailUrl || kit.gallery?.[0]?.url" class="loadout-card-media">
                   <img
-                    :src="kit.heroImage || kit.gallery?.[0]?.url"
+                    :src="kit.cardImage || kit.heroImage || kit.gallery?.[0]?.thumbnailUrl || kit.gallery?.[0]?.url"
+                    :srcset="kit.heroSrcset || kit.gallery?.[0]?.srcset"
+                    sizes="(max-width: 640px) 100vw, 420px"
                     :alt="kit.title"
                     class="loadout-card-img"
                     loading="lazy"
