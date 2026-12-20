@@ -1,5 +1,5 @@
 import { HIKING_TRAIL_GEOMETRIES } from './mockHikingTrails'
-import type { Area, Location, Dispatch, LocationCategory, LocationAmenity } from '../types/models'
+import type { Area, Location, Dispatch, LocationCategory, LocationAmenity, ContentBlock } from '../types/models'
 
 export { type Area, type Location, type Dispatch }
 
@@ -17,7 +17,7 @@ export interface LinkedDispatch {
   excerpt?: string
   weather?: string
   heroImage?: string
-  content?: string[]
+  content?: ContentBlock[]
 }
 
 export interface Trailhead {
@@ -72,7 +72,7 @@ export interface MockFieldNote {
   youtubeUrl?: string
   youtubeId?: string
   heroImage: string
-  content: string[]
+  content: ContentBlock[]
   gallery: { url: string; caption: string }[]
   dispatches?: LinkedDispatch[]
   /** Nearest parking area / trailhead, when one exists */

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { useNitfCms, getFetchHeaders } from '../../composables/useNitfCms'
+import { useNitfCms, getFetchHeaders, extractRichTextBlocks, extractRichTextParagraphs, transformCmsDispatch } from '../../composables/useNitfCms'
 
 describe('useNitfCms Composable & Data Transformers', () => {
   beforeEach(() => {
@@ -622,6 +622,114 @@ describe('useNitfCms Composable & Data Transformers', () => {
     expect(gearSetReq?.headers).toEqual({ 'x-field-pass-session': 'v1.ssr-token.sig' })
     expect(gearSets.value).toHaveLength(1)
     expect(gearSets.value[0].name).toBe('Bathroom Kit')
+  })
+
+  it('extracts Lexical upload image blocks with relative and absolute URLs alongside text paragraphs', () => {
+    const lexicalDoc = {
+      root: {
+        type: 'root',
+        children: [
+          {
+            type: 'paragraph',
+            children: [{ type: 'text', text: 'First morning along the ridge.' }]
+          },
+          {
+            type: 'upload',
+            relationTo: 'nitf_media',
+            value: {
+              id: 101,
+              url: '/api/nitf_media/file/ridge-frost.jpg',
+              alt: 'Frost on the ridge',
+              mimeType: 'image/jpeg',
+              width: 1600,
+              height: 1200
+            },
+            fields: {
+              caption: 'Dawn frost above Langvatnet'
+            }
+          },
+          {
+            type: 'paragraph',
+            children: [
+              { type: 'text', text: 'Trail notes: ' },
+              {
+                type: 'upload',
+                relationTo: 'nitf_media',
+                value: {
+                  id: 102,
+                  url: 'https://cdn.example.com/nitf_media/camp-kettle.webp',
+                  alt: 'Titanium kettle over embers',
+                  mimeType: 'image/webp'
+                }
+              },
+              { type: 'text', text: ' coffee brewed fast.' }
+            ]
+          },
+          {
+            type: 'upload',
+            relationTo: 'nitf_media',
+            value: {
+              id: 103,
+              filename: 'fallback-photo.jpg',
+              alt: 'Fallback filename photo',
+              mimeType: 'image/jpeg'
+            }
+          },
+          {
+            type: 'upload',
+            relationTo: 'nitf_media',
+            value: {
+              id: 104,
+              url: '/api/nitf_media/file/route-map.pdf',
+              alt: 'PDF map',
+              mimeType: 'application/pdf'
+            }
+          }
+        ]
+      }
+    }
+
+    const blocks = extractRichTextBlocks(lexicalDoc, 'Fallback excerpt')
+    expect(blocks).toEqual([
+      'First morning along the ridge.',
+      {
+        type: 'image',
+        url: '/api/cms/nitf_media/file/ridge-frost.jpg',
+        alt: 'Frost on the ridge',
+        caption: 'Dawn frost above Langvatnet',
+        width: 1600,
+        height: 1200
+      },
+      'Trail notes:',
+      {
+        type: 'image',
+        url: 'https://cdn.example.com/nitf_media/camp-kettle.webp',
+        alt: 'Titanium kettle over embers'
+      },
+      'coffee brewed fast.',
+      {
+        type: 'image',
+        url: '/api/cms/nitf_media/file/fallback-photo.jpg',
+        alt: 'Fallback filename photo'
+      }
+    ])
+
+    // extractRichTextParagraphs remains backwards-compatible and returns text-only strings
+    expect(extractRichTextParagraphs(lexicalDoc, 'Fallback excerpt')).toEqual([
+      'First morning along the ridge.',
+      'Trail notes:',
+      'coffee brewed fast.'
+    ])
+
+    // transformCmsDispatch preserves image blocks in dispatch.content
+    const dispatch = transformCmsDispatch({
+      id: 42,
+      slug: 'ridge-frost-log',
+      title: 'Ridge Frost Log',
+      excerpt: 'Fallback excerpt',
+      content: lexicalDoc
+    })
+    expect(dispatch.content).toEqual(blocks)
   })
 })
 

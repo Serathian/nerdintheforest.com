@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { MockFieldNote } from '~/data/mockNordicTrail'
+import { normalizeCmsMediaUrl } from '~/utils/formatters'
 
 interface Props {
   note: MockFieldNote | null
@@ -122,13 +123,36 @@ function copyShareUrl() {
 
           <!-- Rich Narrative Body -->
           <div class="article-body font-serif">
-            <p
-              v-for="(paragraph, pIdx) in note.content"
+            <template
+              v-for="(block, pIdx) in note.content"
               :key="pIdx"
-              class="body-paragraph"
             >
-              {{ paragraph }}
-            </p>
+              <figure
+                v-if="typeof block === 'object' && block !== null && block.type === 'image'"
+                class="body-figure"
+              >
+                <img
+                  :src="normalizeCmsMediaUrl(block.url) || block.url"
+                  :alt="block.alt || block.caption || note.title"
+                  :width="block.width"
+                  :height="block.height"
+                  loading="lazy"
+                  class="body-image"
+                >
+                <figcaption
+                  v-if="block.caption || block.alt"
+                  class="body-figcaption font-mono"
+                >
+                  {{ block.caption || block.alt }}
+                </figcaption>
+              </figure>
+              <p
+                v-else-if="typeof block === 'string'"
+                class="body-paragraph"
+              >
+                {{ block }}
+              </p>
+            </template>
           </div>
 
           <!-- Photo Gallery (if available) -->
@@ -432,13 +456,38 @@ function copyShareUrl() {
   margin-bottom: 18px;
 }
 
-.body-paragraph:first-child::first-letter {
+.body-paragraph:first-of-type::first-letter {
   font-size: 42px;
   line-height: 1;
   float: left;
   margin-right: 8px;
   font-weight: 500;
   color: var(--color-secondary);
+}
+
+.body-figure {
+  margin: 20px 0;
+  border: 1px solid rgba(194, 200, 194, 0.5);
+  border-radius: 4px;
+  overflow: hidden;
+  background-color: var(--color-surface-container-low, #f4f1ea);
+}
+
+.body-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 460px;
+  object-fit: cover;
+}
+
+.body-figcaption {
+  padding: 8px 12px;
+  font-size: 11px;
+  line-height: 1.45;
+  letter-spacing: 0.04em;
+  color: var(--color-lichen-slate);
+  border-top: 1px solid rgba(194, 200, 194, 0.4);
 }
 
 /* GALLERY */

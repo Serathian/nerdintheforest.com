@@ -162,7 +162,7 @@ const filteredDispatches = computed(() => {
         d.weather,
         d.primaryArea,
         d.loadoutTitle,
-        ...(d.content || []),
+        ...(d.content || []).map(block => (typeof block === 'string' ? block : [block.alt, block.caption].filter(Boolean).join(' '))),
         ...d.resolvedLocs.map(l => `${l.name} ${l.category} ${l.areaName}`)
       ]
         .filter(Boolean)

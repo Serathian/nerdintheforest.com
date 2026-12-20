@@ -1,4 +1,4 @@
-import type { Location, Dispatch, Loadout, LocationCategory, LocationAmenity, GearItem, GearSet, GearSetExtraItem, LoadoutSeason, LoadoutItemStatus } from '../types/models'
+import type { Location, Dispatch, Loadout, LocationCategory, LocationAmenity, GearItem, GearSet, GearSetExtraItem, LoadoutSeason, LoadoutItemStatus, ContentBlock } from '../types/models'
 
 /**
  * Derives visit status and count for a location from linked dispatches.
@@ -86,10 +86,12 @@ export function getLocationMediaArchive(
 }
 
 /**
- * Calculates estimated reading time from text or content array.
+ * Calculates estimated reading time from text or content block array.
  */
-export function calculateReadTime(content: string | string[]): string {
-  const fullText = Array.isArray(content) ? content.join(' ') : (content || '')
+export function calculateReadTime(content: string | ContentBlock[]): string {
+  const fullText = Array.isArray(content)
+    ? content.map(block => (typeof block === 'string' ? block : (block?.caption || ''))).join(' ')
+    : (content || '')
   const words = fullText.trim().split(/\s+/).filter(Boolean).length
   const minutes = Math.max(1, Math.ceil(words / 200))
   return `${minutes} MIN READ`

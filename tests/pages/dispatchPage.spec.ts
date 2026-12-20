@@ -1,4 +1,9 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { createSSRApp, defineComponent } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { parse, compileScript, compileTemplate } from 'vue/compiler-sfc'
 import { mockDispatches, mockLocations } from '../../data/mockNordicTrail'
 import { calculateReadTime } from '../../utils/formatters'
 
@@ -44,5 +49,127 @@ describe('Dedicated Dispatch Page Data Layer (/dispatches/[slug])', () => {
     const taggedPhoto = dispatch.gallery!.find(g => g.location === 'note-1')
     expect(taggedPhoto).toBeDefined()
     expect(taggedPhoto?.caption).toBeDefined()
+  })
+
+  it('calculates reading time cleanly when content contains image blocks', () => {
+    const time = calculateReadTime([
+      'Short trail log.',
+      {
+        type: 'image',
+        url: '/api/cms/nitf_media/file/shelter.jpg',
+        alt: 'Timber shelter',
+        caption: 'Early frost'
+      }
+    ])
+    expect(time).toBe('1 MIN READ')
+  })
+
+  it('renders inline CMS image blocks in DispatchReader.vue and dispatches/[slug].vue', async () => {
+    const sfcPath = resolve(process.cwd(), 'components/organisms/DispatchReader.vue')
+    const source = readFileSync(sfcPath, 'utf8')
+    const { descriptor } = parse(source, { filename: sfcPath })
+    const script = compileScript(descriptor, { id: 'dispatch-reader-test', inlineTemplate: true })
+    const { normalizeCmsMediaUrl } = await import('../../utils/formatters')
+
+    // Compile template in SSR mode and render with a mock note containing an image block
+    const templateResult = compileTemplate({
+      source: descriptor.template!.content,
+      filename: sfcPath,
+      id: 'dispatch-reader-render',
+      ssr: true,
+      compilerOptions: {
+        bindingMetadata: script.bindings
+      }
+    })
+    expect(templateResult.errors).toEqual([])
+
+    const vueHelpers = await import('vue')
+    const ssrHelpers = await import('vue/server-renderer')
+    const ssrBody = templateResult.code
+      .replace(/^import .* from .*\n/gm, '')
+      .replace('export function ssrRender(', 'return function ssrRender(')
+
+    const scope: Record<string, any> = {}
+    for (const [k, v] of Object.entries(vueHelpers)) scope[`_${k}`] = v
+    for (const [k, v] of Object.entries(ssrHelpers)) scope[`_${k}`] = v
+
+    const keys = Object.keys(scope).filter(k => /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(k))
+    const ssrRender = new Function(...keys, ssrBody)(...keys.map(k => scope[k]))
+
+    const Comp = defineComponent({
+      props: ['note', 'isOpen'],
+      setup(props) {
+        return {
+          ...props,
+          normalizeCmsMediaUrl,
+          emit: () => {},
+          copyShareUrl: () => {}
+        }
+      },
+      ssrRender
+    })
+
+    const app = createSSRApp(Comp, {
+      isOpen: true,
+      note: {
+        id: 'note-test',
+        slug: 'note-test',
+        title: 'Test Ridge Note',
+        numberTag: 'LOG 01',
+        areaId: 'pirkanmaa',
+        area: 'Pirkanmaa',
+        description: 'Desc',
+        timeAgo: '1d ago',
+        visitedCount: 1,
+        amenities: [],
+        footerFeature: 'Shelter',
+        footerIcon: 'cabin',
+        metrics: '100m',
+        latitude: 61.5,
+        longitude: 23.8,
+        elevation: 120,
+        distanceKm: 2,
+        category: 'SHELTER',
+        date: 'OCT 10, 2026',
+        readTime: '1 MIN READ',
+        weather: '4°C',
+        heroImage: '/hero.jpg',
+        gallery: [],
+        content: [
+          'Opening paragraph.',
+          {
+            type: 'image',
+            url: '/api/nitf_media/file/ridge.jpg',
+            alt: 'Morning frost on ridge',
+            caption: 'Frost at 06:30',
+            width: 1200,
+            height: 800
+          }
+        ]
+      }
+    })
+
+    const ctx: { teleports?: Record<string, string> } = {}
+    const html = await renderToString(app, ctx)
+    const rendered = ctx.teleports?.body || html
+    expect(rendered).toContain('<p class="body-paragraph">Opening paragraph.</p>')
+    expect(rendered).toContain('<figure class="body-figure">')
+    expect(rendered).toContain('src="/api/cms/nitf_media/file/ridge.jpg"')
+    expect(rendered).toContain('alt="Morning frost on ridge"')
+    expect(rendered).toContain('Frost at 06:30')
+
+    // Also verify pages/dispatches/[slug].vue compiles cleanly with image block rendering
+    const dispatchPagePath = resolve(process.cwd(), 'pages/dispatches/[slug].vue')
+    const dispatchPageSource = readFileSync(dispatchPagePath, 'utf8')
+    const dispatchParsed = parse(dispatchPageSource, { filename: dispatchPagePath })
+    const dispatchTemplate = compileTemplate({
+      source: dispatchParsed.descriptor.template!.content,
+      filename: dispatchPagePath,
+      id: 'dispatch-page-render'
+    })
+    expect(dispatchTemplate.errors).toEqual([])
+    expect(dispatchParsed.descriptor.template!.content).toContain("block.type === 'image'")
+    expect(dispatchParsed.descriptor.template!.content).toContain('normalizeCmsMediaUrl(block.url)')
+    expect(dispatchParsed.descriptor.template!.content).toContain('class="content-figure"')
   })
 })

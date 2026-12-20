@@ -33,7 +33,9 @@ import type {
   GearCategory,
   GearReviewTopic,
   LoadoutSeason,
-  LoadoutItemStatus
+  LoadoutItemStatus,
+  ContentBlock,
+  ContentImageBlock
 } from '../types/models'
 import { getLocationVisits, getAmenityMeta, calculateReadTime, getLocationMediaArchive, extractYouTubeId } from '../utils/formatters'
 import { normalizeTrailGeometry } from '../utils/dispatchInspection'
@@ -57,34 +59,163 @@ export interface LockedLocationTeaser {
   updatedAt: string | null
 }
 
+function buildLexicalImageBlock(node: any): ContentImageBlock | null {
+  if (!node || typeof node !== 'object') return null
+
+  if (node.type === 'upload') {
+    const val = node.value
+    let rawUrl: string | undefined
+    let alt: string | undefined
+    let caption: string | undefined
+    let width: number | undefined
+    let height: number | undefined
+
+    if (typeof val === 'string') {
+      const trimmed = val.trim()
+      if (trimmed.startsWith('/') || /^https?:\/\//i.test(trimmed)) {
+        rawUrl = trimmed
+      }
+    } else if (val && typeof val === 'object') {
+      const mime = val.mimeType || val.mime_type
+      if (typeof mime === 'string' && mime && !mime.startsWith('image/')) {
+        return null
+      }
+      if (typeof val.url === 'string' && val.url.trim()) {
+        rawUrl = val.url.trim()
+      } else if (typeof val.filename === 'string' && val.filename.trim()) {
+        const rel = typeof node.relationTo === 'string' && node.relationTo.trim()
+          ? node.relationTo.trim()
+          : 'nitf_media'
+        rawUrl = `/api/${rel}/file/${encodeURIComponent(val.filename.trim())}`
+      }
+      const rawAlt = node.fields?.alt ?? val.alt
+      const rawCaption = node.fields?.caption ?? val.caption
+      alt = typeof rawAlt === 'string' && rawAlt.trim() ? rawAlt.trim() : undefined
+      caption = typeof rawCaption === 'string' && rawCaption.trim() ? rawCaption.trim() : undefined
+      if (typeof val.width === 'number') width = val.width
+      if (typeof val.height === 'number') height = val.height
+    }
+
+    const resolvedUrl = resolveCmsMediaUrl(rawUrl)
+    if (!resolvedUrl) return null
+
+    return {
+      type: 'image',
+      url: resolvedUrl,
+      ...(alt ? { alt } : {}),
+      ...(caption ? { caption } : {}),
+      ...(width != null ? { width } : {}),
+      ...(height != null ? { height } : {})
+    }
+  }
+
+  if (node.type === 'image') {
+    const rawUrl = typeof node.src === 'string' ? node.src : node.url
+    const resolvedUrl = resolveCmsMediaUrl(rawUrl)
+    if (!resolvedUrl) return null
+
+    const rawAlt = node.altText ?? node.alt
+    const rawCaption = typeof node.caption === 'string' ? node.caption : undefined
+    const alt = typeof rawAlt === 'string' && rawAlt.trim() ? rawAlt.trim() : undefined
+    const caption = rawCaption && rawCaption.trim() ? rawCaption.trim() : undefined
+
+    return {
+      type: 'image',
+      url: resolvedUrl,
+      ...(alt ? { alt } : {}),
+      ...(caption ? { caption } : {}),
+      ...(typeof node.width === 'number' ? { width: node.width } : {}),
+      ...(typeof node.height === 'number' ? { height: node.height } : {})
+    }
+  }
+
+  return null
+}
+
+function extractBlocksFromLexicalNode(node: any): ContentBlock[] {
+  if (!node || typeof node !== 'object') return []
+
+  const imageBlock = buildLexicalImageBlock(node)
+  if (imageBlock) return [imageBlock]
+
+  if (typeof node.text === 'string') {
+    return node.text ? [node.text] : []
+  }
+
+  if (!Array.isArray(node.children)) return []
+
+  if (node.type === 'list') {
+    return node.children.flatMap(extractBlocksFromLexicalNode)
+  }
+
+  const blocks: ContentBlock[] = []
+  let textBuffer = ''
+
+  for (const child of node.children) {
+    const subBlocks = extractBlocksFromLexicalNode(child)
+    for (const item of subBlocks) {
+      if (typeof item === 'string') {
+        textBuffer += item
+      } else {
+        if (textBuffer.trim()) {
+          blocks.push(textBuffer.trim())
+        }
+        textBuffer = ''
+        blocks.push(item)
+      }
+    }
+  }
+
+  if (textBuffer.trim()) {
+    blocks.push(textBuffer.trim())
+  }
+
+  return blocks
+}
+
 /**
- * Extracts plain-text paragraphs from Payload Lexical richText JSON, string arrays, or strings
+ * Extracts structured content blocks (paragraphs and inline images) from Payload Lexical richText JSON,
+ * block/string arrays, or plain strings.
  */
-export function extractRichTextParagraphs(rawContent: any, fallbackText?: string): string[] {
+export function extractRichTextBlocks(rawContent: any, fallbackText?: string): ContentBlock[] {
   if (!rawContent) {
     return fallbackText ? [fallbackText] : []
   }
   if (Array.isArray(rawContent)) {
-    const arr = rawContent.map(c => (typeof c === 'string' ? c : (c?.text || ''))).filter(Boolean)
-    return arr.length > 0 ? arr : (fallbackText ? [fallbackText] : [])
+    const blocks: ContentBlock[] = []
+    for (const item of rawContent) {
+      if (typeof item === 'string') {
+        if (item) blocks.push(item)
+      } else if (item && typeof item === 'object') {
+        if (item.type === 'image' && typeof item.url === 'string') {
+          const url = resolveCmsMediaUrl(item.url)
+          if (url) {
+            blocks.push({ ...item, url })
+          }
+        } else if (typeof item.text === 'string' && item.text) {
+          blocks.push(item.text)
+        }
+      }
+    }
+    return blocks.length > 0 ? blocks : (fallbackText ? [fallbackText] : [])
   }
   if (typeof rawContent === 'string') {
     return [rawContent]
   }
   if (typeof rawContent === 'object' && rawContent.root && Array.isArray(rawContent.root.children)) {
-    const extractTextFromNode = (node: any): string => {
-      if (!node) return ''
-      if (typeof node.text === 'string') return node.text
-      if (Array.isArray(node.children)) {
-        return node.children.map(extractTextFromNode).join('')
-      }
-      return ''
-    }
-    const paragraphs = rawContent.root.children
-      .map((block: any) => extractTextFromNode(block).trim())
-      .filter(Boolean)
-    if (paragraphs.length > 0) return paragraphs
+    const blocks = rawContent.root.children.flatMap(extractBlocksFromLexicalNode)
+    if (blocks.length > 0) return blocks
   }
+  return fallbackText ? [fallbackText] : []
+}
+
+/**
+ * Extracts plain-text paragraphs from Payload Lexical richText JSON, string arrays, or strings
+ */
+export function extractRichTextParagraphs(rawContent: any, fallbackText?: string): string[] {
+  const blocks = extractRichTextBlocks(rawContent, fallbackText)
+  const paragraphs = blocks.filter((b): b is string => typeof b === 'string')
+  if (paragraphs.length > 0) return paragraphs
   return fallbackText ? [fallbackText] : []
 }
 
@@ -312,7 +443,7 @@ export function transformCmsDispatch(doc: any): Dispatch {
       })
     : []
 
-  const contentList = extractRichTextParagraphs(doc.content, doc.excerpt)
+  const contentList = extractRichTextBlocks(doc.content, doc.excerpt)
 
   const slugStr = doc.slug || String(doc.id)
 
@@ -669,7 +800,7 @@ export function transformCmsGearReview(doc: any, knownItems: GearItem[] = []): G
       ? doc.keyTakeaways
       : []
 
-  const contentList = extractRichTextParagraphs(doc.content, doc.summary)
+  const contentList = extractRichTextBlocks(doc.content, doc.summary)
 
   const slugStr = doc.slug || String(doc.id)
   return {

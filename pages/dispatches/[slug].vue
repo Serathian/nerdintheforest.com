@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { calculateReadTime, formatDispatchDateRange, extractYouTubeId, getCategoryIcon } from '~/utils/formatters'
+import { calculateReadTime, formatDispatchDateRange, extractYouTubeId, getCategoryIcon, normalizeCmsMediaUrl } from '~/utils/formatters'
 import { haversineKm, formatDistance, polylineDistanceKm, splitRouteWithRemainder } from '~/utils/geo'
 import type { Dispatch, Location, Loadout } from '~/types/models'
 import { useFieldPass } from '~/composables/useFieldPass'
@@ -638,13 +638,36 @@ useHead({
         <!-- Rich Narrative Body -->
         <div class="article-content font-serif">
           <template v-if="Array.isArray(currentDispatch.content)">
-            <p
-              v-for="(para, pIdx) in currentDispatch.content"
+            <template
+              v-for="(block, pIdx) in currentDispatch.content"
               :key="pIdx"
-              class="content-paragraph"
             >
-              {{ para }}
-            </p>
+              <figure
+                v-if="typeof block === 'object' && block !== null && block.type === 'image'"
+                class="content-figure"
+              >
+                <img
+                  :src="normalizeCmsMediaUrl(block.url) || block.url"
+                  :alt="block.alt || block.caption || currentDispatch.title"
+                  :width="block.width"
+                  :height="block.height"
+                  loading="lazy"
+                  class="content-image"
+                >
+                <figcaption
+                  v-if="block.caption || block.alt"
+                  class="content-figcaption font-mono"
+                >
+                  {{ block.caption || block.alt }}
+                </figcaption>
+              </figure>
+              <p
+                v-else-if="typeof block === 'string'"
+                class="content-paragraph"
+              >
+                {{ block }}
+              </p>
+            </template>
           </template>
           <template v-else-if="typeof currentDispatch.content === 'string'">
             <p class="content-paragraph">{{ currentDispatch.content }}</p>
@@ -1472,13 +1495,38 @@ useHead({
   margin-bottom: 20px;
 }
 
-.content-paragraph:first-child::first-letter {
+.content-paragraph:first-of-type::first-letter {
   font-size: 44px;
   line-height: 1;
   float: left;
   margin-right: 8px;
   font-weight: 500;
   color: var(--color-secondary, #d9531e);
+}
+
+.content-figure {
+  margin: 24px 0;
+  border: 1px solid var(--color-outline-variant, #c2c8c2);
+  border-radius: 4px;
+  overflow: hidden;
+  background-color: var(--color-surface-container-low, #f4f1ea);
+}
+
+.content-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 540px;
+  object-fit: cover;
+}
+
+.content-figcaption {
+  padding: 8px 12px;
+  font-size: 11px;
+  line-height: 1.45;
+  letter-spacing: 0.04em;
+  color: var(--color-lichen-slate, #5f6660);
+  border-top: 1px solid var(--color-outline-variant, #c2c8c2);
 }
 
 /* GALLERY */

@@ -111,6 +111,17 @@ export interface Location {
 // 3. DISPATCH (nitf_dispatches)
 // =============================================================================
 
+export interface ContentImageBlock {
+  type: 'image'
+  url: string
+  alt?: string
+  caption?: string
+  width?: number
+  height?: number
+}
+
+export type ContentBlock = string | ContentImageBlock
+
 export interface DispatchGalleryItem {
   id?: string
   image: Relation<CmsMedia> | string
@@ -132,7 +143,7 @@ export interface Dispatch {
   excerpt: string          // summary for ledger cards
   weather?: string         // e.g. "4°C • MIST • 1018 HPA"
   heroImage?: CmsMedia | string
-  content: string | string[] // RichText / paragraphs
+  content: string | ContentBlock[] // RichText / paragraphs & inline media
   hasGpxFile?: boolean
   gpxFile?: Relation<CmsMedia>
   trailGeometry?: Array<[number, number]> // [lng, lat] coordinate points traversed
@@ -250,7 +261,7 @@ export interface GearReview {
   verdict: string         // decisive surveyor callout
   keyTakeaways: string[]  // concise bullet points
   heroImage?: CmsMedia | string
-  content: string | string[] // full article body / observations
+  content: string | ContentBlock[] // full article body / observations
 }
 
 // =============================================================================
