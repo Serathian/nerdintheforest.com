@@ -26,6 +26,9 @@ const config: StorybookConfig = {
       '~': rootDir,
       '@': rootDir
     }
+    if (process.env.STORYBOOK_BASE) {
+      viteConfig.base = process.env.STORYBOOK_BASE
+    }
     return viteConfig
   }
 }
