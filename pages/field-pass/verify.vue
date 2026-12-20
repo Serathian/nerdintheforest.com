@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useFieldPass } from '~/composables/useFieldPass'
+import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
 
 useHead({
   title: 'Verify Field Pass Sign-In — Nerd in the Forest',
@@ -58,8 +59,9 @@ onMounted(async () => {
   <div class="verify-page">
     <main class="verify-card" role="status" aria-live="polite">
       <div class="verify-kicker font-mono">
-        <span class="material-symbols-outlined kicker-icon" aria-hidden="true">
-          {{ status === 'success' ? 'verified' : status === 'error' ? 'error' : 'hourglass_top' }}
+        <LoadingSpinner v-if="status === 'verifying'" size="xs" tone="pine" inline decorative />
+        <span v-else class="material-symbols-outlined kicker-icon" aria-hidden="true">
+          {{ status === 'success' ? 'verified' : 'error' }}
         </span>
         <span>FIELD PASS // MAGIC LINK VERIFICATION</span>
       </div>
@@ -69,6 +71,9 @@ onMounted(async () => {
         <p class="verify-copy font-serif">
           Checking your single-use sign-in link and activating your session.
         </p>
+        <div class="verify-spinner-row">
+          <LoadingSpinner size="md" tone="pine" label="ACTIVATING SESSION..." />
+        </div>
       </template>
 
       <template v-else-if="status === 'success'">
@@ -124,6 +129,10 @@ onMounted(async () => {
   flex-direction: column;
   align-items: center;
   gap: 14px;
+}
+
+.verify-spinner-row {
+  margin-top: 6px;
 }
 
 .verify-kicker {

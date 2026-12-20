@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useFieldPass } from '~/composables/useFieldPass'
+import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
 
 useHead({
   title: 'Field Pass — Quiet Locations & GPX Tracks | Nerd in the Forest',
@@ -237,8 +238,16 @@ async function loadDevOutbox() {
         role="status"
         aria-live="polite"
       >
-        <span class="material-symbols-outlined banner-icon" aria-hidden="true">
-          {{ checkoutState === 'activated' ? 'check_circle' : checkoutState === 'error' ? 'error' : 'hourglass_top' }}
+        <LoadingSpinner
+          v-if="checkoutState === 'completing' || checkoutState === 'pending'"
+          size="sm"
+          tone="pine"
+          inline
+          decorative
+          class="banner-icon"
+        />
+        <span v-else class="material-symbols-outlined banner-icon" aria-hidden="true">
+          {{ checkoutState === 'activated' ? 'check_circle' : 'error' }}
         </span>
         <div class="banner-content">
           <strong v-if="checkoutState === 'completing'">ACTIVATING FIELD PASS...</strong>
@@ -284,7 +293,8 @@ async function loadDevOutbox() {
             :disabled="isLoading"
             @click="handleLogout"
           >
-            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span>
+            <LoadingSpinner v-if="isLoading" size="xs" tone="pine" inline decorative />
+            <span v-else class="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span>
             <span>{{ isLoading ? 'SIGNING OUT...' : 'SIGN OUT' }}</span>
           </button>
         </div>
@@ -349,7 +359,8 @@ async function loadDevOutbox() {
               class="primary-btn font-mono"
               :disabled="isLoading"
             >
-              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">explore</span>
+              <LoadingSpinner v-if="isLoading" size="xs" tone="inverse" inline decorative />
+              <span v-else class="material-symbols-outlined text-[16px]" aria-hidden="true">explore</span>
               <span>{{ isLoading ? 'REDIRECTING TO POLAR...' : 'GET FIELD PASS' }}</span>
             </button>
           </form>
@@ -407,7 +418,8 @@ async function loadDevOutbox() {
               class="outline-btn font-mono"
               :disabled="isLoading"
             >
-              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">mail</span>
+              <LoadingSpinner v-if="isLoading" size="xs" tone="pine" inline decorative />
+              <span v-else class="material-symbols-outlined text-[16px]" aria-hidden="true">mail</span>
               <span>{{ isLoading ? 'SENDING LINK...' : 'SEND MAGIC SIGN-IN LINK' }}</span>
             </button>
           </form>

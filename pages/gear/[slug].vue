@@ -20,6 +20,7 @@ import {
 } from '~/utils/gearLedger'
 import { formatWeight, normalizeCmsMediaUrl } from '~/utils/formatters'
 import type { GearItem } from '~/types/models'
+import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
 
 const route = useRoute()
 const slug = computed(() => String(route.params.slug || '').trim())
@@ -32,14 +33,17 @@ const {
   loadouts,
   loadoutKits,
   dispatches,
+  isLoading: isCmsLoading,
   fetchGear
 } = useNitfCms()
 
-await useAsyncData(
+const { pending: isGearPending } = await useAsyncData(
   `gear-product-${slug.value}`,
   () => fetchGear(),
   { watch: [slug] }
 )
+
+const isProductLoading = computed(() => Boolean(isGearPending?.value || isCmsLoading.value))
 
 const resolvedItem = computed<GearItem | null>(() => {
   const key = slug.value
@@ -216,6 +220,11 @@ useHead(() => {
           :gear-insights="gearInsights"
           @open-insight="openInsight"
         />
+      </main>
+
+      <!-- Loading State -->
+      <main v-if="!currentItem && isProductLoading" class="product-empty-card font-mono">
+        <LoadingSpinner size="lg" tone="pine" label="LOADING GEAR SPECIFICATIONS..." />
       </main>
 
       <!-- Not Found State -->

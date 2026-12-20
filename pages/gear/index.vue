@@ -6,6 +6,7 @@ import {
 } from '~/utils/gearKitTransformers'
 import { useNitfCms } from '~/composables/useNitfCms'
 import CategorySortDropdown from '~/components/gear/CategorySortDropdown.vue'
+import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
 import {
   LOCKER_CATEGORY_KEYWORDS,
   filterLockerCategories,
@@ -31,9 +32,10 @@ import {
 } from '~/utils/gearLedger'
 import { resolveGearOutboundLink } from '~/utils/formatters'
 
-const { gearItems, gearTypes, gearInsights, loadoutKits, gearCategories, lockerGearSets, error: cmsError, fetchGear } = useNitfCms()
+const { gearItems, gearTypes, gearInsights, loadoutKits, gearCategories, lockerGearSets, isLoading: isCmsLoading, error: cmsError, fetchGear } = useNitfCms()
 
-await useAsyncData('nitf-gear-ledger', () => fetchGear())
+const { pending: isGearPending } = await useAsyncData('nitf-gear-ledger', () => fetchGear())
+const isGearLoading = computed(() => Boolean(isGearPending?.value || isCmsLoading.value))
 
 useHead({
   title: 'Backcountry Gear Ledger — Nerd in the Forest',
@@ -695,7 +697,11 @@ function getKitItemsCount(kit: LoadoutKit): number {
         </div>
 
         <!-- Empty State when no reviews match search/filter -->
-        <div v-if="filteredInsights.length === 0" class="insights-empty-state font-mono">
+        <div v-if="filteredInsights.length === 0 && isGearLoading" class="insights-empty-state font-mono">
+          <LoadingSpinner size="lg" tone="pine" label="LOADING GEAR REVIEWS..." />
+        </div>
+
+        <div v-else-if="filteredInsights.length === 0" class="insights-empty-state font-mono">
           <span class="material-symbols-outlined empty-icon">manage_search</span>
           <p class="empty-title">
             {{
@@ -1000,7 +1006,11 @@ function getKitItemsCount(kit: LoadoutKit): number {
           </div>
 
           <!-- Categorized Master Equipment Inventory -->
-          <div v-if="filteredLockerCategories.length === 0 && filteredLockerGearKits.length === 0" class="insights-empty-state font-mono">
+          <div v-if="filteredLockerCategories.length === 0 && filteredLockerGearKits.length === 0 && isGearLoading" class="insights-empty-state font-mono">
+            <LoadingSpinner size="lg" tone="pine" label="LOADING EQUIPMENT LOCKER..." />
+          </div>
+
+          <div v-else-if="filteredLockerCategories.length === 0 && filteredLockerGearKits.length === 0" class="insights-empty-state font-mono">
             <span class="material-symbols-outlined empty-icon">inventory_2</span>
             <p class="empty-title">
               {{
@@ -1520,6 +1530,10 @@ function getKitItemsCount(kit: LoadoutKit): number {
                 </div>
               </NuxtLink>
             </div>
+            <div v-else-if="isGearLoading" class="insights-empty-state font-mono">
+              <LoadingSpinner size="lg" tone="pine" label="LOADING FIELD LOADOUTS..." />
+            </div>
+
             <div v-else class="insights-empty-state font-mono">
               <span class="material-symbols-outlined empty-icon">backpack</span>
               <p class="empty-title">

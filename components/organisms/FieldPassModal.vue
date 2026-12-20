@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useFieldPass } from '~/composables/useFieldPass'
+import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
 
 const route = useRoute()
 
@@ -277,7 +278,8 @@ function handleToggleQuietSpots() {
               :disabled="isLoading"
               @click="handleLogout"
             >
-              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">logout</span>
+              <LoadingSpinner v-if="isLoading" size="xs" tone="pine" inline decorative />
+              <span v-else class="material-symbols-outlined text-[15px]" aria-hidden="true">logout</span>
               <span>{{ isLoading ? 'SIGNING OUT...' : 'SIGN OUT' }}</span>
             </button>
           </div>
@@ -319,7 +321,8 @@ function handleToggleQuietSpots() {
               :disabled="isLoading"
               @click="handleCheckout"
             >
-              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">explore</span>
+              <LoadingSpinner v-if="isLoading" size="xs" tone="inverse" inline decorative />
+              <span v-else class="material-symbols-outlined text-[16px]" aria-hidden="true">explore</span>
               <span>{{ isLoading ? 'OPENING CHECKOUT...' : 'GET FIELD PASS' }}</span>
             </button>
           </div>
@@ -371,7 +374,8 @@ function handleToggleQuietSpots() {
               class="magic-submit-btn font-mono"
               :disabled="isLoading"
             >
-              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">mail</span>
+              <LoadingSpinner v-if="isLoading" size="xs" tone="pine" inline decorative />
+              <span v-else class="material-symbols-outlined text-[15px]" aria-hidden="true">mail</span>
               <span>{{ isLoading ? 'SENDING LINK...' : 'SEND SIGN-IN LINK' }}</span>
             </button>
           </form>

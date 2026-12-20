@@ -17,6 +17,7 @@ interface Props {
   lockedTeasers?: LockedLocationTeaser[]
   hasAnyLocations?: boolean
   cmsError?: string | null
+  isLoading?: boolean
   selectedId?: string
   searchQuery?: string
   activeCategory?: string
@@ -31,6 +32,7 @@ const props = withDefaults(defineProps<Props>(), {
   lockedTeasers: () => [],
   hasAnyLocations: false,
   cmsError: null,
+  isLoading: false,
   selectedId: '',
   searchQuery: '',
   activeCategory: 'ALL',
@@ -214,6 +216,7 @@ function handleNavigate(note: FieldNote) {
           :locked-teasers="props.lockedTeasers"
           :has-any-locations="props.hasAnyLocations"
           :cms-error="props.cmsError"
+          :is-loading="props.isLoading"
           :selected-id="selectedId"
           @select-location="handleSelectLocation"
           @read-story="(id) => emit('read-story', id)"
