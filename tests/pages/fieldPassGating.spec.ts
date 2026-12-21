@@ -678,6 +678,134 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
       const publicUnlockedHtml = await renderSfcToHtml(PublicDispatchPageLocked)
       expect(publicUnlockedHtml).toContain('href="/api/dispatches/public-trail-loop/gpx"')
       expect(publicUnlockedHtml).toContain('DOWNLOAD GPX TRACK')
+      expect(publicUnlockedHtml).toContain('POINT-BY-POINT GPX COVERAGE')
+      expect(publicUnlockedHtml).toContain('CHECK ON ATLAS MAP')
+    })
+
+    it('renders loadout CTA with stats, GPX clarity copy, and Trailhead / Start flag when dispatchPrefixLeg exists', async () => {
+      currentRoute.path = '/dispatches/taiga-ridge-loop'
+      currentRoute.fullPath = '/dispatches/taiga-ridge-loop'
+      currentRoute.params = { slug: 'taiga-ridge-loop' }
+
+      let withPrefixLeg = true
+
+      const mockLoadout = {
+        id: 'loadout-1',
+        slug: 'autumn-taiga-kit',
+        title: 'Autumn Taiga Kit',
+        season: 'autumn',
+        tempRange: '-2°C to 8°C',
+        items: [
+          {
+            status: 'packed',
+            item: { id: 'g1', name: 'Tarp', brand: 'DD', category: 'shelter', weightGrams: 1500 }
+          },
+          {
+            status: 'essential',
+            item: { id: 'g2', name: 'Quilt', brand: 'Cumulus', category: 'sleep', weightGrams: 1000 }
+          }
+        ],
+        gearSets: []
+      }
+
+      const firstLoc = {
+        id: 'loc-1',
+        slug: 'langvatnet-gapahuk',
+        name: 'Langvatnet Gapahuk',
+        area: 'pirkanmaa',
+        category: 'lean_to',
+        latitude: 61.5,
+        longitude: 23.9,
+        elevation: 145,
+        access_tier: 'public'
+      }
+
+      const secondLoc = {
+        id: 'loc-2',
+        slug: 'korsbekken-spring',
+        name: 'Korsbekken Spring',
+        area: 'pirkanmaa',
+        category: 'water_source',
+        latitude: 61.51,
+        longitude: 23.92,
+        elevation: 160,
+        access_tier: 'public'
+      }
+
+      vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('/nitf_dispatches')) {
+          return {
+            ok: true,
+            json: async () => ({
+              docs: [
+                {
+                  id: 91,
+                  slug: 'taiga-ridge-loop',
+                  title: 'Taiga Ridge Loop',
+                  status: 'published',
+                  excerpt: 'Frosty ridge traverse.',
+                  content: ['Trail log body.'],
+                  has_gpx_file: true,
+                  loadout: mockLoadout,
+                  locations: [firstLoc, secondLoc],
+                  trail_geometry: withPrefixLeg
+                    ? [
+                        [23.88, 61.49], // ~1.5km before firstLoc -> produces dispatchPrefixLeg
+                        [23.9, 61.5],
+                        [23.92, 61.51]
+                      ]
+                    : [
+                        [23.9, 61.5], // starts right at firstLoc -> no prefix leg
+                        [23.92, 61.51]
+                      ]
+                }
+              ]
+            })
+          }
+        }
+        if (url.includes('/nitf_locations')) {
+          return { ok: true, json: async () => ({ docs: [firstLoc, secondLoc] }) }
+        }
+        if (url.includes('/nitf_loadouts')) {
+          return { ok: true, json: async () => ({ docs: [mockLoadout] }) }
+        }
+        return { ok: true, json: async () => ({ docs: [] }) }
+      }))
+
+      const GateCard = await loadSfcComponent('components/molecules/FieldPassGateCard.vue')
+      const DispatchPageWithPrefix = await loadSfcComponent('pages/dispatches/[slug].vue', {
+        stubs: { FieldPassGateCard: GateCard }
+      })
+
+      const htmlWithPrefix = await renderSfcToHtml(DispatchPageWithPrefix)
+      // #85 Loadout CTA + stats
+      expect(htmlWithPrefix).toContain('loadout-cta-card')
+      expect(htmlWithPrefix).toContain('CHECK OUT WHAT GEAR I WAS CARRYING')
+      expect(htmlWithPrefix).toContain('Autumn Taiga Kit')
+      expect(htmlWithPrefix).toContain('2.50 KG BASE')
+      expect(htmlWithPrefix).toContain('2 ITEMS')
+      expect(htmlWithPrefix).toContain('/gear/autumn-taiga-kit')
+
+      // #86 GPX clarity copy
+      expect(htmlWithPrefix).toContain('POINT-BY-POINT GPX COVERAGE')
+      expect(htmlWithPrefix).toContain('gps_fixed')
+      expect(htmlWithPrefix).toContain('Point-by-point GPS track recorded for this expedition.')
+      expect(htmlWithPrefix).toContain('CHECK ON ATLAS MAP')
+
+      // #84 Starting flag when dispatchPrefixLeg exists
+      expect(htmlWithPrefix).toContain('timeline-start-flag')
+      expect(htmlWithPrefix).toContain('Trailhead / Start')
+      expect(htmlWithPrefix).toContain('flag')
+
+      // Without prefix leg -> no starting flag
+      withPrefixLeg = false
+      stateStore.clear()
+      const DispatchPageNoPrefix = await loadSfcComponent('pages/dispatches/[slug].vue', {
+        stubs: { FieldPassGateCard: GateCard }
+      })
+      const htmlNoPrefix = await renderSfcToHtml(DispatchPageNoPrefix)
+      expect(htmlNoPrefix).not.toContain('timeline-start-flag')
+      expect(htmlNoPrefix).not.toContain('Trailhead / Start')
     })
   })
 

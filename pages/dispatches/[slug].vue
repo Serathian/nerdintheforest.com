@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { buildCmsImageSrcset, calculateReadTime, formatDispatchDateRange, extractYouTubeId, getCategoryIcon, selectCmsImageUrl } from '~/utils/formatters'
+import { buildCmsImageSrcset, calculateLoadoutStats, calculateReadTime, formatDispatchDateRange, extractYouTubeId, getCategoryIcon, selectCmsImageUrl } from '~/utils/formatters'
 import { haversineKm, formatDistance, polylineDistanceKm, splitRouteWithRemainder } from '~/utils/geo'
 import type { Dispatch, Location, Loadout } from '~/types/models'
 import { useFieldPass } from '~/composables/useFieldPass'
@@ -17,7 +17,7 @@ const slug = computed(() => String(route.params.slug || ''))
 // Kept strictly in closure memory — never stored in useState.
 const ssrCookieHeader = typeof window === 'undefined' ? (captureSsrCookieHeader() ?? '') : undefined
 
-const { dispatches, locations, loadouts, isLoading: isCmsLoading, fetchLocationBySlug, fetchDispatchBySlug, fetchPosts, fetchWaypoints, fetchLoadouts } = useNitfCms()
+const { dispatches, locations, loadouts, gearSets, isLoading: isCmsLoading, fetchLocationBySlug, fetchDispatchBySlug, fetchPosts, fetchWaypoints, fetchLoadouts, fetchGearSets } = useNitfCms()
 const { hasFieldPass, openAuthModal } = useFieldPass()
 
 async function checkGateStatus(
@@ -51,7 +51,8 @@ const { data: asyncDispatchPayload, pending: isDispatchPending, refresh: refresh
     await Promise.all([
       fetchPosts(),
       fetchWaypoints(),
-      fetchLoadouts()
+      fetchLoadouts(),
+      fetchGearSets?.()
     ])
     const found = await fetchDispatchBySlug(slug.value)
     if (found) {
@@ -120,6 +121,11 @@ const linkedLoadout = computed<Loadout | null>(() => {
     loadouts.value.find(l => l.slug === refStr || String(l.id) === refStr) ||
     null
   )
+})
+
+const linkedLoadoutStats = computed(() => {
+  if (!linkedLoadout.value) return null
+  return calculateLoadoutStats(linkedLoadout.value, gearSets?.value || [])
 })
 
 // Resolve linked locations visited on this outing
@@ -577,8 +583,8 @@ useHead({
             {{ currentDispatch.title }}
           </h1>
 
-          <!-- Dispatch Entry Field Telemetry (Expedition Date Span, Weather & Carried Loadout) -->
-          <div class="dispatch-entry-badges font-mono">
+          <!-- Dispatch Entry Field Telemetry (Expedition Date Span & Weather) -->
+          <div v-if="expeditionDateSpanFormatted || currentDispatch.weather" class="dispatch-entry-badges font-mono">
             <span v-if="expeditionDateSpanFormatted" class="entry-badge expedition-dates" title="Expedition Date Span">
               <span class="material-symbols-outlined badge-icon">date_range</span>
               <span>EXPEDITION: {{ expeditionDateSpanFormatted }}</span>
@@ -587,42 +593,110 @@ useHead({
               <span class="material-symbols-outlined badge-icon">partly_cloudy_day</span>
               <span>{{ currentDispatch.weather }}</span>
             </span>
-            <NuxtLink
-              v-if="linkedLoadout"
-              :to="`/gear/${encodeURIComponent(linkedLoadout.slug || linkedLoadout.id)}`"
-              class="entry-badge loadout-carried"
-              :title="`Inspect ${linkedLoadout.title} loadout in Gear Ledger`"
-            >
-              <span class="material-symbols-outlined badge-icon">backpack</span>
-              <span>LOADOUT: {{ linkedLoadout.title.toUpperCase() }}</span>
-              <span class="material-symbols-outlined text-[12px]">arrow_forward</span>
-            </NuxtLink>
           </div>
 
           <p v-if="currentDispatch.excerpt" class="article-lead font-serif">
             {{ currentDispatch.excerpt }}
           </p>
 
-          <!-- GPX Track Download (Field Pass Gated) -->
-          <div v-if="currentDispatch.hasGpxFile" class="gpx-action-row font-mono">
-            <a
-              v-if="hasFieldPass"
-              :href="`/api/dispatches/${currentDispatch.slug || currentDispatch.id}/gpx`"
-              download
-              class="gpx-download-btn"
-            >
-              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
-              <span>DOWNLOAD GPX TRACK</span>
-            </a>
-            <button
-              v-else
-              type="button"
-              class="gpx-locked-btn"
-              @click="openAuthModal({ reason: 'gpx_download', returnTo: `/dispatches/${currentDispatch.slug || currentDispatch.id}` })"
-            >
-              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">lock</span>
-              <span>DOWNLOAD .GPX — FIELD PASS</span>
-            </button>
+          <!-- Carried Loadout CTA Card -->
+          <NuxtLink
+            v-if="linkedLoadout"
+            :to="`/gear/${encodeURIComponent(linkedLoadout.slug || linkedLoadout.id)}`"
+            class="loadout-cta-card"
+            :title="`Inspect ${linkedLoadout.title} loadout in Gear Ledger`"
+          >
+            <div class="loadout-cta-icon-wrap" aria-hidden="true">
+              <span class="material-symbols-outlined">backpack</span>
+            </div>
+            <div class="loadout-cta-body">
+              <span class="loadout-cta-kicker font-mono">
+                FIELD LOADOUT // CHECK OUT WHAT GEAR I WAS CARRYING
+              </span>
+              <span class="loadout-cta-title font-serif">
+                {{ linkedLoadout.title }}
+              </span>
+              <div
+                v-if="
+                  (linkedLoadoutStats && (Number(linkedLoadoutStats.baseWeightKg) > 0 || linkedLoadoutStats.itemCount > 0)) ||
+                  linkedLoadout.season ||
+                  linkedLoadout.tempRange
+                "
+                class="loadout-cta-stats font-mono"
+              >
+                <span v-if="linkedLoadoutStats && Number(linkedLoadoutStats.baseWeightKg) > 0" class="loadout-stat-pill">
+                  <span class="material-symbols-outlined stat-pill-icon" aria-hidden="true">scale</span>
+                  <span>{{ linkedLoadoutStats.baseWeightKg }} KG BASE</span>
+                </span>
+                <span v-if="linkedLoadoutStats && linkedLoadoutStats.itemCount > 0" class="loadout-stat-pill">
+                  <span class="material-symbols-outlined stat-pill-icon" aria-hidden="true">inventory_2</span>
+                  <span>{{ linkedLoadoutStats.itemCount }} ITEMS</span>
+                </span>
+                <span v-if="linkedLoadout.season" class="loadout-stat-pill">
+                  <span class="material-symbols-outlined stat-pill-icon" aria-hidden="true">eco</span>
+                  <span>{{ linkedLoadout.season.toUpperCase() }}</span>
+                </span>
+                <span v-if="linkedLoadout.tempRange" class="loadout-stat-pill">
+                  <span class="material-symbols-outlined stat-pill-icon" aria-hidden="true">thermostat</span>
+                  <span>{{ linkedLoadout.tempRange }}</span>
+                </span>
+              </div>
+            </div>
+            <span class="loadout-cta-action font-mono">
+              <span>VIEW GEAR</span>
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+            </span>
+          </NuxtLink>
+
+          <!-- GPX Track Coverage & Download (Field Pass Gated) -->
+          <div v-if="currentDispatch.hasGpxFile" class="gpx-track-card font-mono">
+            <div class="gpx-track-header">
+              <div class="gpx-track-title-group">
+                <span class="material-symbols-outlined gpx-track-icon" aria-hidden="true">gps_fixed</span>
+                <span class="gpx-track-kicker">POINT-BY-POINT GPX COVERAGE</span>
+              </div>
+              <span v-if="!hasFieldPass" class="gpx-tier-pill">FIELD PASS</span>
+            </div>
+
+            <p class="gpx-track-copy font-serif">
+              <template v-if="hasFieldPass">
+                Point-by-point GPS track recorded for this expedition. Inspect elevation and waypoints on the map or download the .GPX file.
+              </template>
+              <template v-else>
+                Point-by-point GPS track recorded for this expedition. Preview the route on the atlas map, or unlock Field Pass to download the .GPX file.
+              </template>
+            </p>
+
+            <div class="gpx-action-row">
+              <button
+                type="button"
+                class="gpx-map-btn"
+                title="Inspect GPX route on the Atlas Map"
+                @click="openInAtlas"
+              >
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">map</span>
+                <span>CHECK ON ATLAS MAP</span>
+              </button>
+
+              <a
+                v-if="hasFieldPass"
+                :href="`/api/dispatches/${currentDispatch.slug || currentDispatch.id}/gpx`"
+                download
+                class="gpx-download-btn"
+              >
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+                <span>DOWNLOAD GPX TRACK</span>
+              </a>
+              <button
+                v-else
+                type="button"
+                class="gpx-locked-btn"
+                @click="openAuthModal({ reason: 'gpx_download', returnTo: `/dispatches/${currentDispatch.slug || currentDispatch.id}` })"
+              >
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">lock</span>
+                <span>DOWNLOAD .GPX — FIELD PASS</span>
+              </button>
+            </div>
           </div>
 
           <!-- Surveyed Locations Visited on this Outing (Dispatch Route Inspection Timeline) -->
@@ -647,22 +721,41 @@ useHead({
             <!-- Sequential Timeline Stepper Track (matches MobileDispatchInspectionPeek) -->
             <div class="timeline-stepper-track scrollbar-none">
               <div class="timeline-row">
-                <div
-                  v-if="dispatchPrefixLeg"
-                  class="timeline-leg-connector is-prefix font-mono"
-                  role="button"
-                  tabindex="0"
-                  :title="`Inspect Start Leg (${dispatchPrefixLeg.distanceFormatted}) on Atlas Map`"
-                  @click="openInAtlas"
-                  @keydown.enter.prevent="openInAtlas"
-                  @keydown.space.prevent="openInAtlas"
-                >
-                  <span class="leg-terminal-dot start" />
-                  <span class="leg-connector-line" />
-                  <span class="leg-dist-pill">
-                    <span class="leg-dist-text">{{ dispatchPrefixLeg.distanceFormatted }}</span>
-                  </span>
-                </div>
+                <template v-if="dispatchPrefixLeg">
+                  <div
+                    class="timeline-start-flag font-mono"
+                    role="button"
+                    tabindex="0"
+                    :title="`Trailhead / Start (${dispatchPrefixLeg.distanceFormatted} to first visited location) — Inspect on Atlas Map`"
+                    :aria-label="`Trailhead / Start, ${dispatchPrefixLeg.distanceFormatted} to first visited location`"
+                    @click="openInAtlas"
+                    @keydown.enter.prevent="openInAtlas"
+                    @keydown.space.prevent="openInAtlas"
+                  >
+                    <div class="start-flag-top">
+                      <span class="start-flag-badge">
+                        <span class="material-symbols-outlined start-flag-icon" aria-hidden="true">flag</span>
+                      </span>
+                      <span class="start-flag-kicker">START</span>
+                    </div>
+                    <span class="start-flag-label font-serif">Trailhead / Start</span>
+                  </div>
+
+                  <div
+                    class="timeline-leg-connector is-prefix font-mono"
+                    role="button"
+                    tabindex="0"
+                    :title="`Inspect Start Leg (${dispatchPrefixLeg.distanceFormatted}) on Atlas Map`"
+                    @click="openInAtlas"
+                    @keydown.enter.prevent="openInAtlas"
+                    @keydown.space.prevent="openInAtlas"
+                  >
+                    <span class="leg-connector-line" />
+                    <span class="leg-dist-pill">
+                      <span class="leg-dist-text">{{ dispatchPrefixLeg.distanceFormatted }}</span>
+                    </span>
+                  </div>
+                </template>
 
                 <template v-for="(loc, idx) in linkedLocations" :key="loc.id">
                   <!-- Waypoint Chip -->
@@ -1230,25 +1323,6 @@ useHead({
   color: var(--color-secondary, #d9531e);
 }
 
-.entry-badge.loadout-carried {
-  background-color: rgba(217, 83, 30, 0.08);
-  border: 1px solid rgba(217, 83, 30, 0.35);
-  color: var(--color-primary, #1b2e24);
-  text-decoration: none;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.entry-badge.loadout-carried:hover {
-  background-color: rgba(217, 83, 30, 0.15);
-  border-color: var(--color-secondary, #d9531e);
-  color: var(--color-secondary, #d9531e);
-}
-
-.entry-badge.loadout-carried .badge-icon {
-  color: var(--color-secondary, #d9531e);
-}
-
 .entry-badge.weather-cond {
   background-color: rgba(217, 83, 30, 0.1);
   border: 1px solid rgba(217, 83, 30, 0.35);
@@ -1266,13 +1340,192 @@ useHead({
   margin-bottom: 24px;
 }
 
+/* LOADOUT CTA CARD */
+.loadout-cta-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, rgba(217, 83, 30, 0.1) 0%, rgba(243, 237, 225, 0.95) 100%);
+  border: 1.5px solid rgba(217, 83, 30, 0.45);
+  text-decoration: none;
+  color: var(--color-on-surface, #1d1c14);
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+@media (min-width: 640px) {
+  .loadout-cta-card {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    padding: 15px 18px;
+  }
+}
+
+.loadout-cta-card:hover {
+  border-color: var(--color-secondary, #d9531e);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(217, 83, 30, 0.16);
+}
+
+.loadout-cta-card:focus-visible {
+  outline: 2px solid var(--color-secondary, #d9531e);
+  outline-offset: 2px;
+}
+
+.loadout-cta-icon-wrap {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  background-color: var(--color-secondary, #d9531e);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(217, 83, 30, 0.25);
+}
+
+.loadout-cta-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.loadout-cta-kicker {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--color-secondary, #d9531e);
+}
+
+.loadout-cta-title {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--color-primary, #1b2e24);
+}
+
+.loadout-cta-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.loadout-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(27, 46, 36, 0.16);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--color-primary, #1b2e24);
+}
+
+.stat-pill-icon {
+  font-size: 12px;
+  color: var(--color-secondary, #d9531e);
+}
+
+.loadout-cta-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 5px;
+  background-color: var(--color-secondary, #d9531e);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  align-self: flex-start;
+  transition: background-color 0.16s ease;
+}
+
+@media (min-width: 640px) {
+  .loadout-cta-action {
+    align-self: center;
+  }
+}
+
+.loadout-cta-card:hover .loadout-cta-action {
+  background-color: #bf4414;
+}
+
+/* GPX TRACK COVERAGE & FIELD PASS CARD */
+.gpx-track-card {
+  background-color: #ffffff;
+  border: 1px solid rgba(27, 46, 36, 0.16);
+  border-left: 3px solid var(--color-secondary, #d9531e);
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 8px rgba(27, 46, 36, 0.05);
+}
+
+.gpx-track-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.gpx-track-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-primary, #1b2e24);
+}
+
+.gpx-track-icon {
+  font-size: 16px;
+  color: var(--color-secondary, #d9531e);
+}
+
+.gpx-track-kicker {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+}
+
+.gpx-tier-pill {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background-color: rgba(217, 83, 30, 0.14);
+  border: 1px solid rgba(217, 83, 30, 0.35);
+  color: var(--color-secondary, #d9531e);
+}
+
+.gpx-track-copy {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-on-surface-variant, #424844);
+  margin: 0 0 12px;
+}
+
 .gpx-action-row {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 20px;
 }
 
+.gpx-map-btn,
 .gpx-download-btn,
 .gpx-locked-btn {
   display: inline-flex;
@@ -1288,6 +1541,17 @@ useHead({
   transition: all 0.16s ease;
 }
 
+.gpx-map-btn {
+  background-color: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--color-outline-variant, #c2c8c2);
+  color: var(--color-primary, #1b2e24);
+}
+
+.gpx-map-btn:hover {
+  background-color: #ffffff;
+  border-color: var(--color-primary, #1b2e24);
+}
+
 .gpx-download-btn {
   background-color: var(--color-primary, #1b2e24);
   border: 1px solid var(--color-primary, #1b2e24);
@@ -1300,8 +1564,8 @@ useHead({
 }
 
 .gpx-locked-btn {
-  background-color: rgba(238, 223, 197, 0.72);
-  border: 1px dashed rgba(217, 83, 30, 0.55);
+  background-color: rgba(238, 223, 197, 0.85);
+  border: 1px dashed rgba(217, 83, 30, 0.6);
   color: var(--color-primary, #1b2e24);
 }
 
@@ -1560,8 +1824,72 @@ useHead({
   color: var(--color-secondary, #d9531e);
 }
 
+.timeline-start-flag {
+  position: relative;
+  background-color: rgba(27, 46, 36, 0.06);
+  border: 1px dashed rgba(27, 46, 36, 0.35);
+  border-radius: 6px;
+  padding: 5px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  user-select: none;
+  box-sizing: border-box;
+  min-width: 108px;
+  max-width: 132px;
+  flex-shrink: 0;
+}
+
+.timeline-start-flag:hover,
+.timeline-start-flag:focus-visible {
+  background-color: #fef9ed;
+  border-color: var(--color-secondary, #d9531e);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(217, 83, 30, 0.14);
+  outline: none;
+}
+
+.start-flag-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.start-flag-badge {
+  background-color: var(--color-primary, #1b2e24);
+  color: #faf4e8;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.start-flag-icon {
+  font-size: 11px;
+  line-height: 1;
+}
+
+.start-flag-kicker {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--color-primary, #1b2e24);
+}
+
+.start-flag-label {
+  font-size: 11.5px;
+  line-height: 1.25;
+  color: var(--color-on-surface, #1d1c14);
+  white-space: nowrap;
+}
+
 .timeline-leg-connector.is-prefix {
-  padding-left: 10px;
+  padding-left: 5px;
 }
 
 .timeline-leg-connector.is-suffix {
