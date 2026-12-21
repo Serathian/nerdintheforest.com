@@ -110,7 +110,9 @@ async function renderComponentToHtml(comp: any, props: Record<string, any> = {})
     template: `<Suspense><component :is="comp" v-bind="props" /></Suspense>`
   })
   const app = createSSRApp(Wrapper)
-  return renderToString(app)
+  const ctx: { teleports?: Record<string, string> } = {}
+  const html = await renderToString(app, ctx)
+  return `${html}${ctx.teleports?.body || ''}`
 }
 
 describe('Ledger Page Location Badge Icons (Issue #65)', () => {
@@ -189,6 +191,20 @@ describe('Ledger Page Location Badge Icons (Issue #65)', () => {
       return {}
     })
 
+    const LedgerFilterModal = await compileSfc('components/organisms/LedgerFilterModal.vue', (spec) => {
+      if (spec === 'vue') return vueRuntime
+      if (spec.includes('CategoryIcon.vue')) return { default: CategoryIcon }
+      if (spec.includes('formatters')) return formattersMod
+      if (spec.includes('useNitfCms')) return nitfCmsMod
+      return {}
+    })
+
+    const LoadingSpinner = defineComponent({
+      name: 'LoadingSpinner',
+      props: ['size', 'tone', 'inline', 'label'],
+      template: '<div class="loading-spinner-stub" />'
+    })
+
     const LedgerPage = await compileSfc('pages/ledger.vue', (spec) => {
       if (spec === 'vue') return vueRuntime
       if (spec === 'vue-router') {
@@ -198,6 +214,8 @@ describe('Ledger Page Location Badge Icons (Issue #65)', () => {
         }
       }
       if (spec.includes('CategoryIcon.vue')) return { default: CategoryIcon }
+      if (spec.includes('LedgerFilterModal.vue')) return { default: LedgerFilterModal }
+      if (spec.includes('LoadingSpinner.vue')) return { default: LoadingSpinner }
       if (spec.includes('formatters')) return formattersMod
       if (spec.includes('useNitfCms')) return nitfCmsMod
       if (spec.includes('useFieldPass')) return fieldPassMod
@@ -330,5 +348,164 @@ describe('Ledger Page Location Badge Icons (Issue #65)', () => {
     expect(octIdx).toBeGreaterThan(-1)
     expect(augIdx).toBeGreaterThan(-1)
     expect(octIdx).toBeLessThan(augIdx)
+  })
+})
+
+describe('Ledger Page Filter Button & LedgerFilterModal (Issue #92)', () => {
+  const stateStore = new Map<string, any>()
+
+  beforeEach(() => {
+    stateStore.clear()
+    vi.stubGlobal('useState', (key: string, init?: () => any) => {
+      if (!stateStore.has(key)) {
+        stateStore.set(key, ref(init ? init() : undefined))
+      }
+      return stateStore.get(key)
+    })
+    vi.stubGlobal('useRuntimeConfig', () => ({
+      public: { cmsUrl: 'http://localhost:3000/api' },
+      cmsApiInternal: ''
+    }))
+    vi.stubGlobal('useRequestHeaders', () => ({}))
+    vi.stubGlobal('useRequestEvent', () => null)
+    vi.stubGlobal('useHead', () => {})
+    vi.stubGlobal('useRouter', () => ({ push: vi.fn(), replace: vi.fn() }))
+    vi.stubGlobal('useRoute', () => ({ path: '/ledger', query: {}, params: {} }))
+    vi.stubGlobal('useAsyncData', async (_key: string, handler: () => Promise<any>) => {
+      const data = ref(await handler())
+      return { data, pending: ref(false), error: ref(null), refresh: vi.fn() }
+    })
+    vi.stubGlobal('computed', computed)
+    vi.stubGlobal('ref', ref)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ docs: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      })
+    ))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('condenses always-visible filter pills into a Filter button in pages/ledger.vue', async () => {
+    const ledgerSource = loadSource('pages/ledger.vue')
+    expect(ledgerSource).not.toContain('filter-chips-row')
+    expect(ledgerSource).toContain('<LedgerFilterModal')
+    expect(ledgerSource).toContain('data-testid="ledger-filter-btn"')
+
+    const vueRuntime = await import('vue')
+    const mapMarkersMod = await import('../../utils/mapMarkers')
+    const formattersMod = await import('../../utils/formatters')
+    const nitfCmsMod = await import('../../composables/useNitfCms')
+    const fieldPassMod = await import('../../composables/useFieldPass')
+
+    const CategoryIcon = await compileSfc('components/atoms/CategoryIcon.vue', (spec) => {
+      if (spec === 'vue') return vueRuntime
+      if (spec.includes('mapMarkers')) return mapMarkersMod
+      return {}
+    })
+    const LedgerFilterModal = await compileSfc('components/organisms/LedgerFilterModal.vue', (spec) => {
+      if (spec === 'vue') return vueRuntime
+      if (spec.includes('CategoryIcon.vue')) return { default: CategoryIcon }
+      if (spec.includes('formatters')) return formattersMod
+      if (spec.includes('useNitfCms')) return nitfCmsMod
+      return {}
+    })
+    const LoadingSpinner = defineComponent({
+      name: 'LoadingSpinner',
+      props: ['size', 'tone', 'inline', 'label'],
+      template: '<div class="loading-spinner-stub" />'
+    })
+    const LedgerPage = await compileSfc('pages/ledger.vue', (spec) => {
+      if (spec === 'vue') return vueRuntime
+      if (spec === 'vue-router') {
+        return {
+          useRouter: () => (globalThis as any).useRouter(),
+          useRoute: () => (globalThis as any).useRoute()
+        }
+      }
+      if (spec.includes('CategoryIcon.vue')) return { default: CategoryIcon }
+      if (spec.includes('LedgerFilterModal.vue')) return { default: LedgerFilterModal }
+      if (spec.includes('LoadingSpinner.vue')) return { default: LoadingSpinner }
+      if (spec.includes('formatters')) return formattersMod
+      if (spec.includes('useNitfCms')) return nitfCmsMod
+      if (spec.includes('useFieldPass')) return fieldPassMod
+      return {}
+    })
+
+    const html = await renderComponentToHtml(LedgerPage)
+    expect(html).toContain('data-testid="ledger-filter-btn"')
+    expect(html).toContain('>Filter<')
+    expect(html).not.toContain('data-testid="ledger-filter-badge"')
+    expect(html).not.toContain('data-testid="ledger-filter-modal"')
+  })
+
+  it('renders LedgerFilterModal with category pills, expedition areas, and live matching count', async () => {
+    const vueRuntime = await import('vue')
+    const mapMarkersMod = await import('../../utils/mapMarkers')
+    const formattersMod = await import('../../utils/formatters')
+    const nitfCmsMod = await import('../../composables/useNitfCms')
+
+    const cms = nitfCmsMod.useNitfCms()
+    cms.areas.value = [
+      { id: 'area-1', slug: 'pirkanmaa', name: 'Pirkanmaa', country: 'Finland', description: 'Forest', center: [23.8, 61.5] },
+      { id: 'area-2', slug: 'nordmarka', name: 'Nordmarka', country: 'Norway', description: 'Woods', center: [10.7, 60.0] }
+    ]
+
+    const CategoryIcon = await compileSfc('components/atoms/CategoryIcon.vue', (spec) => {
+      if (spec === 'vue') return vueRuntime
+      if (spec.includes('mapMarkers')) return mapMarkersMod
+      return {}
+    })
+    const LedgerFilterModal = await compileSfc('components/organisms/LedgerFilterModal.vue', (spec) => {
+      if (spec === 'vue') return vueRuntime
+      if (spec.includes('CategoryIcon.vue')) return { default: CategoryIcon }
+      if (spec.includes('formatters')) return formattersMod
+      if (spec.includes('useNitfCms')) return nitfCmsMod
+      return {}
+    })
+
+    const sampleDispatches = [
+      {
+        isVideo: true,
+        primaryArea: 'Pirkanmaa',
+        resolvedLocs: [{ category: 'LEAN_TO', areaId: 'pirkanmaa', areaName: 'Pirkanmaa' }]
+      },
+      {
+        isVideo: false,
+        primaryArea: 'Nordmarka',
+        resolvedLocs: [{ category: 'LAPPISH_HUT', areaId: 'nordmarka', areaName: 'Nordmarka' }]
+      }
+    ]
+
+    const htmlDefault = await renderComponentToHtml(LedgerFilterModal, {
+      isOpen: true,
+      activeFilters: { category: 'ALL', area: 'ALL' },
+      matchingCount: 2,
+      dispatches: sampleDispatches
+    })
+
+    expect(htmlDefault).toContain('data-testid="ledger-filter-modal"')
+    expect(htmlDefault).toContain('Dispatch Filters')
+    expect(htmlDefault).toContain('All Dispatches')
+    expect(htmlDefault).toContain('Field Films')
+    expect(htmlDefault).toContain('Lean-to')
+    expect(htmlDefault).toContain('Pirkanmaa')
+    expect(htmlDefault).toContain('Nordmarka')
+    expect(htmlDefault).toContain('APPLY // 2 FOUND')
+    expect(htmlDefault).toContain('disabled')
+
+    const htmlFiltered = await renderComponentToHtml(LedgerFilterModal, {
+      isOpen: true,
+      activeFilters: { category: 'VIDEO', area: 'pirkanmaa' },
+      matchingCount: 1,
+      dispatches: sampleDispatches
+    })
+
+    expect(htmlFiltered).toContain('APPLY // 1 FOUND')
+    expect(htmlFiltered).toContain('data-testid="ledger-filter-category-VIDEO"')
+    expect(htmlFiltered).toContain('data-testid="ledger-filter-area-pirkanmaa"')
   })
 })
