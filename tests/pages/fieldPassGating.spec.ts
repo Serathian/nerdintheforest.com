@@ -783,7 +783,8 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
 
       // #86 GPX clarity copy
       expect(htmlWithPrefix).toContain('POINT-BY-POINT GPX COVERAGE')
-      expect(htmlWithPrefix).toContain('This route has point-by-point GPX coverage.')
+      expect(htmlWithPrefix).toContain('gps_fixed')
+      expect(htmlWithPrefix).toContain('Point-by-point GPS track recorded for this expedition.')
       expect(htmlWithPrefix).toContain('CHECK ON ATLAS MAP')
 
       // #84 Starting flag when dispatchPrefixLeg exists

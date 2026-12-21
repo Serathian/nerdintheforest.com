@@ -566,7 +566,7 @@ useHead({
           <div v-if="currentDispatch.hasGpxFile" class="gpx-track-card font-mono">
             <div class="gpx-track-header">
               <div class="gpx-track-title-group">
-                <span class="material-symbols-outlined gpx-track-icon" aria-hidden="true">route</span>
+                <span class="material-symbols-outlined gpx-track-icon" aria-hidden="true">gps_fixed</span>
                 <span class="gpx-track-kicker">POINT-BY-POINT GPX COVERAGE</span>
               </div>
               <span v-if="!hasFieldPass" class="gpx-tier-pill">FIELD PASS</span>
@@ -574,10 +574,10 @@ useHead({
 
             <p class="gpx-track-copy font-serif">
               <template v-if="hasFieldPass">
-                This route has point-by-point GPX coverage. Check out the full track on the atlas map or download the .GPX file below.
+                Point-by-point GPS track recorded for this expedition. Inspect elevation and waypoints on the map or download the .GPX file.
               </template>
               <template v-else>
-                This route has point-by-point GPX coverage. Check out the route on the atlas map, or unlock with Field Pass to download the .GPX file.
+                Point-by-point GPS track recorded for this expedition. Preview the route on the atlas map, or unlock Field Pass to download the .GPX file.
               </template>
             </p>
 
@@ -1370,12 +1370,13 @@ useHead({
 
 /* GPX TRACK COVERAGE & FIELD PASS CARD */
 .gpx-track-card {
-  background-color: var(--color-surface-container, #f3ede1);
-  border: 1px solid var(--color-outline-variant, #c2c8c2);
-  border-left: 3px solid var(--color-primary, #1b2e24);
-  border-radius: 6px;
-  padding: 13px 15px;
+  background-color: #ffffff;
+  border: 1px solid rgba(27, 46, 36, 0.16);
+  border-left: 3px solid var(--color-secondary, #d9531e);
+  border-radius: 8px;
+  padding: 14px 16px;
   margin-bottom: 20px;
+  box-shadow: 0 2px 8px rgba(27, 46, 36, 0.05);
 }
 
 .gpx-track-header {
