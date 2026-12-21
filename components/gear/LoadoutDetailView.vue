@@ -439,6 +439,9 @@ async function copyLoadoutManifest() {
                   <div v-if="getGearItemSubtitle(item)" class="item-subtitle font-mono">
                     {{ getGearItemSubtitle(item) }}
                   </div>
+                  <p v-if="item.note" class="item-note item-row-note font-serif">
+                    {{ item.note }}
+                  </p>
                 </div>
 
                 <div class="item-side">
@@ -499,6 +502,9 @@ async function copyLoadoutManifest() {
                         <div v-if="getGearItemSubtitle(member)" class="set-member-subtitle font-mono">
                           {{ getGearItemSubtitle(member) }}
                         </div>
+                        <p v-if="member.note" class="item-note set-member-note font-serif">
+                          {{ member.note }}
+                        </p>
                       </div>
 
                       <div class="set-member-side">
@@ -528,6 +534,9 @@ async function copyLoadoutManifest() {
                         <div v-if="getGearItemSubtitle(member)" class="set-member-subtitle font-mono">
                           {{ getGearItemSubtitle(member) }}
                         </div>
+                        <p v-if="member.note" class="item-note set-member-note font-serif">
+                          {{ member.note }}
+                        </p>
                       </div>
 
                       <div class="set-member-side">
@@ -1403,6 +1412,14 @@ async function copyLoadoutManifest() {
   font-size: 13px;
   line-height: 1.45;
   color: #2f3e35;
+}
+
+.item-row-note,
+.set-member-note {
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: rgba(29, 28, 20, 0.78);
 }
 
 .set-drawer-label {

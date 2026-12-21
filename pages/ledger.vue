@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { buildCmsImageSrcset, calculateReadTime, formatDispatchDateRange, extractYouTubeId, LOCATION_CATEGORY_LIST, selectCmsImageUrl } from '~/utils/formatters'
+import { buildCmsImageSrcset, calculateReadTime, formatDispatchDateRange, extractYouTubeId, getDispatchSortTimestamp, LOCATION_CATEGORY_LIST, selectCmsImageUrl } from '~/utils/formatters'
 import CategoryIcon from '~/components/atoms/CategoryIcon.vue'
 import type { Dispatch } from '~/types/models'
 import { useNitfCms, type LockedDispatchTeaser } from '~/composables/useNitfCms'
@@ -115,15 +115,9 @@ function resolveDispatchLocations(dispatch: Dispatch): Array<{ id: string; slug:
   })
 }
 
-function parseSortTimestamp(raw?: string | null): number {
-  if (!raw) return 0
-  const ms = new Date(raw).getTime()
-  return Number.isNaN(ms) ? 0 : ms
-}
-
 const enrichedDispatches = computed(() => {
   return [...dispatches.value]
-    .sort((a, b) => parseSortTimestamp(b.publishedAt) - parseSortTimestamp(a.publishedAt))
+    .sort((a, b) => getDispatchSortTimestamp(b) - getDispatchSortTimestamp(a))
     .map((d) => {
       const resolvedLocs = resolveDispatchLocations(d)
       const youtubeId = d.youtubeId || extractYouTubeId(d.youtubeUrl) || undefined
@@ -185,7 +179,7 @@ const ledgerEntries = computed(() => {
   const dispatchItems = filteredDispatches.value.map(d => ({
     kind: 'dispatch' as const,
     id: d.id,
-    sortTime: parseSortTimestamp(d.publishedAt),
+    sortTime: getDispatchSortTimestamp(d),
     dispatch: d
   }))
 
@@ -194,7 +188,7 @@ const ledgerEntries = computed(() => {
     ? lockedDispatchTeasers.value.map(t => ({
         kind: 'locked' as const,
         id: t.id,
-        sortTime: parseSortTimestamp(t.publishedAt),
+        sortTime: getDispatchSortTimestamp(t),
         teaser: t
       }))
     : []

@@ -2,6 +2,7 @@ import { ref, computed, type Ref } from 'vue'
 import {
   buildCmsMedia,
   getCategoryIcon,
+  getDispatchSortTimestamp,
   getLocationCategoryMeta,
   normalizeCmsMediaSizes,
   normalizeCmsMediaUrl,
@@ -57,6 +58,8 @@ export interface LockedDispatchTeaser {
   areaName: string | null
   heroImageUrl: string | null
   publishedAt: string | null
+  startDate?: string | null
+  endDate?: string | null
 }
 
 export interface LockedLocationTeaser {
@@ -438,7 +441,7 @@ export function transformCmsDispatch(doc: any): Dispatch {
           id: g.id ? String(g.id) : undefined,
           image: buildCmsMedia(g.image, g.id ? String(g.id) : 'gallery', g.caption || doc.title) || g.image,
           location: locRef,
-          caption: g.caption || ''
+          caption: g.caption || g.image?.caption || g.image?.alt || ''
         }
       })
     : []
@@ -1146,7 +1149,9 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
       const base = getResolvedApiBase()
       const data = await fetchFromCms<{ docs: any[] }>('/nitf_dispatches?depth=2&limit=100', base, getCapturedCookieArg())
       if (data && Array.isArray(data.docs)) {
-        dispatches.value = data.docs.map(transformCmsDispatch)
+        dispatches.value = data.docs
+          .map(transformCmsDispatch)
+          .sort((a, b) => getDispatchSortTimestamp(b) - getDispatchSortTimestamp(a))
         rebuildDerivedViews()
         return { docs: dispatches.value }
       }
@@ -1181,7 +1186,13 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
             locked: true as const,
             areaName: typeof doc.areaName === 'string' && doc.areaName.trim() ? doc.areaName.trim() : null,
             heroImageUrl,
-            publishedAt: typeof doc.publishedAt === 'string' && doc.publishedAt.trim() ? doc.publishedAt.trim() : null
+            publishedAt: typeof doc.publishedAt === 'string' && doc.publishedAt.trim() ? doc.publishedAt.trim() : null,
+            startDate: typeof (doc.startDate ?? doc.start_date) === 'string' && String(doc.startDate ?? doc.start_date).trim()
+              ? String(doc.startDate ?? doc.start_date).trim()
+              : null,
+            endDate: typeof (doc.endDate ?? doc.end_date) === 'string' && String(doc.endDate ?? doc.end_date).trim()
+              ? String(doc.endDate ?? doc.end_date).trim()
+              : null
           }
         })
         return { docs: lockedDispatchTeasers.value }

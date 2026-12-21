@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref, onMounted, onUnmounted } from 'vue'
 import type { MockFieldNote } from '~/data/mockNordicTrail'
 import { buildCmsImageSrcset, selectCmsImageUrl } from '~/utils/formatters'
 
@@ -13,6 +14,56 @@ const emit = defineEmits<{
   (e: 'close'): void
   (e: 'back-to-map'): void
 }>()
+
+interface ReaderLightboxPhoto {
+  url: string
+  alt: string
+  caption: string
+}
+
+const activeLightboxPhoto = ref<ReaderLightboxPhoto | null>(null)
+
+function openContentLightbox(block: { url: string; caption?: string; alt?: string }) {
+  const fullUrl = selectCmsImageUrl(block as any, 'full') || block.url
+  if (!fullUrl) return
+  activeLightboxPhoto.value = {
+    url: fullUrl,
+    alt: (block.alt || block.caption || props.note?.title || 'Field Photo').trim(),
+    caption: (block.caption || block.alt || '').trim()
+  }
+}
+
+function openGalleryLightbox(item: { url: string; caption?: string }) {
+  if (!item?.url) return
+  activeLightboxPhoto.value = {
+    url: item.url,
+    alt: (item.caption || props.note?.title || 'Field Photo').trim(),
+    caption: (item.caption || '').trim()
+  }
+}
+
+function closeLightbox() {
+  activeLightboxPhoto.value = null
+}
+
+function handleLightboxKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && activeLightboxPhoto.value) {
+    e.preventDefault()
+    closeLightbox()
+  }
+}
+
+onMounted(() => {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', handleLightboxKeydown)
+  }
+})
+
+onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('keydown', handleLightboxKeydown)
+  }
+})
 
 function copyShareUrl() {
   if (typeof window !== 'undefined') {
@@ -131,17 +182,27 @@ function copyShareUrl() {
                 v-if="typeof block === 'object' && block !== null && block.type === 'image'"
                 class="body-figure"
               >
-                <img
-                  :src="selectCmsImageUrl(block, 'tablet') || block.url"
-                  :srcset="buildCmsImageSrcset(block)"
-                  sizes="(max-width: 768px) 100vw, 720px"
-                  :alt="block.alt || block.caption || note.title"
-                  :width="block.width"
-                  :height="block.height"
-                  loading="lazy"
-                  decoding="async"
-                  class="body-image"
+                <button
+                  type="button"
+                  class="body-figure-trigger"
+                  :aria-label="`View full-size image: ${block.caption || block.alt || note.title}`"
+                  @click="openContentLightbox(block)"
                 >
+                  <img
+                    :src="selectCmsImageUrl(block, 'tablet') || block.url"
+                    :srcset="buildCmsImageSrcset(block)"
+                    sizes="(max-width: 768px) 100vw, 720px"
+                    :alt="block.alt || block.caption || note.title"
+                    :width="block.width"
+                    :height="block.height"
+                    loading="lazy"
+                    decoding="async"
+                    class="body-image"
+                  >
+                  <span class="body-figure-zoom-badge" aria-hidden="true">
+                    <span class="material-symbols-outlined text-[18px]">zoom_in</span>
+                  </span>
+                </button>
                 <figcaption
                   v-if="block.caption || block.alt"
                   class="body-figcaption font-mono"
@@ -172,13 +233,20 @@ function copyShareUrl() {
                 :key="gIdx"
                 class="gallery-item"
               >
-                <img
-                  :src="item.url"
-                  :alt="item.caption"
-                  loading="lazy"
-                  decoding="async"
-                  class="gallery-img"
-                />
+                <button
+                  type="button"
+                  class="gallery-item-trigger"
+                  :aria-label="`View full-size photo: ${item.caption || note.title}`"
+                  @click="openGalleryLightbox(item)"
+                >
+                  <img
+                    :src="item.url"
+                    :alt="item.caption"
+                    loading="lazy"
+                    decoding="async"
+                    class="gallery-img"
+                  />
+                </button>
                 <figcaption class="gallery-caption font-mono">
                   {{ item.caption }}
                 </figcaption>
@@ -206,6 +274,36 @@ function copyShareUrl() {
       </main>
     </div>
     </Transition>
+
+    <div
+      v-if="activeLightboxPhoto"
+      class="reader-lightbox-overlay"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="activeLightboxPhoto.caption || 'Full-size dispatch photo'"
+      @click="closeLightbox"
+    >
+      <button
+        type="button"
+        class="reader-lightbox-close font-mono"
+        aria-label="Close photo"
+        @click.stop="closeLightbox"
+      >
+        <span class="material-symbols-outlined">close</span>
+      </button>
+
+      <div class="reader-lightbox-content" @click.stop>
+        <img
+          :src="activeLightboxPhoto.url"
+          :alt="activeLightboxPhoto.alt"
+          class="reader-lightbox-image"
+          decoding="async"
+        />
+        <div v-if="activeLightboxPhoto.caption" class="reader-lightbox-caption font-serif">
+          {{ activeLightboxPhoto.caption }}
+        </div>
+      </div>
+    </div>
   </Teleport>
 </template>
 
@@ -575,6 +673,95 @@ function copyShareUrl() {
 
 .footer-back-btn:hover {
   background-color: var(--color-secondary);
+}
+
+.body-figure-trigger {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  text-align: left;
+}
+
+.body-figure-trigger:focus-visible {
+  outline: 2px solid var(--color-secondary, #d9531e);
+  outline-offset: -2px;
+}
+
+.body-figure-zoom-badge {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(27, 46, 36, 0.78);
+  color: #fef9ed;
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.gallery-item-trigger {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.reader-lightbox-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background-color: rgba(27, 46, 36, 0.95);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.reader-lightbox-close {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.reader-lightbox-content {
+  max-width: 900px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.reader-lightbox-image {
+  max-width: 100%;
+  max-height: 75vh;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.reader-lightbox-caption {
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #fef9ed;
 }
 
 /* TRANSITION */

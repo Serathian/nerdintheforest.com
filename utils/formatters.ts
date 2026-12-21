@@ -519,3 +519,23 @@ export function buildCmsImageSrcset(image: CmsImageInput): string | undefined {
   candidates.sort((a, b) => a.width - b.width)
   return candidates.map(c => `${c.url} ${c.width}w`).join(', ')
 }
+
+/**
+ * Parses a date/timestamp string into milliseconds since epoch (0 if missing or invalid).
+ */
+export function parseSortTimestamp(raw?: string | null): number {
+  if (!raw) return 0
+  const ms = new Date(raw).getTime()
+  return Number.isNaN(ms) ? 0 : ms
+}
+
+/**
+ * Returns the expedition sort timestamp for a dispatch (startDate -> endDate -> publishedAt).
+ */
+export function getDispatchSortTimestamp(dispatch: {
+  startDate?: string | null
+  endDate?: string | null
+  publishedAt?: string | null
+}): number {
+  return parseSortTimestamp(dispatch.startDate || dispatch.endDate || dispatch.publishedAt)
+}

@@ -529,6 +529,7 @@ export function convertLoadoutToKit(
   const carriedByItemId = new Map<string, CarriedItemEntry>()
   const explicitSetStatusById = new Map<string, LoadoutItemStatus>()
   const explicitSetSeasonById = new Map<string, LoadoutSeason>()
+  const explicitSetCustomNoteById = new Map<string, string>()
 
   for (const setEntry of loadout.gearSets || []) {
     if (!setEntry || !setEntry.gearSet) continue
@@ -538,8 +539,12 @@ export function convertLoadoutToKit(
 
     const setId = String(resolvedSet.id)
     const effectiveSeason = setEntry.seasonVariant || loadout.season
+    const entryCustomNote = setEntry.customNote ?? (setEntry as { custom_note?: string }).custom_note
     explicitSetStatusById.set(setId, (setEntry.status || 'packed') as LoadoutItemStatus)
     explicitSetSeasonById.set(setId, effectiveSeason)
+    if (entryCustomNote) {
+      explicitSetCustomNoteById.set(setId, entryCustomNote)
+    }
     for (const scoped of getScopedSetMemberEntries(resolvedSet, effectiveSeason)) {
       if (!scoped.ref || typeof scoped.ref !== 'object') continue
       const item = scoped.ref as ModelGearItem
@@ -548,7 +553,7 @@ export function convertLoadoutToKit(
         carriedByItemId.set(itemId, {
           item,
           status: (setEntry.status || 'packed') as LoadoutItemStatus,
-          customNote: setEntry.customNote || scoped.note,
+          customNote: entryCustomNote || scoped.note,
           explicitSetId: setId,
           ...(scoped.seasons ? { seasons: scoped.seasons } : {})
         })
@@ -561,10 +566,13 @@ export function convertLoadoutToKit(
     const item = entry.item as ModelGearItem
     const itemId = String(item.id)
     const existing = carriedByItemId.get(itemId)
+    const entryCustomNote = entry.customNote !== undefined
+      ? entry.customNote
+      : (entry as { custom_note?: string }).custom_note
     carriedByItemId.set(itemId, {
       item,
       status: (entry.status || 'packed') as LoadoutItemStatus,
-      customNote: entry.customNote !== undefined ? entry.customNote : existing?.customNote,
+      customNote: entryCustomNote !== undefined ? entryCustomNote : existing?.customNote,
       explicitSetId: existing?.explicitSetId,
       ...(existing?.seasons ? { seasons: existing.seasons } : {})
     })
@@ -690,7 +698,7 @@ export function convertLoadoutToKit(
       hasMixedStatus,
       weight: formatWeight(carriedWeightGrams),
       weightGrams: carriedWeightGrams,
-      note: resolvedSet.description || '',
+      note: explicitSetCustomNoteById.get(setId) || resolvedSet.description || '',
       category: setCatName,
       categoryKey: resolvedSet.category,
       insightIds: [],

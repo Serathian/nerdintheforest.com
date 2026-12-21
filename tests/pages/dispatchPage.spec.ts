@@ -184,4 +184,24 @@ describe('Dedicated Dispatch Page Data Layer (/dispatches/[slug])', () => {
     expect(dispatchSource).toContain('v-if="currentDispatch.excerpt" class="article-lead')
     expect(calculateReadTime('')).toBe('1 MIN READ')
   })
+
+  it('supports keyboard-accessible full-screen lightbox for inline content images and visible captions (Issues #71 & #90)', () => {
+    const dispatchSource = readFileSync(resolve(process.cwd(), 'pages/dispatches/[slug].vue'), 'utf8')
+    const readerSource = readFileSync(resolve(process.cwd(), 'components/organisms/DispatchReader.vue'), 'utf8')
+
+    // Issue #71: Inline content images in pages/dispatches/[slug].vue & DispatchReader.vue are keyboard-accessible triggers
+    expect(dispatchSource).toContain('class="content-figure-trigger"')
+    expect(dispatchSource).toContain('@click="openContentLightbox(block)"')
+    expect(dispatchSource).toContain("e.key === 'Escape'")
+    expect(dispatchSource).toContain('role="dialog"')
+    expect(dispatchSource).toContain('aria-modal="true"')
+
+    expect(readerSource).toContain('class="body-figure-trigger"')
+    expect(readerSource).toContain('@click="openContentLightbox(block)"')
+    expect(readerSource).toContain('class="reader-lightbox-overlay"')
+    expect(readerSource).toContain("e.key === 'Escape'")
+
+    // Issue #90: Lightbox caption text has light contrast color on dark overlay
+    expect(dispatchSource).toMatch(/\.lightbox-caption\s+\.caption-text\s*\{[^}]*color:\s*#fef9ed/s)
+  })
 })
