@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { buildCmsImageSrcset, calculateReadTime, formatDispatchDateRange, extractYouTubeId, getDispatchSortTimestamp, LOCATION_CATEGORY_LIST, selectCmsImageUrl } from '~/utils/formatters'
+import { buildCmsImageSrcset, calculateReadTime, formatDispatchDateRange, extractYouTubeId, getDispatchSortTimestamp, selectCmsImageUrl } from '~/utils/formatters'
 import CategoryIcon from '~/components/atoms/CategoryIcon.vue'
 import type { Dispatch } from '~/types/models'
 import { useNitfCms, type LockedDispatchTeaser } from '~/composables/useNitfCms'
 import { useFieldPass } from '~/composables/useFieldPass'
 import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
+import LedgerFilterModal, { type LedgerFilterState } from '~/components/organisms/LedgerFilterModal.vue'
 
 useHead({
   title: 'Field Ledger & Dispatches — Nerd in the Forest',
@@ -67,14 +68,22 @@ watch(hasFieldPass, async () => {
 
 const searchQuery = ref('')
 const selectedCategory = ref('ALL')
+const selectedArea = ref('ALL')
+const isFilterOpen = ref(false)
 
-const categories = [
-  { id: 'ALL', label: 'All Dispatches' },
-  { id: 'VIDEO', label: 'Field Films' },
-  ...LOCATION_CATEGORY_LIST
-    .filter(c => c.value !== 'trailhead')
-    .map(c => ({ id: c.id, label: c.label }))
-]
+const activeFilterCount = computed(() => {
+  return (selectedCategory.value !== 'ALL' ? 1 : 0) + (selectedArea.value !== 'ALL' ? 1 : 0)
+})
+
+function handleApplyFilters(nextFilters: LedgerFilterState) {
+  selectedCategory.value = nextFilters.category
+  selectedArea.value = nextFilters.area
+}
+
+function handleResetFilters() {
+  selectedCategory.value = 'ALL'
+  selectedArea.value = 'ALL'
+}
 
 const defaultHeroImages = [
   'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80',
@@ -83,7 +92,7 @@ const defaultHeroImages = [
   'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1200&q=80'
 ]
 
-function resolveDispatchLocations(dispatch: Dispatch): Array<{ id: string; slug: string; name: string; category: string; areaName: string; elevation?: number; accessTier: 'public' | 'field_pass' }> {
+function resolveDispatchLocations(dispatch: Dispatch): Array<{ id: string; slug: string; name: string; category: string; areaId: string; areaName: string; elevation?: number; accessTier: 'public' | 'field_pass' }> {
   if (!Array.isArray(dispatch.locations)) return []
   return dispatch.locations.map((locRef: any) => {
     const refId = typeof locRef === 'object' && locRef !== null ? (locRef.slug || locRef.id) : String(locRef)
@@ -95,6 +104,7 @@ function resolveDispatchLocations(dispatch: Dispatch): Array<{ id: string; slug:
     const rawArea = found?.area || (typeof locRef === 'object' && locRef !== null ? locRef.area : '')
     const areaKey = typeof rawArea === 'object' && rawArea !== null ? (rawArea.slug || rawArea.id) : String(rawArea || '')
     const areaObj = areas.value.find(a => a.slug === areaKey || a.id === areaKey)
+    const areaId = areaObj?.slug || areaObj?.id || areaKey
     const areaName = areaObj?.name || (typeof rawArea === 'string' && rawArea ? rawArea : (areas.value[0]?.name || 'Pirkanmaa'))
     const elevation = found?.elevation ?? (typeof locRef === 'object' && locRef !== null ? locRef.elevation : undefined)
     const accessTier: 'public' | 'field_pass' =
@@ -108,6 +118,7 @@ function resolveDispatchLocations(dispatch: Dispatch): Array<{ id: string; slug:
       slug: found?.slug || refId,
       name,
       category,
+      areaId,
       areaName,
       elevation,
       accessTier
@@ -147,29 +158,39 @@ const enrichedDispatches = computed(() => {
     })
 })
 
-const filteredDispatches = computed(() => {
+const searchFilteredDispatches = computed(() => {
+  if (!searchQuery.value.trim()) return enrichedDispatches.value
+  const q = searchQuery.value.toLowerCase().trim()
   return enrichedDispatches.value.filter(d => {
+    const searchable = [
+      d.title,
+      d.excerpt,
+      d.weather,
+      d.primaryArea,
+      d.loadoutTitle,
+      ...(d.content || []).map(block => (typeof block === 'string' ? block : [block.alt, block.caption].filter(Boolean).join(' '))),
+      ...d.resolvedLocs.map(l => `${l.name} ${l.category} ${l.areaName}`)
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+    return q.split(/\s+/).every(term => searchable.includes(term))
+  })
+})
+
+const filteredDispatches = computed(() => {
+  return searchFilteredDispatches.value.filter(d => {
     if (selectedCategory.value === 'VIDEO') {
       if (!d.isVideo) return false
     } else if (selectedCategory.value !== 'ALL') {
       const matchesCat = d.resolvedLocs.some(loc => loc.category === selectedCategory.value)
       if (!matchesCat) return false
     }
-    if (searchQuery.value.trim()) {
-      const q = searchQuery.value.toLowerCase().trim()
-      const searchable = [
-        d.title,
-        d.excerpt,
-        d.weather,
-        d.primaryArea,
-        d.loadoutTitle,
-        ...(d.content || []).map(block => (typeof block === 'string' ? block : [block.alt, block.caption].filter(Boolean).join(' '))),
-        ...d.resolvedLocs.map(l => `${l.name} ${l.category} ${l.areaName}`)
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-      if (!q.split(/\s+/).every(term => searchable.includes(term))) return false
+    if (selectedArea.value !== 'ALL') {
+      const matchesArea = d.resolvedLocs.some(
+        loc => loc.areaId === selectedArea.value || loc.areaName.toLowerCase() === selectedArea.value.toLowerCase()
+      ) || d.primaryArea.toLowerCase() === selectedArea.value.toLowerCase()
+      if (!matchesArea) return false
     }
     return true
   })
@@ -183,7 +204,7 @@ const ledgerEntries = computed(() => {
     dispatch: d
   }))
 
-  const showLockedTeasers = !hasFieldPass.value && selectedCategory.value === 'ALL' && !searchQuery.value.trim()
+  const showLockedTeasers = !hasFieldPass.value && selectedCategory.value === 'ALL' && selectedArea.value === 'ALL' && !searchQuery.value.trim()
   const lockedItems = showLockedTeasers
     ? lockedDispatchTeasers.value.map(t => ({
         kind: 'locked' as const,
@@ -219,35 +240,44 @@ function unlockQuietDispatch(teaser: LockedDispatchTeaser) {
           Notes from my trips out in the woods — the trails I walked, the shelters I stayed in, and what the conditions were like when I got there.
         </p>
 
-        <!-- Search Bar -->
-        <div class="ledger-search-bar">
-          <span class="material-symbols-outlined search-icon">search</span>
-          <input
-            v-model="searchQuery"
-            type="text"
-            placeholder="Search dispatches, locations, weather, or gear..."
-            class="ledger-search-input font-mono"
-          />
-          <button
-            v-if="searchQuery"
-            class="clear-btn"
-            type="button"
-            @click="searchQuery = ''"
-          >
-            <span class="material-symbols-outlined" style="font-size: 14px;">close</span>
-          </button>
-        </div>
+        <!-- Search & Filter Row -->
+        <div class="ledger-search-row">
+          <div class="ledger-search-bar">
+            <span class="material-symbols-outlined search-icon">search</span>
+            <input
+              v-model="searchQuery"
+              type="text"
+              placeholder="Search dispatches, locations, weather, or gear..."
+              class="ledger-search-input font-mono"
+            />
+            <button
+              v-if="searchQuery"
+              class="clear-btn"
+              type="button"
+              aria-label="Clear search"
+              @click="searchQuery = ''"
+            >
+              <span class="material-symbols-outlined" style="font-size: 14px;">close</span>
+            </button>
+          </div>
 
-        <!-- Filter Chips -->
-        <div class="filter-chips-row scroll-hint-x">
           <button
-            v-for="cat in categories"
-            :key="cat.id"
-            :class="['filter-chip font-mono', { active: selectedCategory === cat.id }]"
             type="button"
-            @click="selectedCategory = cat.id"
+            :class="['ledger-filter-btn', { active: activeFilterCount > 0 }]"
+            data-testid="ledger-filter-btn"
+            aria-label="Open dispatch filters"
+            :aria-expanded="isFilterOpen"
+            @click="isFilterOpen = true"
           >
-            {{ cat.label }}
+            <span class="material-symbols-outlined" style="font-size: 15px; color: var(--color-secondary);" aria-hidden="true">tune</span>
+            <span class="ledger-filter-btn-text font-mono">Filter</span>
+            <span
+              v-if="activeFilterCount > 0"
+              class="ledger-filter-badge font-mono"
+              data-testid="ledger-filter-badge"
+            >
+              {{ activeFilterCount }}
+            </span>
           </button>
         </div>
       </header>
@@ -456,6 +486,16 @@ function unlockQuietDispatch(teaser: LockedDispatchTeaser) {
         </template>
       </main>
     </div>
+
+    <LedgerFilterModal
+      :is-open="isFilterOpen"
+      :active-filters="{ category: selectedCategory, area: selectedArea }"
+      :matching-count="filteredDispatches.length"
+      :dispatches="searchFilteredDispatches"
+      @close="isFilterOpen = false"
+      @apply="handleApplyFilters"
+      @reset="handleResetFilters"
+    />
   </div>
 </template>
 
@@ -493,7 +533,15 @@ function unlockQuietDispatch(teaser: LockedDispatchTeaser) {
   margin-bottom: 16px;
 }
 
+.ledger-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .ledger-search-bar {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -501,7 +549,6 @@ function unlockQuietDispatch(teaser: LockedDispatchTeaser) {
   border: 1px solid rgba(115, 120, 116, 0.4);
   border-radius: 9999px;
   padding: 8px 14px;
-  margin-bottom: 12px;
   box-shadow: 0 1px 4px rgba(27, 46, 36, 0.08);
 }
 
@@ -512,6 +559,7 @@ function unlockQuietDispatch(teaser: LockedDispatchTeaser) {
 
 .ledger-search-input {
   flex: 1;
+  min-width: 0;
   background: transparent;
   border: none;
   outline: none;
@@ -529,32 +577,47 @@ function unlockQuietDispatch(teaser: LockedDispatchTeaser) {
   align-items: center;
 }
 
-.filter-chips-row {
-  display: flex;
+.ledger-filter-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: 6px;
-  overflow-x: auto;
-  padding: 2px 16px 2px 0;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  background-color: var(--color-card-bg);
+  border: 1px solid rgba(115, 120, 116, 0.4);
+  color: var(--color-primary);
+  box-shadow: 0 1px 4px rgba(27, 46, 36, 0.08);
+  cursor: pointer;
+  transition: all 0.2s ease;
 }
 
-.filter-chip {
-  flex-shrink: 0;
-  padding: 5px 12px;
-  border-radius: 9999px;
-  font-size: 10px;
+.ledger-filter-btn:hover,
+.ledger-filter-btn.active {
+  border-color: var(--color-secondary);
+}
+
+.ledger-filter-btn-text {
+  font-size: 11px;
+  text-transform: uppercase;
   font-weight: 600;
   letter-spacing: 0.05em;
-  text-transform: uppercase;
-  background-color: var(--color-handle-bg);
-  border: 1px solid rgba(115, 120, 116, 0.35);
-  color: var(--color-on-surface);
-  cursor: pointer;
-  transition: all 0.15s ease;
+  white-space: nowrap;
 }
 
-.filter-chip.active {
-  background-color: var(--color-primary);
+.ledger-filter-badge {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background-color: var(--color-secondary);
   color: #ffffff;
-  border-color: var(--color-primary);
+  font-size: 9px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .entries-stream {
