@@ -30,7 +30,6 @@ interface Props {
   initialRecentExpanded?: boolean
   initialPeekExpanded?: boolean
   initialDispatchesOpen?: boolean
-  initialDispatchesExpanded?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -49,8 +48,7 @@ const props = withDefaults(defineProps<Props>(), {
   initialRecentOpen: false,
   initialRecentExpanded: false,
   initialPeekExpanded: false,
-  initialDispatchesOpen: false,
-  initialDispatchesExpanded: false
+  initialDispatchesOpen: false
 })
 
 const emit = defineEmits<{
@@ -78,7 +76,6 @@ const isRecentLocationsOpen = ref(props.initialRecentOpen)
 const isRecentLocationsExpanded = ref(props.initialRecentExpanded)
 const isPeekExpanded = ref(props.initialPeekExpanded)
 const isDispatchesOpen = ref(props.initialDispatchesOpen)
-const isDispatchesListExpanded = ref(props.initialDispatchesExpanded)
 
 const selectedLocation = computed(() => {
   if (!props.selectedId) return null
@@ -258,12 +255,11 @@ function handleNavigate(note: FieldNote) {
     <MobileDrawerContainer
       v-else-if="viewMode === 'location_peek' && selectedLocation"
       v-model:isOpen="isDispatchesOpen"
-      v-model:isExpanded="isDispatchesListExpanded"
       tab-title="FIELD DISPATCHES"
       tab-icon="history_edu"
       :tab-count="availableDispatches.length"
       drawer-height="270px"
-      expanded-height="500px"
+      :expandable="false"
     >
       <template #main>
         <MobileLocationPeek
@@ -279,10 +275,9 @@ function handleNavigate(note: FieldNote) {
         />
       </template>
 
-      <template #drawer="{ isExpanded: dispatchesExpanded }">
+      <template #drawer>
         <MobileDispatchesTrack
           :dispatches="availableDispatches"
-          :expanded="dispatchesExpanded"
           :is-loading="props.isLoading"
           @read-dispatch="handleReadSpecificDispatch"
         />

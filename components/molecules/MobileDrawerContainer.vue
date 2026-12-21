@@ -10,6 +10,7 @@ interface Props {
   tabCount?: number
   drawerHeight?: string
   expandedHeight?: string
+  expandable?: boolean
   backdrop?: boolean
 }
 
@@ -18,6 +19,7 @@ const props = withDefaults(defineProps<Props>(), {
   tabCount: undefined,
   drawerHeight: '388px',
   expandedHeight: '540px',
+  expandable: true,
   backdrop: true
 })
 
@@ -84,7 +86,7 @@ function handlePointerUp(event: PointerEvent) {
   onPointerUp(event)
 
   // If already open and user pulled noticeably past drawerHeight, promote to full vertical expansion
-  if (wasDrag && wasOpen && draggedHeight !== null) {
+  if (props.expandable && wasDrag && wasOpen && draggedHeight !== null) {
     if (draggedHeight > parsedDrawerHeight.value + 48 && !internalExpanded.value) {
       internalExpanded.value = true
       emit('update:isExpanded', true)
@@ -109,7 +111,7 @@ function toggle() {
 }
 
 function toggleVerticalExpand() {
-  if (didDrag.value) return
+  if (!props.expandable || didDrag.value) return
   if (!props.isOpen) {
     emit('update:isOpen', true)
     internalExpanded.value = true
@@ -216,7 +218,7 @@ const isOpenOrExpandedHeight = computed(() => {
           <!-- Right 1/3 shoulder: Expand-to-list control when open, transparent tap target otherwise -->
           <div class="tab-right-shoulder" @click.stop="toggle">
             <button
-              v-if="isOpen"
+              v-if="expandable && isOpen"
               type="button"
               class="shoulder-expand-btn font-mono"
               :aria-pressed="internalExpanded"

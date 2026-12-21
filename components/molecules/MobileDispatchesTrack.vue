@@ -4,12 +4,10 @@ import SkeletonLoader from '../atoms/SkeletonLoader.vue'
 
 interface Props {
   dispatches: LinkedDispatch[]
-  expanded?: boolean
   isLoading?: boolean
 }
 
 withDefaults(defineProps<Props>(), {
-  expanded: false,
   isLoading: false
 })
 
@@ -24,23 +22,20 @@ const emit = defineEmits<{
       v-if="isLoading && dispatches.length === 0"
       variant="dispatch-card"
       :count="3"
-      :layout="expanded ? 'vertical' : 'horizontal'"
+      layout="horizontal"
       tone="kraft"
       label="Loading field dispatches..."
     />
 
     <div
       v-else-if="dispatches.length > 0"
-      :class="[
-        'dispatches-scroll-track',
-        expanded ? 'is-vertical' : 'scroll-hint-x'
-      ]"
+      class="dispatches-scroll-track scroll-hint-x"
       data-testid="dispatches-scroll-container"
     >
       <article
         v-for="disp in dispatches"
         :key="disp.id"
-        :class="['dispatch-card', { 'field-pass-card': disp.isFieldPass, 'is-vertical': expanded }]"
+        :class="['dispatch-card', { 'field-pass-card': disp.isFieldPass }]"
       >
         <div class="dispatch-card-top">
           <div v-if="disp.isFieldPass" class="dispatch-fp-pill font-mono">

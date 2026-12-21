@@ -394,12 +394,12 @@ describe('Mobile Map View Component Specifications', () => {
       { id: 'd1', slug: 'd1', title: 'Dawn Mist', date: 'OCT 04, 2026', readTime: '4 MIN READ', excerpt: 'First light' }
     ]
 
-    const htmlStrip = await renderToString(createSSRApp(Comp, { dispatches, expanded: false, isLoading: false }))
+    const htmlStrip = await renderToString(createSSRApp(Comp, { dispatches, isLoading: false }))
     expect(htmlStrip).toContain('dispatches-scroll-track scroll-hint-x')
     expect(htmlStrip).not.toContain('dispatches-scroll-track is-vertical')
 
-    const htmlList = await renderToString(createSSRApp(Comp, { dispatches, expanded: true, isLoading: false }))
-    expect(htmlList).toContain('dispatches-scroll-track is-vertical')
+    const drawerSrc = readFileSync(resolve(process.cwd(), 'components/organisms/MobileDrawer.vue'), 'utf8')
+    expect(drawerSrc).toContain(':expandable="false"')
   })
 
   it('supports horizontal scroll at rest and vertical scroll grid when pulled up in MobileRecentLocationsCarousel (#61)', () => {

@@ -100,18 +100,6 @@ export const LocationDispatchesStrip: Story = {
     hasAnyLocations: true,
     isLoading: false,
     selectedId: mockFieldNotes[0].id,
-    initialDispatchesOpen: true,
-    initialDispatchesExpanded: false
-  }
-}
-
-export const LocationDispatchesExpanded: Story = {
-  args: {
-    fieldNotes: mockFieldNotes.slice(0, 4) as any,
-    hasAnyLocations: true,
-    isLoading: false,
-    selectedId: mockFieldNotes[0].id,
-    initialDispatchesOpen: true,
-    initialDispatchesExpanded: true
+    initialDispatchesOpen: true
   }
 }
