@@ -1213,15 +1213,16 @@ useHead({
 }
 
 .amenities-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
 .amenity-item {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
 }
 
 .amenity-icon-wrapper {
@@ -1233,17 +1234,20 @@ useHead({
   align-items: center;
   justify-content: center;
   color: var(--color-primary, #1b2e24);
+  flex-shrink: 0;
 }
 
 .amenity-details {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .amenity-name {
   font-size: 12px;
   font-weight: 600;
   color: var(--color-on-surface, #1d1c14);
+  overflow-wrap: break-word;
 }
 
 .amenities-empty,

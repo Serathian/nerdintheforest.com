@@ -184,4 +184,11 @@ describe('Dedicated Location Page Data Layer (/locations/[slug])', () => {
     expect(pageSrc).toContain('data-testid="trailhead-empty-hint"')
     expect(pageSrc).toContain('NO LINKED TRAILHEAD — REMOTE BACKCOUNTRY ACCESS OR PENDING FIELD SURVEY')
   })
+
+  it('#80 renders verified amenities in a two-column grid without horizontal overflow', () => {
+    const pageSrc = readFileSync(resolve(__dirname, '../../pages/locations/[slug].vue'), 'utf8')
+    expect(pageSrc).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))')
+    expect(pageSrc).toMatch(/\.amenities-list\s*\{[\s\S]*?display:\s*grid;[\s\S]*?grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/)
+    expect(pageSrc).toMatch(/\.amenity-item\s*\{[\s\S]*?min-width:\s*0;/)
+  })
 })
