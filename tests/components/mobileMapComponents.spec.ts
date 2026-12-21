@@ -339,6 +339,80 @@ describe('Mobile Map View Component Specifications', () => {
     expect(drawerSrc).toContain('tab-title="FIELD DISPATCHES"')
     expect(drawerSrc).toContain(':tab-count="availableDispatches.length"')
   })
+
+  it('supports pullable collapsed vs expanded states in MobileLocationPeek (#59)', () => {
+    const peekSrc = readFileSync(resolve(process.cwd(), 'components/molecules/MobileLocationPeek.vue'), 'utf8')
+    expect(peekSrc).toContain('usePullableSheet')
+    expect(peekSrc).toContain('data-testid="location-peek-drag-handle"')
+    expect(peekSrc).toContain('data-testid="peek-telemetry-row"')
+    expect(peekSrc).toContain('data-testid="peek-expanded-body"')
+    expect(peekSrc).toContain('data-testid="peek-description"')
+    expect(peekSrc).toContain('data-testid="peek-amenities-row"')
+    expect(peekSrc).toContain('data-testid="peek-trailhead-section"')
+    expect(peekSrc).toContain('data-testid="peek-dispatches-summary"')
+  })
+
+  it('supports horizontal strip at rest and vertical scrollable list when pulled up in MobileDispatchesTrack (#60)', async () => {
+    const sfcPath = resolve(process.cwd(), 'components/molecules/MobileDispatchesTrack.vue')
+    const source = readFileSync(sfcPath, 'utf8')
+    const { descriptor } = parse(source, { filename: sfcPath })
+    const script = compileScript(descriptor, { id: 'dispatches-track-test', inlineTemplate: true })
+    const templateResult = compileTemplate({
+      source: descriptor.template!.content,
+      filename: sfcPath,
+      id: 'dispatches-track-render',
+      ssr: true,
+      compilerOptions: {
+        expressionPlugins: ['typescript'],
+        bindingMetadata: script.bindings
+      }
+    })
+    expect(templateResult.errors).toEqual([])
+
+    const vueHelpers = await import('vue')
+    const ssrHelpers = await import('vue/server-renderer')
+    const ssrBody = templateResult.code
+      .replace(/^import[\s\S]*?from\s+['"][^'"]+['"];?\s*$/gm, '')
+      .replace('export function ssrRender(', 'return function ssrRender(')
+
+    const scope: Record<string, any> = {}
+    for (const [k, v] of Object.entries(vueHelpers)) scope[`_${k}`] = v
+    for (const [k, v] of Object.entries(ssrHelpers)) scope[`_${k}`] = v
+
+    const keys = Object.keys(scope).filter(k => /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(k))
+    const ssrRender = new Function(...keys, ssrBody)(...keys.map(k => scope[k]))
+
+    const Comp = defineComponent({
+      props: ['dispatches', 'expanded', 'isLoading'],
+      setup(props) {
+        return { ...props }
+      },
+      ssrRender
+    })
+
+    const dispatches = [
+      { id: 'd1', slug: 'd1', title: 'Dawn Mist', date: 'OCT 04, 2026', readTime: '4 MIN READ', excerpt: 'First light' }
+    ]
+
+    const htmlStrip = await renderToString(createSSRApp(Comp, { dispatches, expanded: false, isLoading: false }))
+    expect(htmlStrip).toContain('dispatches-scroll-track scroll-hint-x')
+    expect(htmlStrip).not.toContain('dispatches-scroll-track is-vertical')
+
+    const htmlList = await renderToString(createSSRApp(Comp, { dispatches, expanded: true, isLoading: false }))
+    expect(htmlList).toContain('dispatches-scroll-track is-vertical')
+  })
+
+  it('supports horizontal scroll at rest and vertical scroll grid when pulled up in MobileRecentLocationsCarousel (#61)', () => {
+    const recentSrc = readFileSync(resolve(process.cwd(), 'components/molecules/MobileRecentLocationsCarousel.vue'), 'utf8')
+    expect(recentSrc).toContain("expanded ? 'is-vertical' : 'scroll-hint-x'")
+    expect(recentSrc).toContain('SkeletonLoader')
+    expect(recentSrc).toContain('.locations-carousel.is-vertical')
+
+    const containerSrc = readFileSync(resolve(process.cwd(), 'components/molecules/MobileDrawerContainer.vue'), 'utf8')
+    expect(containerSrc).toContain('usePullableSheet')
+    expect(containerSrc).toContain('data-testid="drawer-pull-handle"')
+    expect(containerSrc).toContain('data-testid="drawer-expand-list-btn"')
+  })
 })
 
 

@@ -26,6 +26,11 @@ interface Props {
   activeDispatch?: Dispatch | null
   inspectedWaypoints?: any[]
   selectedLegIndex?: number | null
+  initialRecentOpen?: boolean
+  initialRecentExpanded?: boolean
+  initialPeekExpanded?: boolean
+  initialDispatchesOpen?: boolean
+  initialDispatchesExpanded?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -40,7 +45,12 @@ const props = withDefaults(defineProps<Props>(), {
   activeFilterCount: 0,
   activeDispatch: null,
   inspectedWaypoints: () => [],
-  selectedLegIndex: null
+  selectedLegIndex: null,
+  initialRecentOpen: false,
+  initialRecentExpanded: false,
+  initialPeekExpanded: false,
+  initialDispatchesOpen: false,
+  initialDispatchesExpanded: false
 })
 
 const emit = defineEmits<{
@@ -64,8 +74,11 @@ const emit = defineEmits<{
 type ViewMode = 'search' | 'location_peek'
 
 const viewMode = ref<ViewMode>(props.selectedId ? 'location_peek' : 'search')
-const isRecentLocationsOpen = ref(false)
-const isDispatchesExpanded = ref(false)
+const isRecentLocationsOpen = ref(props.initialRecentOpen)
+const isRecentLocationsExpanded = ref(props.initialRecentExpanded)
+const isPeekExpanded = ref(props.initialPeekExpanded)
+const isDispatchesOpen = ref(props.initialDispatchesOpen)
+const isDispatchesListExpanded = ref(props.initialDispatchesExpanded)
 
 const selectedLocation = computed(() => {
   if (!props.selectedId) return null
@@ -123,24 +136,33 @@ const availableDispatches = computed<LinkedDispatch[]>(() => {
 watch(() => props.selectedId, (newId) => {
   if (newId) {
     viewMode.value = 'location_peek'
-    isDispatchesExpanded.value = false
+    isPeekExpanded.value = false
+    isDispatchesOpen.value = false
+    isDispatchesListExpanded.value = false
   } else if (viewMode.value === 'location_peek') {
     viewMode.value = 'search'
-    isDispatchesExpanded.value = false
+    isPeekExpanded.value = false
+    isDispatchesOpen.value = false
+    isDispatchesListExpanded.value = false
   }
 })
 
 function handleSelectLocation(id: string) {
   isRecentLocationsOpen.value = false
+  isRecentLocationsExpanded.value = false
   emit('select-note', id)
   viewMode.value = 'location_peek'
-  isDispatchesExpanded.value = false
+  isPeekExpanded.value = false
+  isDispatchesOpen.value = false
+  isDispatchesListExpanded.value = false
 }
 
 function closeLocationPeek() {
   emit('clear-selected')
   viewMode.value = 'search'
-  isDispatchesExpanded.value = false
+  isPeekExpanded.value = false
+  isDispatchesOpen.value = false
+  isDispatchesListExpanded.value = false
 }
 
 function handleReadSpecificDispatch(dispatch: LinkedDispatch) {
@@ -195,10 +217,12 @@ function handleNavigate(note: FieldNote) {
     <MobileDrawerContainer
       v-else-if="viewMode !== 'location_peek'"
       v-model:isOpen="isRecentLocationsOpen"
+      v-model:isExpanded="isRecentLocationsExpanded"
       tab-title="RECENTLY UPDATED"
       tab-icon="layers"
       :tab-count="fieldNotes.length + props.lockedTeasers.length"
       drawer-height="388px"
+      expanded-height="560px"
     >
       <template #main>
         <MobileSearchSection
@@ -210,7 +234,7 @@ function handleNavigate(note: FieldNote) {
         <QuietLocationsBanner :selected-area="props.selectedArea" />
       </template>
 
-      <template #drawer>
+      <template #drawer="{ isExpanded: recentExpanded }">
         <MobileRecentLocationsCarousel
           :field-notes="fieldNotes"
           :locked-teasers="props.lockedTeasers"
@@ -218,6 +242,7 @@ function handleNavigate(note: FieldNote) {
           :cms-error="props.cmsError"
           :is-loading="props.isLoading"
           :selected-id="selectedId"
+          :expanded="recentExpanded"
           @select-location="handleSelectLocation"
           @read-story="(id) => emit('read-story', id)"
           @navigate="(p) => emit('navigate', p)"
@@ -227,30 +252,38 @@ function handleNavigate(note: FieldNote) {
 
     <!-- ======================================================================= -->
     <!-- SCENARIO B: LOCATION PEEK MODE                                          -->
-    <!-- #main: Focused location dossier card (always visible, light parchment)  -->
-    <!-- #drawer: Field dispatches scroll track (tactile Kraft tray)             -->
+    <!-- #main: Pullable location dossier card (light parchment)                 -->
+    <!-- #drawer: Pullable field dispatches scroll track (tactile Kraft tray)    -->
     <!-- ======================================================================= -->
     <MobileDrawerContainer
       v-else-if="viewMode === 'location_peek' && selectedLocation"
-      v-model:isOpen="isDispatchesExpanded"
+      v-model:isOpen="isDispatchesOpen"
+      v-model:isExpanded="isDispatchesListExpanded"
       tab-title="FIELD DISPATCHES"
       tab-icon="history_edu"
       :tab-count="availableDispatches.length"
       drawer-height="270px"
+      expanded-height="500px"
     >
       <template #main>
         <MobileLocationPeek
+          v-model:expanded="isPeekExpanded"
           :location="selectedLocation"
           :elevation-gain-loss="elevationGainLoss"
           :start-elevation="calculatedStartElevation"
+          :dispatches="availableDispatches"
+          :is-loading="props.isLoading"
           @close="closeLocationPeek"
           @navigate="handleNavigate"
+          @open-dispatches="isDispatchesOpen = true"
         />
       </template>
 
-      <template #drawer>
+      <template #drawer="{ isExpanded: dispatchesExpanded }">
         <MobileDispatchesTrack
           :dispatches="availableDispatches"
+          :expanded="dispatchesExpanded"
+          :is-loading="props.isLoading"
           @read-dispatch="handleReadSpecificDispatch"
         />
       </template>

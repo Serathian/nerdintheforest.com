@@ -5,6 +5,7 @@ import type { LockedLocationTeaser } from '~/composables/useNitfCms'
 import { useFieldPass } from '~/composables/useFieldPass'
 import RecentCard from './RecentCard.vue'
 import LoadingSpinner from '../atoms/LoadingSpinner.vue'
+import SkeletonLoader from '../atoms/SkeletonLoader.vue'
 
 interface Props {
   fieldNotes: FieldNote[]
@@ -13,12 +14,14 @@ interface Props {
   hasAnyLocations?: boolean
   cmsError?: string | null
   isLoading?: boolean
+  expanded?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   lockedTeasers: () => [],
   selectedId: '',
-  isLoading: false
+  isLoading: false,
+  expanded: false
 })
 
 const emit = defineEmits<{
@@ -66,9 +69,16 @@ function unlockQuietPlace(teaser: LockedLocationTeaser) {
 </script>
 
 <template>
-  <div class="recent-locations-container">
-    <!-- Horizontal Snapping Card Carousel -->
-    <div v-if="carouselEntries.length > 0" class="locations-carousel scroll-hint-x">
+  <div class="recent-locations-container" data-testid="mobile-recent-locations">
+    <!-- Horizontal Snapping Card Carousel (at rest) or Vertical Scrollable Grid/List (when pulled up) -->
+    <div
+      v-if="carouselEntries.length > 0"
+      :class="[
+        'locations-carousel',
+        expanded ? 'is-vertical' : 'scroll-hint-x'
+      ]"
+      data-testid="recent-locations-scroll"
+    >
       <template v-for="entry in carouselEntries" :key="entry.id">
         <RecentCard
           v-if="entry.kind === 'note'"
@@ -141,9 +151,18 @@ function unlockQuietPlace(teaser: LockedLocationTeaser) {
       </template>
     </div>
 
-    <!-- Loading state when waypoints are still being fetched -->
-    <div v-else-if="isLoading" class="empty-state">
-      <LoadingSpinner size="md" tone="pine" label="LOADING WAYPOINTS..." />
+    <!-- Loading state: Skeleton placeholders + LoadingSpinner -->
+    <div v-else-if="isLoading" class="loading-skeleton-state">
+      <div class="loading-spinner-header">
+        <LoadingSpinner size="sm" tone="pine" inline label="LOADING WAYPOINTS..." />
+      </div>
+      <SkeletonLoader
+        variant="recent-card"
+        :count="3"
+        :layout="expanded ? 'vertical' : 'horizontal'"
+        tone="kraft"
+        label="Loading recent waypoints..."
+      />
     </div>
 
     <!-- Empty state when active filters yield 0 matches -->
@@ -177,6 +196,7 @@ function unlockQuietPlace(teaser: LockedLocationTeaser) {
   flex-direction: column;
   background-color: var(--color-surface-container-high, #e5d6b8);
   box-sizing: border-box;
+  overflow: hidden;
 }
 
 .locations-carousel {
@@ -184,6 +204,7 @@ function unlockQuietPlace(teaser: LockedLocationTeaser) {
   align-items: stretch;
   gap: 12px;
   overflow-x: auto;
+  overflow-y: hidden;
   padding: 10px 0 12px;
   scroll-padding-left: 16px;
   scroll-padding-right: 16px;
@@ -197,6 +218,47 @@ function unlockQuietPlace(teaser: LockedLocationTeaser) {
 
 .locations-carousel > :last-child {
   margin-right: 16px;
+}
+
+.locations-carousel.is-vertical {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-snap-type: y proximity;
+  padding: 10px 14px 16px;
+  flex: 1;
+  min-height: 0;
+}
+
+.locations-carousel.is-vertical > :first-child,
+.locations-carousel.is-vertical > :last-child {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.locations-carousel.is-vertical :deep(.recent-card),
+.locations-carousel.is-vertical .locked-recent-card {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.loading-skeleton-state {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px 14px;
+  overflow: hidden;
+}
+
+.loading-spinner-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
 }
 
 /* Locked Quiet Place Teaser Card */

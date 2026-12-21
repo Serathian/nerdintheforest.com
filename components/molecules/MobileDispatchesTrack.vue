@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import type { LinkedDispatch } from '../../types/fieldNotes'
+import SkeletonLoader from '../atoms/SkeletonLoader.vue'
 
 interface Props {
   dispatches: LinkedDispatch[]
+  expanded?: boolean
+  isLoading?: boolean
 }
 
-defineProps<Props>()
+withDefaults(defineProps<Props>(), {
+  expanded: false,
+  isLoading: false
+})
 
 const emit = defineEmits<{
   (e: 'read-dispatch', dispatch: LinkedDispatch): void
@@ -13,9 +19,29 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="dispatches-track-container">
-    <div v-if="dispatches.length > 0" class="dispatches-scroll-track scroll-hint-x">
-      <article v-for="disp in dispatches" :key="disp.id" :class="['dispatch-card', { 'field-pass-card': disp.isFieldPass }]">
+  <div class="dispatches-track-container" data-testid="mobile-dispatches-track">
+    <SkeletonLoader
+      v-if="isLoading && dispatches.length === 0"
+      variant="dispatch-card"
+      :count="3"
+      :layout="expanded ? 'vertical' : 'horizontal'"
+      tone="kraft"
+      label="Loading field dispatches..."
+    />
+
+    <div
+      v-else-if="dispatches.length > 0"
+      :class="[
+        'dispatches-scroll-track',
+        expanded ? 'is-vertical' : 'scroll-hint-x'
+      ]"
+      data-testid="dispatches-scroll-container"
+    >
+      <article
+        v-for="disp in dispatches"
+        :key="disp.id"
+        :class="['dispatch-card', { 'field-pass-card': disp.isFieldPass, 'is-vertical': expanded }]"
+      >
         <div class="dispatch-card-top">
           <div v-if="disp.isFieldPass" class="dispatch-fp-pill font-mono">
             <span class="material-symbols-outlined fp-pill-icon" aria-hidden="true">verified</span>
@@ -75,11 +101,20 @@ const emit = defineEmits<{
   display: flex;
   gap: 10px;
   overflow-x: auto;
+  overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
   scroll-snap-type: x mandatory;
   padding: 2px 2px 4px;
   height: 100%;
   align-items: stretch;
+}
+
+.dispatches-scroll-track.is-vertical {
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-snap-type: y proximity;
+  padding: 2px 2px 12px;
 }
 
 .dispatch-card {
@@ -96,6 +131,12 @@ const emit = defineEmits<{
   justify-content: space-between;
   box-shadow: 0 1px 3px rgba(27, 46, 36, 0.06);
   box-sizing: border-box;
+}
+
+.dispatch-card.is-vertical {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
 }
 
 .dispatch-card.field-pass-card {

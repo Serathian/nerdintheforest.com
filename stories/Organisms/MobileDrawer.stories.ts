@@ -40,7 +40,8 @@ export const Loading: Story = {
   args: {
     fieldNotes: [],
     hasAnyLocations: false,
-    isLoading: true
+    isLoading: true,
+    initialRecentOpen: true
   }
 }
 
@@ -48,7 +49,28 @@ export const Empty: Story = {
   args: {
     fieldNotes: [],
     hasAnyLocations: true,
-    isLoading: false
+    isLoading: false,
+    initialRecentOpen: true
+  }
+}
+
+export const RecentlyUpdatedStrip: Story = {
+  args: {
+    fieldNotes: mockFieldNotes.slice(0, 4) as any,
+    hasAnyLocations: true,
+    isLoading: false,
+    initialRecentOpen: true,
+    initialRecentExpanded: false
+  }
+}
+
+export const RecentlyUpdatedExpanded: Story = {
+  args: {
+    fieldNotes: mockFieldNotes.slice(0, 4) as any,
+    hasAnyLocations: true,
+    isLoading: false,
+    initialRecentOpen: true,
+    initialRecentExpanded: true
   }
 }
 
@@ -57,6 +79,39 @@ export const LocationSelected: Story = {
     fieldNotes: mockFieldNotes.slice(0, 4) as any,
     hasAnyLocations: true,
     isLoading: false,
-    selectedId: mockFieldNotes[0].id
+    selectedId: mockFieldNotes[0].id,
+    initialPeekExpanded: false
+  }
+}
+
+export const LocationPeekExpanded: Story = {
+  args: {
+    fieldNotes: mockFieldNotes.slice(0, 4) as any,
+    hasAnyLocations: true,
+    isLoading: false,
+    selectedId: mockFieldNotes[0].id,
+    initialPeekExpanded: true
+  }
+}
+
+export const LocationDispatchesStrip: Story = {
+  args: {
+    fieldNotes: mockFieldNotes.slice(0, 4) as any,
+    hasAnyLocations: true,
+    isLoading: false,
+    selectedId: mockFieldNotes[0].id,
+    initialDispatchesOpen: true,
+    initialDispatchesExpanded: false
+  }
+}
+
+export const LocationDispatchesExpanded: Story = {
+  args: {
+    fieldNotes: mockFieldNotes.slice(0, 4) as any,
+    hasAnyLocations: true,
+    isLoading: false,
+    selectedId: mockFieldNotes[0].id,
+    initialDispatchesOpen: true,
+    initialDispatchesExpanded: true
   }
 }
