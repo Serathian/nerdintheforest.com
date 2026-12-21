@@ -105,26 +105,20 @@ async function handleShare() {
     <!-- Pullable Drag Handle Header -->
     <div
       class="peek-drag-zone"
+      role="button"
+      tabindex="0"
+      :aria-expanded="isExpanded"
+      :aria-label="isExpanded ? 'Collapse location details' : 'Expand location details'"
       data-testid="location-peek-drag-handle"
+      @click="handleToggleExpand"
+      @keydown.enter.prevent="handleToggleExpand"
+      @keydown.space.prevent="handleToggleExpand"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
       @pointercancel="onPointerCancel"
     >
       <span class="peek-drag-pill" aria-hidden="true" />
-      <button
-        type="button"
-        class="peek-expand-toggle font-mono"
-        :aria-expanded="isExpanded"
-        :aria-label="isExpanded ? 'Collapse location details' : 'Expand location details'"
-        data-testid="peek-expand-toggle"
-        @click.stop="handleToggleExpand"
-      >
-        <span>{{ isExpanded ? 'LESS' : 'PULL FOR DETAILS' }}</span>
-        <span class="material-symbols-outlined peek-expand-icon" aria-hidden="true">
-          {{ isExpanded ? 'keyboard_arrow_down' : 'keyboard_arrow_up' }}
-        </span>
-      </button>
     </div>
 
     <SkeletonLoader
@@ -139,31 +133,9 @@ async function handleShare() {
       <!-- Location Header Bar (Always visible at rest) -->
       <div class="peek-header-row">
         <div class="tag-badges-group">
-          <span
-            v-if="location.isFieldPass || location.accessTier === 'field_pass'"
-            class="field-pass-peek-badge font-mono"
-          >
-            <span class="material-symbols-outlined fp-peek-icon" aria-hidden="true">verified</span>
-            <span>QUIET // FIELD PASS</span>
-          </span>
-
-          <span
-            v-if="location.hammockApproved"
-            class="hammock-peek-badge font-mono"
-            data-testid="peek-hammock-stamp"
-          >
-            <span class="material-symbols-outlined hammock-peek-icon" aria-hidden="true">forest</span>
-            <span>HAMMOCK APPROVED</span>
-          </span>
-
           <span v-if="location.area" class="area-badge font-mono">
             <span class="material-symbols-outlined area-icon">public</span>
             {{ location.area }}
-          </span>
-
-          <span v-if="location.elevation" class="elevation-badge font-mono">
-            <span class="material-symbols-outlined elev-icon">terrain</span>
-            {{ location.elevation }}m
           </span>
 
           <span v-if="(location.visitedCount ?? 0) > 0" class="visited-badge visited font-mono">
@@ -208,8 +180,77 @@ async function handleShare() {
         </div>
       </div>
 
-      <!-- Expanded Details: Media, Description, Amenities, Trailhead & Dispatches Summary -->
+      <!-- Action Buttons Row: Navigate, Share, Details (Anchored at rest & expanded) -->
+      <div class="peek-actions-row">
+        <button
+          v-if="location.trailhead || location.hasParking"
+          class="action-btn trailhead-btn font-mono"
+          type="button"
+          title="Directions to trailhead"
+          data-testid="peek-navigate-btn"
+          @click="emit('navigate', location)"
+        >
+          <span class="material-symbols-outlined btn-icon">directions</span>
+          <span>NAVIGATE</span>
+        </button>
+        <button
+          v-else
+          class="action-btn trailhead-btn disabled font-mono"
+          type="button"
+          title="No trailhead access available"
+          data-testid="peek-navigate-btn"
+          disabled
+        >
+          <span class="material-symbols-outlined btn-icon">explore_off</span>
+          <span>NAVIGATE</span>
+        </button>
+
+        <button
+          class="action-btn share-btn font-mono"
+          type="button"
+          title="Share location map link"
+          data-testid="peek-share-btn"
+          @click="handleShare"
+        >
+          <span class="material-symbols-outlined btn-icon">{{ isCopied ? 'check' : 'share' }}</span>
+          <span>{{ isCopied ? 'COPIED' : 'SHARE' }}</span>
+        </button>
+
+        <NuxtLink
+          :to="`/locations/${location.slug || location.id}`"
+          class="action-btn dossier-link-btn font-mono"
+          title="Open full surveyor dossier and photo archive"
+          data-testid="peek-details-btn"
+        >
+          <span>DETAILS</span>
+          <span class="material-symbols-outlined btn-icon">open_in_new</span>
+        </NuxtLink>
+      </div>
+
+      <!-- Expanded Payoff: Stamps, Media, Description, Amenities, Trailhead & Dispatches Summary -->
       <div v-if="isExpanded || isDragging" class="peek-expanded-body" data-testid="peek-expanded-body">
+        <div
+          v-if="location.isFieldPass || location.accessTier === 'field_pass' || location.hammockApproved"
+          class="tag-badges-group"
+        >
+          <span
+            v-if="location.isFieldPass || location.accessTier === 'field_pass'"
+            class="field-pass-peek-badge font-mono"
+          >
+            <span class="material-symbols-outlined fp-peek-icon" aria-hidden="true">verified</span>
+            <span>QUIET // FIELD PASS</span>
+          </span>
+
+          <span
+            v-if="location.hammockApproved"
+            class="hammock-peek-badge font-mono"
+            data-testid="peek-hammock-stamp"
+          >
+            <span class="material-symbols-outlined hammock-peek-icon" aria-hidden="true">forest</span>
+            <span>HAMMOCK APPROVED</span>
+          </span>
+        </div>
+
         <!-- Location Preview Photo / Video -->
         <div
           v-if="location.heroVideo || location.heroImage"
@@ -297,53 +338,6 @@ async function handleShare() {
           </button>
         </div>
       </div>
-
-      <!-- Action Buttons Row: Navigate, Share, Details (Always visible at rest) -->
-      <div class="peek-actions-row">
-        <button
-          v-if="location.trailhead || location.hasParking"
-          class="action-btn trailhead-btn font-mono"
-          type="button"
-          title="Directions to trailhead"
-          data-testid="peek-navigate-btn"
-          @click="emit('navigate', location)"
-        >
-          <span class="material-symbols-outlined btn-icon">directions</span>
-          <span>NAVIGATE</span>
-        </button>
-        <button
-          v-else
-          class="action-btn trailhead-btn disabled font-mono"
-          type="button"
-          title="No trailhead access available"
-          data-testid="peek-navigate-btn"
-          disabled
-        >
-          <span class="material-symbols-outlined btn-icon">explore_off</span>
-          <span>NAVIGATE</span>
-        </button>
-
-        <button
-          class="action-btn share-btn font-mono"
-          type="button"
-          title="Share location map link"
-          data-testid="peek-share-btn"
-          @click="handleShare"
-        >
-          <span class="material-symbols-outlined btn-icon">{{ isCopied ? 'check' : 'share' }}</span>
-          <span>{{ isCopied ? 'COPIED' : 'SHARE' }}</span>
-        </button>
-
-        <NuxtLink
-          :to="`/locations/${location.slug || location.id}`"
-          class="action-btn dossier-link-btn font-mono"
-          title="Open full surveyor dossier and photo archive"
-          data-testid="peek-details-btn"
-        >
-          <span>DETAILS</span>
-          <span class="material-symbols-outlined btn-icon">open_in_new</span>
-        </NuxtLink>
-      </div>
     </template>
   </div>
 </template>
@@ -407,36 +401,15 @@ async function handleShare() {
   background-color: rgba(27, 46, 36, 0.22);
 }
 
-.peek-expand-toggle {
-  position: absolute;
-  right: 0;
-  top: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 1px 6px;
-  border-radius: 9999px;
-  border: 1px solid rgba(115, 120, 116, 0.28);
-  background-color: var(--color-surface-container, #eedfc5);
-  color: var(--color-primary);
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  cursor: pointer;
-}
-
-.peek-expand-icon {
-  font-size: 13px;
-  color: var(--color-secondary);
-}
-
 .peek-expanded-body {
   display: flex;
   flex-direction: column;
   gap: 10px;
   overflow-y: auto;
   max-height: 42dvh;
+  padding-top: 4px;
   padding-right: 2px;
+  border-top: 1px dashed rgba(115, 120, 116, 0.24);
 }
 
 .peek-description {
