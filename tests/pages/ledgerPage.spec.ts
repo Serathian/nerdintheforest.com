@@ -265,4 +265,70 @@ describe('Ledger Page Location Badge Icons (Issue #65)', () => {
     expect(html).toContain(`d="${getMarkerStyle('fire_pit').icon}"`)
     expect(html).toContain('class="category-svg-icon shrink-0 tag-icon"')
   })
+
+  it('sorts dispatches by expedition date (startDate / endDate) descending rather than publishedAt (Issue #89)', async () => {
+    const vueRuntime = await import('vue')
+    const mapMarkersMod = await import('../../utils/mapMarkers')
+    const formattersMod = await import('../../utils/formatters')
+    const nitfCmsMod = await import('../../composables/useNitfCms')
+    const fieldPassMod = await import('../../composables/useFieldPass')
+
+    const CategoryIcon = await compileSfc('components/atoms/CategoryIcon.vue', (spec) => {
+      if (spec === 'vue') return vueRuntime
+      if (spec.includes('mapMarkers')) return mapMarkersMod
+      return {}
+    })
+
+    const LedgerPage = await compileSfc('pages/ledger.vue', (spec) => {
+      if (spec === 'vue') return vueRuntime
+      if (spec === 'vue-router') {
+        return {
+          useRouter: () => (globalThis as any).useRouter(),
+          useRoute: () => (globalThis as any).useRoute()
+        }
+      }
+      if (spec.includes('CategoryIcon.vue')) return { default: CategoryIcon }
+      if (spec.includes('formatters')) return formattersMod
+      if (spec.includes('useNitfCms')) return nitfCmsMod
+      if (spec.includes('useFieldPass')) return fieldPassMod
+      return {}
+    })
+
+    const cms = nitfCmsMod.useNitfCms()
+    cms.areas.value = [
+      { id: 'area-1', slug: 'pirkanmaa', name: 'Pirkanmaa', country: 'Finland', description: 'Forest', center: [23.8, 61.5] }
+    ]
+    cms.locations.value = []
+    cms.dispatches.value = [
+      {
+        id: 'disp-old-trip-new-pub',
+        slug: 'august-trip-published-late',
+        title: 'August Trip Published Late',
+        status: 'published',
+        startDate: '2026-08-10T00:00:00.000Z',
+        publishedAt: '2026-11-20T00:00:00.000Z',
+        excerpt: 'Older trip published later.',
+        content: 'Notes.',
+        locations: []
+      },
+      {
+        id: 'disp-new-trip-old-pub',
+        slug: 'october-trip-published-early',
+        title: 'October Trip Published Early',
+        status: 'published',
+        startDate: '2026-10-15T00:00:00.000Z',
+        publishedAt: '2026-09-01T00:00:00.000Z',
+        excerpt: 'Newer trip.',
+        content: 'Notes.',
+        locations: []
+      }
+    ]
+
+    const html = await renderComponentToHtml(LedgerPage)
+    const octIdx = html.indexOf('October Trip Published Early')
+    const augIdx = html.indexOf('August Trip Published Late')
+    expect(octIdx).toBeGreaterThan(-1)
+    expect(augIdx).toBeGreaterThan(-1)
+    expect(octIdx).toBeLessThan(augIdx)
+  })
 })

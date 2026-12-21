@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { buildCmsImageSrcset, calculateReadTime, formatDispatchDateRange, extractYouTubeId, getCategoryIcon, selectCmsImageUrl } from '~/utils/formatters'
 import { haversineKm, formatDistance, polylineDistanceKm, splitRouteWithRemainder } from '~/utils/geo'
@@ -283,7 +283,92 @@ const heroImageSrcset = computed(() => {
 
 const shareNotification = ref<string | null>(null)
 const activePhotoIndex = ref<number | null>(null)
+const activeContentPhoto = ref<{ url: string; caption: string; alt: string } | null>(null)
 const dispatchGalleryRef = ref<HTMLElement | null>(null)
+
+interface ActiveLightboxPhoto {
+  url: string
+  alt: string
+  caption: string
+  locationName?: string
+  index?: number
+  total?: number
+}
+
+const activeLightboxPhoto = computed<ActiveLightboxPhoto | null>(() => {
+  if (activeContentPhoto.value) {
+    return {
+      url: activeContentPhoto.value.url,
+      alt: activeContentPhoto.value.alt || activeContentPhoto.value.caption || currentDispatch.value?.title || 'Field Photo',
+      caption: activeContentPhoto.value.caption
+    }
+  }
+  const gallery = currentDispatch.value?.gallery
+  if (activePhotoIndex.value === null || !gallery || !gallery[activePhotoIndex.value]) {
+    return null
+  }
+  const item = gallery[activePhotoIndex.value]
+  const mediaObj = typeof item.image === 'object' && item.image !== null ? item.image : null
+  const caption = (item.caption || mediaObj?.caption || mediaObj?.alt || '').trim()
+  const locationName = item.location
+    ? (typeof item.location === 'object' ? (item.location as any).name : String(item.location))
+    : undefined
+  return {
+    url: selectCmsImageUrl(item.image, 'full') || '',
+    alt: caption || mediaObj?.alt || 'Field Photo',
+    caption,
+    locationName,
+    index: activePhotoIndex.value,
+    total: gallery.length
+  }
+})
+
+function openGalleryLightbox(index: number) {
+  activeContentPhoto.value = null
+  activePhotoIndex.value = index
+}
+
+function openContentLightbox(block: { url: string; caption?: string; alt?: string }) {
+  const fullUrl = selectCmsImageUrl(block as any, 'full') || block.url
+  if (!fullUrl) return
+  activePhotoIndex.value = null
+  activeContentPhoto.value = {
+    url: fullUrl,
+    caption: (block.caption || block.alt || '').trim(),
+    alt: (block.alt || block.caption || currentDispatch.value?.title || 'Field Photo').trim()
+  }
+}
+
+function closeLightbox() {
+  activePhotoIndex.value = null
+  activeContentPhoto.value = null
+}
+
+function handleLightboxKeydown(e: KeyboardEvent) {
+  if (!activeLightboxPhoto.value) return
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    closeLightbox()
+  } else if (e.key === 'ArrowLeft' && activePhotoIndex.value !== null) {
+    e.preventDefault()
+    stepLightboxPhoto('prev')
+  } else if (e.key === 'ArrowRight' && activePhotoIndex.value !== null) {
+    e.preventDefault()
+    stepLightboxPhoto('next')
+  }
+}
+
+onMounted(() => {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', handleLightboxKeydown)
+  }
+})
+
+onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('keydown', handleLightboxKeydown)
+  }
+})
 
 function scrollDispatchGallery(direction: 'prev' | 'next') {
   const el = dispatchGalleryRef.value
@@ -663,17 +748,27 @@ useHead({
                 v-if="typeof block === 'object' && block !== null && block.type === 'image'"
                 class="content-figure"
               >
-                <img
-                  :src="selectCmsImageUrl(block, 'tablet') || block.url"
-                  :srcset="buildCmsImageSrcset(block)"
-                  sizes="(max-width: 768px) 100vw, 760px"
-                  :alt="block.alt || block.caption || currentDispatch.title"
-                  :width="block.width"
-                  :height="block.height"
-                  loading="lazy"
-                  decoding="async"
-                  class="content-image"
+                <button
+                  type="button"
+                  class="content-figure-trigger"
+                  :aria-label="`View full-size image: ${block.caption || block.alt || currentDispatch.title}`"
+                  @click="openContentLightbox(block)"
                 >
+                  <img
+                    :src="selectCmsImageUrl(block, 'tablet') || block.url"
+                    :srcset="buildCmsImageSrcset(block)"
+                    sizes="(max-width: 768px) 100vw, 760px"
+                    :alt="block.alt || block.caption || currentDispatch.title"
+                    :width="block.width"
+                    :height="block.height"
+                    loading="lazy"
+                    decoding="async"
+                    class="content-image"
+                  >
+                  <span class="content-figure-zoom-badge" aria-hidden="true">
+                    <span class="material-symbols-outlined text-[18px]">zoom_in</span>
+                  </span>
+                </button>
                 <figcaption
                   v-if="block.caption || block.alt"
                   class="content-figcaption font-mono"
@@ -730,7 +825,7 @@ useHead({
               v-for="(item, gIdx) in currentDispatch.gallery"
               :key="gIdx"
               class="gallery-item"
-              @click="activePhotoIndex = gIdx"
+              @click="openGalleryLightbox(gIdx)"
             >
               <div class="gallery-img-wrap">
                 <img
@@ -807,21 +902,24 @@ useHead({
     <!-- Photo Lightbox Modal -->
     <Teleport to="body">
       <div
-        v-if="activePhotoIndex !== null && currentDispatch?.gallery?.[activePhotoIndex]"
+        v-if="activeLightboxPhoto"
         class="lightbox-overlay"
-        @click="activePhotoIndex = null"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="activeLightboxPhoto.caption || 'Full-size dispatch photo'"
+        @click="closeLightbox"
       >
         <button
           class="lightbox-close font-mono"
           type="button"
           aria-label="Close photo"
-          @click.stop="activePhotoIndex = null"
+          @click.stop="closeLightbox"
         >
           <span class="material-symbols-outlined">close</span>
         </button>
 
         <button
-          v-if="currentDispatch.gallery.length > 1"
+          v-if="activePhotoIndex !== null && currentDispatch?.gallery && currentDispatch.gallery.length > 1"
           class="lightbox-nav-btn prev"
           type="button"
           aria-label="Previous photo"
@@ -832,27 +930,24 @@ useHead({
 
         <div class="lightbox-content" @click.stop>
           <img
-            :src="selectCmsImageUrl(currentDispatch.gallery[activePhotoIndex].image, 'full') || ''"
-            :alt="currentDispatch.gallery[activePhotoIndex].caption || 'Field Photo'"
+            :src="activeLightboxPhoto.url"
+            :alt="activeLightboxPhoto.alt"
             class="lightbox-image"
             decoding="async"
           />
           <div class="lightbox-caption font-mono">
-            <p class="caption-text font-serif">{{ currentDispatch.gallery[activePhotoIndex].caption }}</p>
+            <p v-if="activeLightboxPhoto.caption" class="caption-text font-serif">{{ activeLightboxPhoto.caption }}</p>
             <div class="caption-sub-row">
-              <span v-if="currentDispatch.gallery[activePhotoIndex].location" class="caption-sub">
-                {{ typeof currentDispatch.gallery[activePhotoIndex].location === 'object'
-                  ? (currentDispatch.gallery[activePhotoIndex].location as any).name
-                  : currentDispatch.gallery[activePhotoIndex].location }}
+              <span class="caption-sub">{{ activeLightboxPhoto.locationName || currentDispatch?.title }}</span>
+              <span v-if="activeLightboxPhoto.total && activeLightboxPhoto.index !== undefined" class="caption-sub">
+                {{ activeLightboxPhoto.index + 1 }} / {{ activeLightboxPhoto.total }}
               </span>
-              <span v-else class="caption-sub">{{ currentDispatch.title }}</span>
-              <span class="caption-sub">{{ activePhotoIndex + 1 }} / {{ currentDispatch.gallery.length }}</span>
             </div>
           </div>
         </div>
 
         <button
-          v-if="currentDispatch.gallery.length > 1"
+          v-if="activePhotoIndex !== null && currentDispatch?.gallery && currentDispatch.gallery.length > 1"
           class="lightbox-nav-btn next"
           type="button"
           aria-label="Next photo"
@@ -1541,6 +1636,45 @@ useHead({
   background-color: var(--color-surface-container-low, #f4f1ea);
 }
 
+.content-figure-trigger {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  text-align: left;
+}
+
+.content-figure-trigger:focus-visible {
+  outline: 2px solid var(--color-secondary, #d9531e);
+  outline-offset: -2px;
+}
+
+.content-figure-zoom-badge {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(27, 46, 36, 0.78);
+  color: #fef9ed;
+  opacity: 0.75;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  pointer-events: none;
+}
+
+.content-figure-trigger:hover .content-figure-zoom-badge,
+.content-figure-trigger:focus-visible .content-figure-zoom-badge {
+  opacity: 1;
+  transform: scale(1.06);
+}
+
 .content-image {
   display: block;
   width: 100%;
@@ -1844,6 +1978,13 @@ useHead({
 
 .lightbox-caption {
   margin-top: 12px;
+  color: #fef9ed;
+}
+
+.lightbox-caption .caption-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
   color: #fef9ed;
 }
 
