@@ -387,6 +387,14 @@ function handleToggleQuietSpots() {
           </div>
         </template>
 
+        <nav class="modal-legal-links font-mono" aria-label="Legal policies">
+          <NuxtLink to="/terms" @click="handleClose">Terms</NuxtLink>
+          <span aria-hidden="true">·</span>
+          <NuxtLink to="/privacy" @click="handleClose">Privacy (GDPR)</NuxtLink>
+          <span aria-hidden="true">·</span>
+          <NuxtLink to="/refund-policy" @click="handleClose">Refunds</NuxtLink>
+        </nav>
+
         <!-- Polite Live Feedback Region -->
         <div role="status" aria-live="polite" class="live-feedback">
           <p v-if="statusMessage" class="feedback-banner success font-mono">
@@ -796,6 +804,28 @@ function handleToggleQuietSpots() {
 
 .modal-footer-link a:hover {
   text-decoration: underline;
+}
+
+.modal-legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(27, 46, 36, 0.1);
+  font-size: 10px;
+  color: var(--color-on-surface-muted, #5a665d);
+}
+
+.modal-legal-links a {
+  color: var(--color-on-surface-muted, #5a665d);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.modal-legal-links a:hover {
+  color: var(--color-primary, #1b2e24);
 }
 
 .live-feedback {
