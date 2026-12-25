@@ -24,11 +24,7 @@ const dateRangeLabel = computed(() => {
     <div class="trip-trail-list" role="list" aria-label="Expedition day trail">
       <!-- Expedition Title Row anchored at the top of the trail -->
       <header class="trip-trail-row is-header">
-        <div class="trail-rail" aria-hidden="true">
-          <div class="trail-header-marker">
-            <span class="trail-origin-dot" />
-          </div>
-        </div>
+        <span class="trail-origin-dot" aria-hidden="true" />
         <div class="trip-header-main">
           <div class="trip-eyebrow-row font-mono">
             <span class="trip-eyebrow">EXPEDITION</span>
@@ -43,7 +39,7 @@ const dateRangeLabel = computed(() => {
         </div>
       </header>
 
-      <!-- Day Rows along the vertical trail -->
+      <!-- Day Rows with integrated edge markers along the vertical trail -->
       <div
         v-for="(day, idx) in days"
         :key="day.dayNumber"
@@ -56,21 +52,17 @@ const dateRangeLabel = computed(() => {
           }
         ]"
       >
-        <!-- Left Cartographic Trail Rail -->
-        <div class="trail-rail" aria-hidden="true">
-          <div class="trail-marker-group">
-            <span
-              :class="[
-                'trail-waypoint-dot',
-                day.status === 'published' ? 'is-published' : 'is-coming-soon'
-              ]"
-            />
-            <span class="trail-day-label font-mono">D{{ day.dayNumber }}</span>
-          </div>
-        </div>
+        <div class="trail-day-card-wrap">
+          <span
+            :class="[
+              'trail-day-badge font-mono',
+              day.status === 'published' ? 'is-published' : 'is-coming-soon'
+            ]"
+            aria-hidden="true"
+          >
+            D{{ day.dayNumber }}
+          </span>
 
-        <!-- Right Content Column (Published Dispatch Card or Coming Soon Entry) -->
-        <div class="trail-day-content">
           <slot
             v-if="day.status === 'published'"
             name="day"
@@ -99,7 +91,49 @@ const dateRangeLabel = computed(() => {
 .ledger-trip-group {
   display: flex;
   flex-direction: column;
-  padding: 4px 0;
+}
+
+.trip-trail-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding-left: 14px;
+}
+
+.trip-trail-row {
+  position: relative;
+}
+
+/* Continuous vertical dashed trail spine along the left edge */
+.trip-trail-row::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1.5px dashed var(--color-outline-variant, #c2c8c2);
+}
+
+.trip-trail-row.is-header::before {
+  top: 10px;
+}
+
+.trip-trail-row.is-last::before {
+  bottom: calc(100% - 20px);
+}
+
+.trail-origin-dot {
+  position: absolute;
+  left: -12px;
+  top: 4px;
+  z-index: 1;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-pill, 9999px);
+  background-color: var(--color-secondary, #d9531e);
+  border: 1.5px solid var(--color-surface, #f4ecda);
+  box-shadow: 0 0 0 1.5px var(--color-secondary, #d9531e);
 }
 
 .trip-header-main {
@@ -107,14 +141,14 @@ const dateRangeLabel = computed(() => {
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  padding-bottom: 10px;
+  padding-bottom: 8px;
 }
 
 .trip-eyebrow-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -130,7 +164,7 @@ const dateRangeLabel = computed(() => {
 }
 
 .trip-group-title {
-  font-size: 19px;
+  font-size: 18px;
   line-height: 1.2;
   font-weight: 500;
   color: var(--color-on-surface, #1d1c14);
@@ -139,148 +173,72 @@ const dateRangeLabel = computed(() => {
 
 .trip-group-summary {
   font-size: 12.5px;
-  line-height: 1.45;
+  line-height: 1.4;
   color: var(--color-on-surface-variant, #424844);
-  margin: 2px 0 0;
+  margin: 1px 0 0;
 }
 
-/* Vertical Cartographic Trail Layout */
-.trip-trail-list {
-  display: flex;
-  flex-direction: column;
+.trip-trail-row:not(.is-header):not(.is-last) .trail-day-card-wrap {
+  margin-bottom: 8px;
 }
 
-.trip-trail-row {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  gap: 8px;
-  align-items: stretch;
-}
-
-@media (min-width: 640px) {
-  .trip-trail-row {
-    grid-template-columns: 34px minmax(0, 1fr);
-    gap: 10px;
-  }
-}
-
-.trip-trail-row:not(.is-header):not(.is-last) .trail-day-content {
-  padding-bottom: 10px;
-}
-
-.trail-rail {
+.trail-day-card-wrap {
   position: relative;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
 }
 
-/* Continuous vertical dashed trail line connecting title down through every day */
-.trail-rail::before {
-  content: '';
+/* Integrated Day Marker straddling the card's left edge and the trail line */
+.trail-day-badge {
   position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  top: 0;
-  bottom: 0;
-  width: 0;
-  border-left: 1.5px dashed var(--color-outline-variant, #c2c8c2);
-}
-
-.trip-trail-row.is-header .trail-rail::before {
+  left: -17px;
   top: 12px;
-}
-
-.trip-trail-row.is-last .trail-rail::before {
-  bottom: calc(100% - 16px);
-}
-
-.trail-header-marker {
-  position: relative;
-  z-index: 1;
-  display: flex;
+  z-index: 3;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-top: 2px;
-  padding: 2px;
-  background-color: var(--color-surface, #f4ecda);
-}
-
-.trail-origin-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: var(--radius-pill, 9999px);
-  background-color: var(--color-secondary, #d9531e);
-  border: 1.5px solid var(--color-surface, #f4ecda);
-  box-shadow: 0 0 0 1.5px var(--color-secondary, #d9531e);
-}
-
-.trail-marker-group {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  margin-top: 10px;
-  padding: 3px 2px;
-  background-color: var(--color-surface, #f4ecda);
-}
-
-.trail-waypoint-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--radius-pill, 9999px);
-  flex-shrink: 0;
-}
-
-.trail-waypoint-dot.is-published {
-  background-color: var(--color-primary, #1b2e24);
-  border: 1.5px solid var(--color-surface, #f4ecda);
-  box-shadow: 0 0 0 1.5px var(--color-primary, #1b2e24);
-}
-
-.trail-waypoint-dot.is-coming-soon {
-  background-color: var(--color-surface, #f4ecda);
-  border: 1.5px dashed var(--color-outline-variant, #c2c8c2);
-}
-
-.trail-day-label {
-  font-size: 9px;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 8.5px;
   font-weight: 700;
-  letter-spacing: 0.05em;
-  color: var(--color-primary, #1b2e24);
-  white-space: nowrap;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  box-shadow: 0 1px 3px rgba(27, 46, 36, 0.14);
 }
 
-.trip-trail-row.is-coming-soon .trail-day-label {
+.trail-day-badge.is-published {
+  background-color: var(--color-primary, #1b2e24);
+  color: #ffffff;
+  border: 1px solid var(--color-surface, #f4ecda);
+}
+
+.trail-day-badge.is-coming-soon {
+  background-color: var(--color-surface-bright, #faf4e8);
   color: var(--color-tertiary, #526056);
-}
-
-.trail-day-content {
-  min-width: 0;
+  border: 1px dashed var(--color-outline-variant, #c2c8c2);
 }
 
 .trail-coming-soon {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 14px 16px;
+  gap: 2px;
+  padding: 10px 12px 10px 16px;
   background-color: var(--color-surface-bright, #faf4e8);
   border: 1px dashed var(--color-outline-variant, #c2c8c2);
   border-radius: var(--radius-lg, 8px);
 }
 
 .coming-soon-kicker {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.07em;
   color: var(--color-tertiary, #526056);
 }
 
 .coming-soon-note {
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 12.5px;
+  font-style: italic;
+  line-height: 1.4;
   color: var(--color-on-surface-variant, #424844);
 }
 </style>
