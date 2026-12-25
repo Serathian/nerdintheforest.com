@@ -128,7 +128,7 @@ describe('DispatchTripNav.vue & Ledger Trip Badge', () => {
     expect(html).toContain('/dispatches/day-1-mire')
     expect(html).toContain('NEXT DAY · DAY 3')
     expect(html).toContain('Coming soon')
-    expect(html).toContain('/dispatches/day-4-out')
+    expect(html).not.toContain('trip-days-strip')
   })
 
   it('renders Coming soon for previous day when Day 1 is unpublished', async () => {
