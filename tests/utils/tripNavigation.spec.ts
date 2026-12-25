@@ -36,14 +36,6 @@ describe('buildTripNavigation', () => {
       dayNumber: 1
     })
     expect(buildTripNavigation(stringTrip, [stringTrip])).toBeNull()
-
-    const missingDay = makeDispatch({
-      id: 'd2',
-      slug: 'day-x',
-      title: 'Day X',
-      trip: sampleTrip
-    })
-    expect(buildTripNavigation(missingDay, [missingDay])).toBeNull()
   })
 
   it('builds published and coming_soon slots for a middle day', () => {
@@ -134,6 +126,25 @@ describe('buildTripNavigation', () => {
       status: 'coming_soon'
     })
     expect(nav!.nextDay).toBeNull()
+  })
+
+  it('assigns currentDay automatically when a dispatch is linked to a trip without dayNumber', () => {
+    const unnumbered = makeDispatch({
+      id: 'd1',
+      slug: 'birgitan-stage-1',
+      title: 'Stage 1',
+      trip: { ...sampleTrip, totalDays: 3 }
+    })
+
+    const nav = buildTripNavigation(unnumbered, [unnumbered])
+    expect(nav).not.toBeNull()
+    expect(nav!.currentDay).toBe(1)
+    expect(nav!.totalDays).toBe(3)
+    expect(nav!.previousDay).toBeNull()
+    expect(nav!.nextDay).toEqual({
+      dayNumber: 2,
+      status: 'coming_soon'
+    })
   })
 })
 
@@ -258,6 +269,36 @@ describe('buildLedgerEntries', () => {
           distanceKm: 11.4,
           dispatch: day3
         }
+      ])
+    }
+  })
+
+  it('never drops linked dispatches when dayNumber is missing or duplicated', () => {
+    const noDayNum1 = makeDispatch({
+      id: 'u1',
+      slug: 'linked-no-day-1',
+      title: 'Linked Without Day 1',
+      publishedAt: '2026-02-12T10:00:00Z',
+      trip: { ...sampleTrip, totalDays: 2 }
+    })
+    const noDayNum2 = makeDispatch({
+      id: 'u2',
+      slug: 'linked-no-day-2',
+      title: 'Linked Without Day 2',
+      publishedAt: '2026-02-13T10:00:00Z',
+      trip: { ...sampleTrip, totalDays: 2 }
+    })
+
+    const entries = buildLedgerEntries([noDayNum2, noDayNum1])
+    expect(entries).toHaveLength(1)
+    const group = entries[0]
+    expect(group.kind).toBe('trip_group')
+    if (group.kind === 'trip_group') {
+      expect(group.publishedCount).toBe(2)
+      expect(group.days.map(d => d.status)).toEqual(['published', 'published'])
+      expect(group.days.map(d => (d.status === 'published' ? d.slug : null))).toEqual([
+        'linked-no-day-1',
+        'linked-no-day-2'
       ])
     }
   })

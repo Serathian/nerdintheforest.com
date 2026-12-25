@@ -24,39 +24,6 @@ defineProps<{
       </span>
     </div>
 
-    <!-- Compact Day-by-Day Progress Strip -->
-    <div class="trip-days-strip" role="list" aria-label="Expedition days">
-      <template v-for="day in navigation.days" :key="day.dayNumber">
-        <span
-          v-if="day.dayNumber === navigation.currentDay"
-          role="listitem"
-          aria-current="page"
-          class="trip-day-pill is-current font-mono"
-        >
-          <span class="day-pill-label">DAY {{ day.dayNumber }}</span>
-          <span class="day-pill-status">READING</span>
-        </span>
-        <NuxtLink
-          v-else-if="day.status === 'published'"
-          role="listitem"
-          :to="`/dispatches/${encodeURIComponent(day.slug)}`"
-          :title="`Day ${day.dayNumber}: ${day.title}`"
-          class="trip-day-pill is-published font-mono"
-        >
-          <span class="day-pill-label">DAY {{ day.dayNumber }}</span>
-        </NuxtLink>
-        <span
-          v-else
-          role="listitem"
-          title="Coming soon"
-          class="trip-day-pill is-coming-soon font-mono"
-        >
-          <span class="day-pill-label">DAY {{ day.dayNumber }}</span>
-          <span class="day-pill-status">COMING SOON</span>
-        </span>
-      </template>
-    </div>
-
     <!-- Previous / Next Day Cards -->
     <div
       v-if="navigation.previousDay || navigation.nextDay"
@@ -122,23 +89,23 @@ defineProps<{
 
 <style scoped>
 .dispatch-trip-nav {
-  margin: 0 20px 28px;
-  padding: 20px;
-  border-radius: 10px;
-  background-color: var(--color-surface-container, #f3ede1);
-  border: 1px solid var(--color-outline-variant, #c2c8c2);
+  width: 100%;
+  margin: 0;
+  padding: 24px 20px;
+  border-radius: 0;
+  background-color: var(--color-surface-container-low, #f7f0e2);
+  border-top: 1px solid var(--color-card-border, rgba(27, 46, 36, 0.16));
 }
 
 @media (min-width: 640px) {
   .dispatch-trip-nav {
-    margin: 0 36px 32px;
-    padding: 24px;
+    padding: 28px 36px;
   }
 }
 
 .trip-nav-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
@@ -183,57 +150,6 @@ defineProps<{
   font-weight: 700;
   letter-spacing: 0.06em;
   white-space: nowrap;
-}
-
-.trip-days-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 18px;
-}
-
-.trip-day-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 5px;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-decoration: none;
-  transition: all 0.15s ease;
-}
-
-.trip-day-pill.is-current {
-  background-color: var(--color-primary, #1b2e24);
-  border: 1px solid var(--color-primary, #1b2e24);
-  color: #faf4e8;
-}
-
-.trip-day-pill.is-published {
-  background-color: #faf4e8;
-  border: 1px solid rgba(27, 46, 36, 0.25);
-  color: var(--color-primary, #1b2e24);
-}
-
-.trip-day-pill.is-published:hover {
-  border-color: var(--color-secondary, #d9531e);
-  color: var(--color-secondary, #d9531e);
-}
-
-.trip-day-pill.is-coming-soon {
-  background-color: rgba(243, 237, 225, 0.5);
-  border: 1px dashed var(--color-outline-variant, #c2c8c2);
-  color: var(--color-tertiary, #526056);
-  opacity: 0.8;
-  cursor: default;
-}
-
-.day-pill-status {
-  font-size: 9px;
-  letter-spacing: 0.06em;
-  opacity: 0.85;
 }
 
 .trip-adjacent-grid {

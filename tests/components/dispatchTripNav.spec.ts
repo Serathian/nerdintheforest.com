@@ -128,7 +128,7 @@ describe('DispatchTripNav.vue & Ledger Trip Badge', () => {
     expect(html).toContain('/dispatches/day-1-mire')
     expect(html).toContain('NEXT DAY · DAY 3')
     expect(html).toContain('Coming soon')
-    expect(html).toContain('/dispatches/day-4-out')
+    expect(html).not.toContain('trip-days-strip')
   })
 
   it('renders Coming soon for previous day when Day 1 is unpublished', async () => {
@@ -198,10 +198,10 @@ describe('DispatchTripNav.vue & Ledger Trip Badge', () => {
       const html = await renderToString(app)
       expect(html).toContain('EXPEDITION')
       expect(html).toContain('Seitseminen Traverse')
-      expect(html).toContain('2 / 3 DAYS')
-      expect(html).toContain('DAY 1')
-      expect(html).toContain('DAY 2')
-      expect(html).toContain('DAY 3')
+      expect(html).not.toContain('2 / 3 DAYS')
+      expect(html).toContain('D1')
+      expect(html).toContain('D2')
+      expect(html).toContain('D3')
       expect(html).toContain('Card: Across the Frozen Mire')
       expect(html).toContain('Card: Ridge Shelter Camp')
       expect(html).toContain('DAY 3 · FIELD DISPATCH COMING SOON')

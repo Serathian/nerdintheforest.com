@@ -55,36 +55,69 @@ export function buildTripNavigation(
   }
 
   const trip = currentDispatch.trip
-  const totalDays = Number(trip.totalDays)
-  const currentDay = currentDispatch.dayNumber != null ? Number(currentDispatch.dayNumber) : NaN
+  const baseTotalDays = Math.max(1, Number(trip.totalDays) || 1)
 
-  if (!Number.isInteger(totalDays) || totalDays < 1) {
-    return null
-  }
-  if (!Number.isInteger(currentDay) || currentDay < 1 || currentDay > totalDays) {
-    return null
-  }
-
-  const publishedByDay = new Map<number, Dispatch>()
-
+  const candidatesByKey = new Map<string, Dispatch>()
   for (const d of allDispatches) {
     if (d.status !== 'published') continue
     if (!matchesTrip(d.trip, trip)) continue
+    candidatesByKey.set(d.slug || d.id, d)
+  }
+  if (currentDispatch.status === 'published') {
+    candidatesByKey.set(currentDispatch.slug || currentDispatch.id, currentDispatch)
+  }
+
+  const sortedCandidates = [...candidatesByKey.values()].sort((a, b) => {
+    const dayA = a.dayNumber != null ? Number(a.dayNumber) : Number.MAX_SAFE_INTEGER
+    const dayB = b.dayNumber != null ? Number(b.dayNumber) : Number.MAX_SAFE_INTEGER
+    if (dayA !== dayB) return dayA - dayB
+    return parseTimestampMs(a.publishedAt) - parseTimestampMs(b.publishedAt)
+  })
+
+  const maxDayFromDispatches = sortedCandidates.reduce((max, d) => {
+    const num = d.dayNumber != null ? Number(d.dayNumber) : 0
+    return Number.isInteger(num) && num > max ? num : max
+  }, 0)
+  const totalDays = Math.max(baseTotalDays, maxDayFromDispatches)
+
+  const publishedByDay = new Map<number, Dispatch>()
+  const unplaced: Dispatch[] = []
+
+  for (const d of sortedCandidates) {
     const dayNum = d.dayNumber != null ? Number(d.dayNumber) : NaN
-    if (!Number.isInteger(dayNum) || dayNum < 1 || dayNum > totalDays) continue
-    if (!publishedByDay.has(dayNum)) {
+    if (Number.isInteger(dayNum) && dayNum >= 1 && dayNum <= totalDays && !publishedByDay.has(dayNum)) {
       publishedByDay.set(dayNum, d)
+    } else {
+      unplaced.push(d)
     }
   }
 
-  if (currentDispatch.status === 'published' && !publishedByDay.has(currentDay)) {
-    publishedByDay.set(currentDay, currentDispatch)
+  let nextExtraDay = totalDays + 1
+  for (const d of unplaced) {
+    let placed = false
+    for (let slot = 1; slot <= totalDays; slot++) {
+      if (!publishedByDay.has(slot)) {
+        publishedByDay.set(slot, d)
+        placed = true
+        break
+      }
+    }
+    if (!placed) {
+      publishedByDay.set(nextExtraDay++, d)
+    }
   }
 
+  const effectiveTotalDays = Math.max(totalDays, nextExtraDay - 1)
+  const currentKey = currentDispatch.slug || currentDispatch.id
+  let currentDay = NaN
   const days: TripDayEntry[] = []
-  for (let day = 1; day <= totalDays; day++) {
+
+  for (let day = 1; day <= effectiveTotalDays; day++) {
     const match = publishedByDay.get(day)
     if (match) {
+      if ((match.slug || match.id) === currentKey) {
+        currentDay = day
+      }
       days.push({
         dayNumber: day,
         status: 'published',
@@ -99,13 +132,17 @@ export function buildTripNavigation(
     }
   }
 
+  if (!Number.isInteger(currentDay)) {
+    return null
+  }
+
   const previousDay = currentDay > 1 ? days[currentDay - 2] ?? null : null
-  const nextDay = currentDay < totalDays ? days[currentDay] ?? null : null
+  const nextDay = currentDay < effectiveTotalDays ? days[currentDay] ?? null : null
 
   return {
-    trip,
+    trip: { ...trip, totalDays: effectiveTotalDays },
     currentDay,
-    totalDays,
+    totalDays: effectiveTotalDays,
     previousDay,
     nextDay,
     days
@@ -222,15 +259,36 @@ export function buildLedgerEntries<
     const totalDays = Math.max(1, Number(group.trip.totalDays) || 1, maxDayFromDispatches)
 
     const byDay = new Map<number, T>()
+    const unplaced: T[] = []
     for (const d of sortedDispatches) {
       const dayNum = d.dayNumber != null ? Number(d.dayNumber) : NaN
       if (Number.isInteger(dayNum) && dayNum >= 1 && dayNum <= totalDays && !byDay.has(dayNum)) {
         byDay.set(dayNum, d)
+      } else {
+        unplaced.push(d)
       }
     }
 
+    // Never drop a linked dispatch if dayNumber is missing or duplicated:
+    // fill the first open day slots, or append after totalDays.
+    let nextExtraDay = totalDays + 1
+    for (const d of unplaced) {
+      let placed = false
+      for (let slot = 1; slot <= totalDays; slot++) {
+        if (!byDay.has(slot)) {
+          byDay.set(slot, d)
+          placed = true
+          break
+        }
+      }
+      if (!placed) {
+        byDay.set(nextExtraDay++, d)
+      }
+    }
+
+    const effectiveTotalDays = Math.max(totalDays, nextExtraDay - 1)
     const days: LedgerTripDayNode<T>[] = []
-    for (let day = 1; day <= totalDays; day++) {
+    for (let day = 1; day <= effectiveTotalDays; day++) {
       const match = byDay.get(day)
       if (match) {
         days.push({
@@ -253,7 +311,7 @@ export function buildLedgerEntries<
       kind: 'trip_group',
       id: `trip-${tripKey}`,
       sortTime: group.sortTime,
-      trip: { ...group.trip, totalDays },
+      trip: { ...group.trip, totalDays: effectiveTotalDays },
       dispatches: sortedDispatches,
       days,
       publishedCount: byDay.size
