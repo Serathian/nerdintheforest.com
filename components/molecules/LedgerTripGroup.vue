@@ -112,7 +112,7 @@ const dateRangeLabel = computed(() => {
   top: 0;
   bottom: 0;
   width: 0;
-  border-left: 1.5px dashed var(--color-outline-variant, #c2c8c2);
+  border-left: 1.5px dashed rgba(27, 46, 36, 0.28);
 }
 
 .trip-trail-row.is-header::before {
@@ -125,15 +125,15 @@ const dateRangeLabel = computed(() => {
 
 .trail-origin-dot {
   position: absolute;
-  left: -12px;
-  top: 4px;
+  left: -13px;
+  top: 3px;
   z-index: 1;
-  width: 9px;
-  height: 9px;
+  width: 11px;
+  height: 11px;
   border-radius: var(--radius-pill, 9999px);
-  background-color: var(--color-secondary, #d9531e);
-  border: 1.5px solid var(--color-surface, #f4ecda);
-  box-shadow: 0 0 0 1.5px var(--color-secondary, #d9531e);
+  background-color: var(--color-surface, #f4ecda);
+  border: 2.5px solid var(--color-secondary, #d9531e);
+  box-shadow: 0 0 0 2px var(--color-surface, #f4ecda);
 }
 
 .trip-header-main {
@@ -189,33 +189,34 @@ const dateRangeLabel = computed(() => {
 /* Integrated Day Marker straddling the card's left edge and the trail line */
 .trail-day-badge {
   position: absolute;
-  left: -17px;
+  left: -18px;
   top: 12px;
   z-index: 3;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 18px;
-  padding: 0 4px;
-  border-radius: 4px;
+  min-width: 22px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 5px;
   font-size: 8.5px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.04em;
   line-height: 1;
-  box-shadow: 0 1px 3px rgba(27, 46, 36, 0.14);
 }
 
 .trail-day-badge.is-published {
   background-color: var(--color-primary, #1b2e24);
-  color: #ffffff;
-  border: 1px solid var(--color-surface, #f4ecda);
+  color: #faf4e8;
+  border: 1.5px solid var(--color-secondary, #d9531e);
+  box-shadow: 0 0 0 2px var(--color-surface, #f4ecda), 0 2px 6px rgba(27, 46, 36, 0.22);
 }
 
 .trail-day-badge.is-coming-soon {
-  background-color: var(--color-surface-bright, #faf4e8);
-  color: var(--color-tertiary, #526056);
-  border: 1px dashed var(--color-outline-variant, #c2c8c2);
+  background-color: var(--color-surface-container, #eedfc5);
+  color: var(--color-primary, #1b2e24);
+  border: 1.5px solid var(--color-outline, #737874);
+  box-shadow: 0 0 0 2px var(--color-surface, #f4ecda);
 }
 
 .trail-coming-soon {
