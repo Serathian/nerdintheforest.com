@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildTripNavigation } from '../../utils/tripNavigation'
+import { buildTripNavigation, buildLedgerEntries } from '../../utils/tripNavigation'
 import { transformCmsDispatch } from '../../composables/useNitfCms'
 import type { Dispatch, Trip } from '../../types/models'
 
@@ -185,5 +185,80 @@ describe('transformCmsDispatch trip & dayNumber mapping', () => {
 
     expect(transformed.dayNumber).toBe(3)
     expect(transformed.trip).toBe('7')
+  })
+})
+
+describe('buildLedgerEntries', () => {
+  it('groups multi-day trip dispatches into a single trip_group sorted by most recent dispatch and ordered by dayNumber', () => {
+    const day3 = makeDispatch({
+      id: 'd3',
+      slug: 'seitseminen-day-3',
+      title: 'Day 3: Soljanen Ridge',
+      publishedAt: '2026-02-18T10:00:00Z',
+      trip: { ...sampleTrip, totalDays: 3 },
+      dayNumber: 3,
+      distanceKm: 11.4
+    })
+    const day1 = makeDispatch({
+      id: 'd1',
+      slug: 'seitseminen-day-1',
+      title: 'Day 1: Frozen Mire',
+      publishedAt: '2026-02-12T10:00:00Z',
+      trip: { ...sampleTrip, totalDays: 3 },
+      dayNumber: 1,
+      distanceKm: 8.2
+    })
+    const standaloneNewer = makeDispatch({
+      id: 's1',
+      slug: 'solo-newer',
+      title: 'Solo Newer Outing',
+      publishedAt: '2026-02-20T10:00:00Z'
+    })
+    const standaloneOlder = makeDispatch({
+      id: 's2',
+      slug: 'solo-older',
+      title: 'Solo Older Outing',
+      publishedAt: '2026-02-14T10:00:00Z'
+    })
+    const lockedTeaser = {
+      id: 'locked-1',
+      publishedAt: '2026-02-19T10:00:00Z'
+    }
+
+    const entries = buildLedgerEntries([day3, standaloneOlder, day1, standaloneNewer], [lockedTeaser])
+
+    expect(entries.map(e => e.kind)).toEqual(['dispatch', 'locked', 'trip_group', 'dispatch'])
+    expect(entries[0].id).toBe('s1')
+    expect(entries[1].id).toBe('locked-1')
+    expect(entries[3].id).toBe('s2')
+
+    const group = entries[2]
+    expect(group.kind).toBe('trip_group')
+    if (group.kind === 'trip_group') {
+      expect(group.publishedCount).toBe(2)
+      expect(group.dispatches.map(d => d.dayNumber)).toEqual([1, 3])
+      expect(group.days).toEqual([
+        {
+          dayNumber: 1,
+          status: 'published',
+          slug: 'seitseminen-day-1',
+          title: 'Day 1: Frozen Mire',
+          distanceKm: 8.2,
+          dispatch: day1
+        },
+        {
+          dayNumber: 2,
+          status: 'coming_soon'
+        },
+        {
+          dayNumber: 3,
+          status: 'published',
+          slug: 'seitseminen-day-3',
+          title: 'Day 3: Soljanen Ridge',
+          distanceKm: 11.4,
+          dispatch: day3
+        }
+      ])
+    }
   })
 })

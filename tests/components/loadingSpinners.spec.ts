@@ -80,6 +80,7 @@ async function loadSfc(
   const formattersMod = await import('../../utils/formatters')
   const geoMod = await import('../../utils/geo')
   const gearLedgerMod = await import('../../utils/gearLedger')
+  const tripNavigationMod = await import('../../utils/tripNavigation')
   const mockGearMod = await import('../../data/mockGearData')
   const trailheadNavMod = await import('../../composables/useTrailheadNav')
 
@@ -136,6 +137,7 @@ async function loadSfc(
     if (spec.includes('formatters')) return formattersMod
     if (spec.includes('geo')) return geoMod
     if (spec.includes('gearLedger')) return gearLedgerMod
+    if (spec.includes('tripNavigation')) return tripNavigationMod
     if (spec.includes('mockGearData')) return mockGearMod
     if (spec.includes('useTrailheadNav')) return trailheadNavMod
     return {}

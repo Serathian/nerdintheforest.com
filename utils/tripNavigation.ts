@@ -110,3 +110,162 @@ export function buildTripNavigation(
     days
   }
 }
+
+export interface LedgerTripDayPublished<T = Dispatch> {
+  dayNumber: number
+  status: 'published'
+  slug: string
+  title: string
+  distanceKm?: number
+  dispatch: T
+}
+
+export interface LedgerTripDayComingSoon {
+  dayNumber: number
+  status: 'coming_soon'
+}
+
+export type LedgerTripDayNode<T = Dispatch> = LedgerTripDayPublished<T> | LedgerTripDayComingSoon
+
+export interface LedgerTripGroupEntry<T = Dispatch> {
+  kind: 'trip_group'
+  id: string
+  sortTime: number
+  trip: Trip
+  dispatches: T[]
+  days: LedgerTripDayNode<T>[]
+  publishedCount: number
+}
+
+export interface LedgerDispatchEntry<T = Dispatch> {
+  kind: 'dispatch'
+  id: string
+  sortTime: number
+  dispatch: T
+}
+
+export interface LedgerLockedEntry<L = any> {
+  kind: 'locked'
+  id: string
+  sortTime: number
+  teaser: L
+}
+
+export type LedgerFeedEntry<T = Dispatch, L = any> =
+  | LedgerTripGroupEntry<T>
+  | LedgerDispatchEntry<T>
+  | LedgerLockedEntry<L>
+
+function parseTimestampMs(raw?: string | null): number {
+  if (!raw) return 0
+  const ms = new Date(raw).getTime()
+  return Number.isNaN(ms) ? 0 : ms
+}
+
+/**
+ * Groups dispatches that share a populated Trip into a single `trip_group` ledger entry
+ * sorted by the trip's most recent dispatch timestamp, with dispatches ordered by `dayNumber` ascending.
+ * Standalone dispatches and locked Field Pass teasers remain individual entries.
+ */
+export function buildLedgerEntries<
+  T extends Pick<Dispatch, 'id' | 'slug' | 'title' | 'publishedAt' | 'trip' | 'dayNumber' | 'distanceKm'>,
+  L extends { id: string; publishedAt?: string | null }
+>(
+  dispatches: T[],
+  lockedTeasers: L[] = []
+): LedgerFeedEntry<T, L>[] {
+  const tripGroups = new Map<string, { trip: Trip; dispatches: T[]; sortTime: number }>()
+  const standaloneEntries: LedgerDispatchEntry<T>[] = []
+
+  for (const d of dispatches) {
+    const sortTime = parseTimestampMs(d.publishedAt)
+    if (isPopulatedTrip(d.trip)) {
+      const tripKey = d.trip.id || d.trip.slug
+      if (tripKey) {
+        const existing = tripGroups.get(tripKey)
+        if (existing) {
+          existing.dispatches.push(d)
+          existing.sortTime = Math.max(existing.sortTime, sortTime)
+        } else {
+          tripGroups.set(tripKey, {
+            trip: d.trip,
+            dispatches: [d],
+            sortTime
+          })
+        }
+        continue
+      }
+    }
+
+    standaloneEntries.push({
+      kind: 'dispatch',
+      id: d.id,
+      sortTime,
+      dispatch: d
+    })
+  }
+
+  const groupEntries: LedgerTripGroupEntry<T>[] = []
+  for (const [tripKey, group] of tripGroups.entries()) {
+    const sortedDispatches = [...group.dispatches].sort((a, b) => {
+      const dayA = a.dayNumber != null ? Number(a.dayNumber) : Number.MAX_SAFE_INTEGER
+      const dayB = b.dayNumber != null ? Number(b.dayNumber) : Number.MAX_SAFE_INTEGER
+      if (dayA !== dayB) return dayA - dayB
+      return parseTimestampMs(a.publishedAt) - parseTimestampMs(b.publishedAt)
+    })
+
+    const maxDayFromDispatches = sortedDispatches.reduce((max, d) => {
+      const num = d.dayNumber != null ? Number(d.dayNumber) : 0
+      return Number.isInteger(num) && num > max ? num : max
+    }, 0)
+    const totalDays = Math.max(1, Number(group.trip.totalDays) || 1, maxDayFromDispatches)
+
+    const byDay = new Map<number, T>()
+    for (const d of sortedDispatches) {
+      const dayNum = d.dayNumber != null ? Number(d.dayNumber) : NaN
+      if (Number.isInteger(dayNum) && dayNum >= 1 && dayNum <= totalDays && !byDay.has(dayNum)) {
+        byDay.set(dayNum, d)
+      }
+    }
+
+    const days: LedgerTripDayNode<T>[] = []
+    for (let day = 1; day <= totalDays; day++) {
+      const match = byDay.get(day)
+      if (match) {
+        days.push({
+          dayNumber: day,
+          status: 'published',
+          slug: match.slug,
+          title: match.title,
+          distanceKm: match.distanceKm,
+          dispatch: match
+        })
+      } else {
+        days.push({
+          dayNumber: day,
+          status: 'coming_soon'
+        })
+      }
+    }
+
+    groupEntries.push({
+      kind: 'trip_group',
+      id: `trip-${tripKey}`,
+      sortTime: group.sortTime,
+      trip: { ...group.trip, totalDays },
+      dispatches: sortedDispatches,
+      days,
+      publishedCount: byDay.size
+    })
+  }
+
+  const lockedEntries: LedgerLockedEntry<L>[] = lockedTeasers.map(t => ({
+    kind: 'locked',
+    id: t.id,
+    sortTime: parseTimestampMs(t.publishedAt),
+    teaser: t
+  }))
+
+  return [...groupEntries, ...standaloneEntries, ...lockedEntries].sort((a, b) => b.sortTime - a.sortTime)
+}
+

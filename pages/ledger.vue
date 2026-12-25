@@ -6,6 +6,8 @@ import CategoryIcon from '~/components/atoms/CategoryIcon.vue'
 import type { Dispatch } from '~/types/models'
 import { useNitfCms, type LockedDispatchTeaser } from '~/composables/useNitfCms'
 import { useFieldPass } from '~/composables/useFieldPass'
+import { buildLedgerEntries } from '~/utils/tripNavigation'
+import LedgerTripGroup from '~/components/molecules/LedgerTripGroup.vue'
 import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
 import LedgerFilterModal, { type LedgerFilterState } from '~/components/organisms/LedgerFilterModal.vue'
 
@@ -140,17 +142,7 @@ const enrichedDispatches = computed(() => {
       const dateLabel = formatDispatchDateRange(d.startDate, d.endDate, d.publishedAt)
       const readTime = calculateReadTime(d.content?.length ? d.content : d.excerpt || '')
       const loadoutTitle = typeof d.loadout === 'object' && d.loadout !== null ? d.loadout.title : undefined
-      const tripInfo =
-        typeof d.trip === 'object' &&
-        d.trip !== null &&
-        d.trip.totalDays >= 1 &&
-        d.dayNumber != null
-          ? {
-              title: d.trip.title,
-              dayNumber: d.dayNumber,
-              totalDays: d.trip.totalDays
-            }
-          : undefined
+      const tripTitle = typeof d.trip === 'object' && d.trip !== null ? d.trip.title : undefined
       const isFieldPass = resolvedLocs.some(loc => loc.accessTier === 'field_pass')
 
       return {
@@ -164,7 +156,7 @@ const enrichedDispatches = computed(() => {
         dateLabel,
         readTime,
         loadoutTitle,
-        tripInfo,
+        tripTitle,
         isFieldPass
       }
     })
@@ -212,7 +204,7 @@ const filteredDispatches = computed(() => {
         d.weather,
         d.primaryArea,
         d.loadoutTitle,
-        d.tripInfo?.title,
+        d.tripTitle,
         ...(d.content || []).map(block => (typeof block === 'string' ? block : [block.alt, block.caption].filter(Boolean).join(' '))),
         ...d.resolvedLocs.map(l => `${l.name} ${l.category} ${l.areaName}`)
       ]
@@ -226,24 +218,9 @@ const filteredDispatches = computed(() => {
 })
 
 const ledgerEntries = computed(() => {
-  const dispatchItems = filteredDispatches.value.map(d => ({
-    kind: 'dispatch' as const,
-    id: d.id,
-    sortTime: getDispatchSortTimestamp(d),
-    dispatch: d
-  }))
-
   const showLockedTeasers = !hasFieldPass.value && selectedCategory.value === 'ALL' && selectedArea.value === 'ALL' && !searchQuery.value.trim()
-  const lockedItems = showLockedTeasers
-    ? lockedDispatchTeasers.value.map(t => ({
-        kind: 'locked' as const,
-        id: t.id,
-        sortTime: getDispatchSortTimestamp(t),
-        teaser: t
-      }))
-    : []
-
-  return [...dispatchItems, ...lockedItems].sort((a, b) => b.sortTime - a.sortTime)
+  const teasers = showLockedTeasers ? lockedDispatchTeasers.value : []
+  return buildLedgerEntries(filteredDispatches.value, teasers)
 })
 
 function openDispatch(dispatch: { slug: string; id: string }) {
@@ -335,8 +312,108 @@ function unlockQuietDispatch(teaser: LockedDispatchTeaser) {
         </div>
 
         <template v-for="(entry, idx) in ledgerEntries" :key="entry.id">
+          <!-- Multi-Day Expedition Group Container -->
+          <LedgerTripGroup
+            v-if="entry.kind === 'trip_group'"
+            :trip="entry.trip"
+            :days="entry.days"
+            :published-count="entry.publishedCount"
+          >
+            <article
+              v-for="(tripDispatch, tIdx) in entry.dispatches"
+              :key="tripDispatch.id"
+              :class="['ledger-card', { 'ledger-card--video': tripDispatch.isVideo, 'field-pass-card': tripDispatch.isFieldPass }]"
+              @click="openDispatch(tripDispatch)"
+            >
+              <!-- Card Thumbnail Hero -->
+              <div class="card-hero-wrap">
+                <img
+                  :src="tripDispatch.heroImage || defaultHeroImages[(idx + tIdx) % defaultHeroImages.length]"
+                  :srcset="tripDispatch.heroImage ? tripDispatch.heroSrcset : undefined"
+                  sizes="(max-width: 640px) 100vw, 420px"
+                  :alt="tripDispatch.title"
+                  class="card-hero-img"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <div v-if="tripDispatch.primaryArea" class="hero-overlay-tag font-mono">
+                  {{ tripDispatch.primaryArea }}
+                </div>
+                <div v-if="tripDispatch.isVideo" class="hero-video-badge font-mono">
+                  <span class="material-symbols-outlined" style="font-size: 13px;">videocam</span>
+                  <span>FIELD FILM</span>
+                </div>
+                <div v-if="tripDispatch.isVideo" class="hero-play-emblem" aria-hidden="true">
+                  <span class="material-symbols-outlined" style="font-size: 24px;">play_arrow</span>
+                </div>
+                <div v-if="tripDispatch.isFieldPass" class="hero-field-pass-seal font-mono">
+                  <span class="material-symbols-outlined seal-icon" aria-hidden="true">verified</span>
+                  <span>FIELD PASS // QUIET</span>
+                </div>
+              </div>
+
+              <!-- Card Body -->
+              <div class="card-content">
+                <div class="meta-row font-mono">
+                  <span v-if="tripDispatch.isVideo" class="meta-film-tag">VIDEO DOSSIER</span>
+                  <span v-if="tripDispatch.isVideo" class="meta-sep">•</span>
+                  <span class="meta-date">{{ tripDispatch.dateLabel }}</span>
+                  <span class="meta-sep">•</span>
+                  <span class="meta-read">{{ tripDispatch.readTime }}</span>
+                  <template v-if="tripDispatch.weather">
+                    <span class="meta-sep">•</span>
+                    <span class="meta-weather">{{ tripDispatch.weather }}</span>
+                  </template>
+                </div>
+
+                <h2 class="card-headline font-serif">{{ tripDispatch.title }}</h2>
+
+                <p v-if="tripDispatch.excerpt" class="card-excerpt font-serif">
+                  {{ tripDispatch.excerpt }}
+                </p>
+
+                <!-- Visited Locations & Loadout Tags -->
+                <div class="card-tags-row">
+                  <span
+                    v-for="loc in tripDispatch.resolvedLocs.slice(0, 4)"
+                    :key="loc.id"
+                    :class="['tag-pill font-mono', { 'quiet-pill': loc.accessTier === 'field_pass' }]"
+                  >
+                    <CategoryIcon :category="loc.category" :size="12" class="tag-icon" />
+                    {{ loc.name }}
+                  </span>
+                  <span
+                    v-if="tripDispatch.resolvedLocs.length > 4"
+                    class="tag-pill font-mono"
+                  >
+                    +{{ tripDispatch.resolvedLocs.length - 4 }} MORE
+                  </span>
+                  <span
+                    v-if="tripDispatch.loadoutTitle"
+                    class="tag-pill font-mono"
+                  >
+                    <span class="material-symbols-outlined tag-icon">backpack</span>
+                    {{ tripDispatch.loadoutTitle }}
+                  </span>
+                </div>
+
+                <!-- Footer Action -->
+                <div class="card-footer">
+                  <span class="coord-tag font-mono">
+                    {{ tripDispatch.resolvedLocs.length }} {{ tripDispatch.resolvedLocs.length === 1 ? 'WAYPOINT' : 'WAYPOINTS' }}
+                  </span>
+                  <span class="read-action font-mono">
+                    {{ tripDispatch.isVideo ? 'WATCH FILM' : 'READ DISPATCH' }}
+                    <span class="material-symbols-outlined" style="font-size: 14px;">{{ tripDispatch.isVideo ? 'play_arrow' : 'arrow_forward' }}</span>
+                  </span>
+                </div>
+              </div>
+            </article>
+          </LedgerTripGroup>
+
+          <!-- Standalone Dispatch Card -->
           <article
-            v-if="entry.kind === 'dispatch'"
+            v-else-if="entry.kind === 'dispatch'"
             :class="['ledger-card', { 'ledger-card--video': entry.dispatch.isVideo, 'field-pass-card': entry.dispatch.isFieldPass }]"
             @click="openDispatch(entry.dispatch)"
           >
@@ -389,13 +466,6 @@ function unlockQuietDispatch(teaser: LockedDispatchTeaser) {
 
               <!-- Visited Locations & Loadout Tags -->
               <div class="card-tags-row">
-                <span
-                  v-if="entry.dispatch.tripInfo"
-                  class="tag-pill trip-pill font-mono"
-                >
-                  <span class="material-symbols-outlined tag-icon">hiking</span>
-                  {{ entry.dispatch.tripInfo.title }} · DAY {{ entry.dispatch.tripInfo.dayNumber }}/{{ entry.dispatch.tripInfo.totalDays }}
-                </span>
                 <span
                   v-for="loc in entry.dispatch.resolvedLocs.slice(0, 4)"
                   :key="loc.id"
@@ -823,17 +893,6 @@ function unlockQuietDispatch(teaser: LockedDispatchTeaser) {
   font-size: 9px;
   text-transform: uppercase;
   color: var(--color-primary);
-}
-
-.tag-pill.trip-pill {
-  background-color: var(--color-primary);
-  border-color: var(--color-primary);
-  color: #faf4e8;
-  font-weight: 700;
-}
-
-.tag-pill.trip-pill .tag-icon {
-  color: #e69d7e;
 }
 
 .tag-icon {

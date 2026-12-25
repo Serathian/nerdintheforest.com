@@ -182,6 +182,7 @@ describe('Ledger Page Location Badge Icons (Issue #65)', () => {
     const vueRuntime = await import('vue')
     const mapMarkersMod = await import('../../utils/mapMarkers')
     const formattersMod = await import('../../utils/formatters')
+    const tripNavigationMod = await import('../../utils/tripNavigation')
     const nitfCmsMod = await import('../../composables/useNitfCms')
     const fieldPassMod = await import('../../composables/useFieldPass')
 
@@ -217,6 +218,7 @@ describe('Ledger Page Location Badge Icons (Issue #65)', () => {
       if (spec.includes('LedgerFilterModal.vue')) return { default: LedgerFilterModal }
       if (spec.includes('LoadingSpinner.vue')) return { default: LoadingSpinner }
       if (spec.includes('formatters')) return formattersMod
+      if (spec.includes('tripNavigation')) return tripNavigationMod
       if (spec.includes('useNitfCms')) return nitfCmsMod
       if (spec.includes('useFieldPass')) return fieldPassMod
       return {}
