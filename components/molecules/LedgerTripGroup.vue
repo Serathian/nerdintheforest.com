@@ -97,7 +97,7 @@ const dateRangeLabel = computed(() => {
   position: relative;
   display: flex;
   flex-direction: column;
-  padding-left: 14px;
+  padding-left: 20px;
 }
 
 .trip-trail-row {
@@ -108,7 +108,7 @@ const dateRangeLabel = computed(() => {
 .trip-trail-row::before {
   content: '';
   position: absolute;
-  left: -8px;
+  left: -10px;
   top: 0;
   bottom: 0;
   width: 0;
@@ -125,7 +125,7 @@ const dateRangeLabel = computed(() => {
 
 .trail-origin-dot {
   position: absolute;
-  left: -13px;
+  left: -15.5px;
   top: 3px;
   z-index: 1;
   width: 11px;
@@ -186,24 +186,29 @@ const dateRangeLabel = computed(() => {
   position: relative;
 }
 
-/* Integrated Day Marker centered vertically on the card's left edge */
+/* Integrated Day Marker: text centered on trail line (-10px), right edge extending under the card */
 .trail-day-badge {
   position: absolute;
-  left: -18px;
+  left: -20px;
   top: 50%;
   transform: translateY(-50%);
-  z-index: 3;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 22px;
-  height: 19px;
-  padding: 0 5px;
-  border-radius: 5px;
+  width: 28px;
+  height: 20px;
+  padding: 0 8px 0 0;
+  border-radius: 5px 0 0 5px;
   font-size: 8.5px;
   font-weight: 800;
   letter-spacing: 0.04em;
   line-height: 1;
+}
+
+.trail-day-card-wrap > :not(.trail-day-badge) {
+  position: relative;
+  z-index: 2;
 }
 
 .trail-day-badge.is-published {
