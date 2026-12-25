@@ -12,6 +12,7 @@ const ALLOWED_COLLECTIONS = new Set([
   'nitf_areas',
   'nitf_locations',
   'nitf_dispatches',
+  'nitf_trips',
   'nitf_gear_items',
   'nitf_gear_types',
   'nitf_gear_sets',
@@ -23,6 +24,7 @@ const ALLOWED_COLLECTIONS = new Set([
 const NO_STORE_COLLECTIONS = new Set([
   'nitf_locations',
   'nitf_dispatches',
+  'nitf_trips',
   'nitf_areas',
   'nitf_media'
 ])

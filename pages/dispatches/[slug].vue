@@ -6,6 +6,8 @@ import { haversineKm, formatDistance, polylineDistanceKm, splitRouteWithRemainde
 import type { Dispatch, Location, Loadout } from '~/types/models'
 import { useFieldPass } from '~/composables/useFieldPass'
 import { useNitfCms, captureSsrCookieHeader } from '~/composables/useNitfCms'
+import { buildTripNavigation } from '~/utils/tripNavigation'
+import DispatchTripNav from '~/components/DispatchTripNav.vue'
 import FieldPassGateCard from '~/components/molecules/FieldPassGateCard.vue'
 import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
 
@@ -243,6 +245,11 @@ const dispatchSuffixLeg = computed<DispatchLegItem | null>(() => {
 const readTime = computed(() => {
   if (!currentDispatch.value) return '3 MIN READ'
   return calculateReadTime(currentDispatch.value.content)
+})
+
+const tripNavigation = computed(() => {
+  if (!currentDispatch.value) return null
+  return buildTripNavigation(currentDispatch.value, dispatches.value)
 })
 
 const publishedDateFormatted = computed(() => {
@@ -583,8 +590,16 @@ useHead({
             {{ currentDispatch.title }}
           </h1>
 
-          <!-- Dispatch Entry Field Telemetry (Expedition Date Span & Weather) -->
-          <div v-if="expeditionDateSpanFormatted || currentDispatch.weather" class="dispatch-entry-badges font-mono">
+          <!-- Dispatch Entry Field Telemetry (Trip Day, Expedition Date Span & Weather) -->
+          <div v-if="tripNavigation || expeditionDateSpanFormatted || currentDispatch.weather" class="dispatch-entry-badges font-mono">
+            <span
+              v-if="tripNavigation"
+              class="entry-badge trip-day-badge"
+              :title="`${tripNavigation.trip.title} — Day ${tripNavigation.currentDay} of ${tripNavigation.totalDays}`"
+            >
+              <span class="material-symbols-outlined badge-icon">hiking</span>
+              <span>{{ tripNavigation.trip.title.toUpperCase() }} · DAY {{ tripNavigation.currentDay }} OF {{ tripNavigation.totalDays }}</span>
+            </span>
             <span v-if="expeditionDateSpanFormatted" class="entry-badge expedition-dates" title="Expedition Date Span">
               <span class="material-symbols-outlined badge-icon">date_range</span>
               <span>EXPEDITION: {{ expeditionDateSpanFormatted }}</span>
@@ -943,6 +958,12 @@ useHead({
             </figure>
           </div>
         </section>
+
+        <!-- Multi-Day Expedition Navigation -->
+        <DispatchTripNav
+          v-if="tripNavigation"
+          :navigation="tripNavigation"
+        />
 
         <!-- Bottom Action Direct Banner -->
         <div class="bottom-action-banner font-mono">
@@ -1317,6 +1338,16 @@ useHead({
   background-color: var(--color-surface-container, #f3ede1);
   border: 1px solid var(--color-outline-variant, #c2c8c2);
   color: var(--color-primary, #1b2e24);
+}
+
+.entry-badge.trip-day-badge {
+  background-color: var(--color-primary, #1b2e24);
+  border: 1px solid var(--color-primary, #1b2e24);
+  color: #faf4e8;
+}
+
+.entry-badge.trip-day-badge .badge-icon {
+  color: #e69d7e;
 }
 
 .entry-badge.expedition-dates .badge-icon {
