@@ -1,4 +1,5 @@
 import type { Dispatch, Relation, Trip } from '../types/models'
+import { getDispatchSortTimestamp } from './formatters'
 
 export interface TripDayPublished {
   dayNumber: number
@@ -168,8 +169,8 @@ function parseTimestampMs(raw?: string | null): number {
  * Standalone dispatches and locked Field Pass teasers remain individual entries.
  */
 export function buildLedgerEntries<
-  T extends Pick<Dispatch, 'id' | 'slug' | 'title' | 'publishedAt' | 'trip' | 'dayNumber' | 'distanceKm'>,
-  L extends { id: string; publishedAt?: string | null }
+  T extends Pick<Dispatch, 'id' | 'slug' | 'title' | 'publishedAt' | 'startDate' | 'endDate' | 'trip' | 'dayNumber' | 'distanceKm'>,
+  L extends { id: string; publishedAt?: string | null; startDate?: string | null; endDate?: string | null }
 >(
   dispatches: T[],
   lockedTeasers: L[] = []
@@ -178,7 +179,7 @@ export function buildLedgerEntries<
   const standaloneEntries: LedgerDispatchEntry<T>[] = []
 
   for (const d of dispatches) {
-    const sortTime = parseTimestampMs(d.publishedAt)
+    const sortTime = getDispatchSortTimestamp(d)
     if (isPopulatedTrip(d.trip)) {
       const tripKey = d.trip.id || d.trip.slug
       if (tripKey) {
@@ -262,7 +263,7 @@ export function buildLedgerEntries<
   const lockedEntries: LedgerLockedEntry<L>[] = lockedTeasers.map(t => ({
     kind: 'locked',
     id: t.id,
-    sortTime: parseTimestampMs(t.publishedAt),
+    sortTime: getDispatchSortTimestamp(t as any),
     teaser: t
   }))
 
