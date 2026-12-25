@@ -222,15 +222,36 @@ export function buildLedgerEntries<
     const totalDays = Math.max(1, Number(group.trip.totalDays) || 1, maxDayFromDispatches)
 
     const byDay = new Map<number, T>()
+    const unplaced: T[] = []
     for (const d of sortedDispatches) {
       const dayNum = d.dayNumber != null ? Number(d.dayNumber) : NaN
       if (Number.isInteger(dayNum) && dayNum >= 1 && dayNum <= totalDays && !byDay.has(dayNum)) {
         byDay.set(dayNum, d)
+      } else {
+        unplaced.push(d)
       }
     }
 
+    // Never drop a linked dispatch if dayNumber is missing or duplicated:
+    // fill the first open day slots, or append after totalDays.
+    let nextExtraDay = totalDays + 1
+    for (const d of unplaced) {
+      let placed = false
+      for (let slot = 1; slot <= totalDays; slot++) {
+        if (!byDay.has(slot)) {
+          byDay.set(slot, d)
+          placed = true
+          break
+        }
+      }
+      if (!placed) {
+        byDay.set(nextExtraDay++, d)
+      }
+    }
+
+    const effectiveTotalDays = Math.max(totalDays, nextExtraDay - 1)
     const days: LedgerTripDayNode<T>[] = []
-    for (let day = 1; day <= totalDays; day++) {
+    for (let day = 1; day <= effectiveTotalDays; day++) {
       const match = byDay.get(day)
       if (match) {
         days.push({
@@ -253,7 +274,7 @@ export function buildLedgerEntries<
       kind: 'trip_group',
       id: `trip-${tripKey}`,
       sortTime: group.sortTime,
-      trip: { ...group.trip, totalDays },
+      trip: { ...group.trip, totalDays: effectiveTotalDays },
       dispatches: sortedDispatches,
       days,
       publishedCount: byDay.size

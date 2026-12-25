@@ -7,7 +7,7 @@ import { formatDispatchDateRange } from '~/utils/formatters'
 const props = defineProps<{
   trip: Trip
   days: LedgerTripDayNode<any>[]
-  publishedCount: number
+  publishedCount?: number
 }>()
 
 const dateRangeLabel = computed(() => {
@@ -35,10 +35,6 @@ const dateRangeLabel = computed(() => {
           {{ trip.summary }}
         </p>
       </div>
-
-      <span class="trip-count-meta font-mono">
-        {{ publishedCount }} / {{ trip.totalDays }} DAYS
-      </span>
     </header>
 
     <!-- Vertical Waypoint Trail + Day Dispatch Cards -->
@@ -65,7 +61,7 @@ const dateRangeLabel = computed(() => {
                 day.status === 'published' ? 'is-published' : 'is-coming-soon'
               ]"
             />
-            <span class="trail-day-label font-mono">DAY {{ day.dayNumber }}</span>
+            <span class="trail-day-label font-mono">D{{ day.dayNumber }}</span>
           </div>
         </div>
 
@@ -100,15 +96,16 @@ const dateRangeLabel = computed(() => {
   background-color: var(--color-surface-container-low, #f7f0e2);
   border: 1px solid var(--color-card-border, rgba(27, 46, 36, 0.16));
   border-radius: var(--radius-lg, 8px);
-  padding: 18px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 10px;
 }
 
 @media (min-width: 640px) {
   .ledger-trip-group {
-    padding: 22px;
+    padding: 12px 14px;
+    gap: 12px;
   }
 }
 
@@ -116,16 +113,15 @@ const dateRangeLabel = computed(() => {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding-bottom: 14px;
+  gap: 8px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--color-card-border, rgba(27, 46, 36, 0.16));
 }
 
 .trip-header-main {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
   flex: 1;
 }
@@ -135,7 +131,7 @@ const dateRangeLabel = computed(() => {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.08em;
 }
@@ -150,7 +146,7 @@ const dateRangeLabel = computed(() => {
 }
 
 .trip-group-title {
-  font-size: 22px;
+  font-size: 18px;
   line-height: 1.22;
   font-weight: 500;
   color: var(--color-on-surface, #1d1c14);
@@ -158,19 +154,10 @@ const dateRangeLabel = computed(() => {
 }
 
 .trip-group-summary {
-  font-size: 13.5px;
-  line-height: 1.5;
+  font-size: 12.5px;
+  line-height: 1.45;
   color: var(--color-on-surface-variant, #424844);
   margin: 2px 0 0;
-}
-
-.trip-count-meta {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  color: var(--color-tertiary, #526056);
-  white-space: nowrap;
-  padding-top: 2px;
 }
 
 /* Vertical Cartographic Trail Layout */
@@ -181,20 +168,20 @@ const dateRangeLabel = computed(() => {
 
 .trip-trail-row {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 8px;
   align-items: stretch;
 }
 
 @media (min-width: 640px) {
   .trip-trail-row {
-    grid-template-columns: 68px minmax(0, 1fr);
-    gap: 14px;
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 10px;
   }
 }
 
 .trip-trail-row:not(.is-last) .trail-day-content {
-  padding-bottom: 16px;
+  padding-bottom: 10px;
 }
 
 .trail-rail {
@@ -217,11 +204,11 @@ const dateRangeLabel = computed(() => {
 }
 
 .trip-trail-row.is-first .trail-rail::before {
-  top: 18px;
+  top: 16px;
 }
 
 .trip-trail-row.is-last .trail-rail::before {
-  bottom: calc(100% - 18px);
+  bottom: calc(100% - 16px);
 }
 
 .trip-trail-row.is-first.is-last .trail-rail::before {
@@ -234,22 +221,22 @@ const dateRangeLabel = computed(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
-  margin-top: 12px;
-  padding: 4px 4px;
+  gap: 3px;
+  margin-top: 10px;
+  padding: 3px 2px;
   background-color: var(--color-surface-container-low, #f7f0e2);
 }
 
 .trail-waypoint-dot {
-  width: 11px;
-  height: 11px;
+  width: 8px;
+  height: 8px;
   border-radius: var(--radius-pill, 9999px);
   flex-shrink: 0;
 }
 
 .trail-waypoint-dot.is-published {
   background-color: var(--color-primary, #1b2e24);
-  border: 2px solid var(--color-surface-container-low, #f7f0e2);
+  border: 1.5px solid var(--color-surface-container-low, #f7f0e2);
   box-shadow: 0 0 0 1.5px var(--color-primary, #1b2e24);
 }
 
@@ -259,9 +246,9 @@ const dateRangeLabel = computed(() => {
 }
 
 .trail-day-label {
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: var(--color-primary, #1b2e24);
   white-space: nowrap;
 }

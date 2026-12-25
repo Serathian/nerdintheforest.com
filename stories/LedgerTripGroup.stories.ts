@@ -26,6 +26,7 @@ interface StoryDispatchMeta {
   weather: string
   excerpt: string
   primaryArea: string
+  heroImage: string
   waypoints: string[]
 }
 
@@ -49,6 +50,7 @@ const sampleDays: LedgerTripDayNode<StoryDispatchMeta>[] = [
       weather: '-9°C • CLEAR',
       excerpt: 'Breaking trail from Kovero across wind-scoured snow toward the timber lean-to.',
       primaryArea: 'Seitseminen',
+      heroImage: 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80',
       waypoints: ['Kovero Trailhead', 'Liesjärvi Laavu']
     }
   },
@@ -71,6 +73,7 @@ const sampleDays: LedgerTripDayNode<StoryDispatchMeta>[] = [
       weather: '-12°C • SNOW',
       excerpt: 'Long climb along the esker spine before pitching camp under heavy spruce boughs.',
       primaryArea: 'Seitseminen',
+      heroImage: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1200&q=80',
       waypoints: ['Soljanen Ridge', 'Multiharju Camp']
     }
   },
@@ -92,12 +95,19 @@ const meta: Meta<typeof LedgerTripGroup> = {
         <LedgerTripGroup v-bind="args">
           <template #day="{ day }">
             <article
-              style="background: var(--color-card-bg); border: 1px solid var(--color-card-border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--color-card-shadow); padding: 16px;"
+              style="background: var(--color-card-bg); border: 1px solid var(--color-card-border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--color-card-shadow);"
             >
-              <div class="font-mono" style="font-size: 10px; color: var(--color-tertiary); margin-bottom: 6px;">
-                {{ day.dispatch.dateLabel }} • {{ day.dispatch.readTime }} • {{ day.dispatch.weather }}
+              <div style="position: relative; width: 100%; height: 140px; overflow: hidden; background: var(--color-surface-container);">
+                <img :src="day.dispatch.heroImage" :alt="day.dispatch.title" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
+                <div class="font-mono" style="position: absolute; bottom: 8px; left: 8px; background: rgba(27, 46, 36, 0.88); color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;">
+                  {{ day.dispatch.primaryArea }}
+                </div>
               </div>
-              <h3 class="font-serif" style="font-size: 19px; font-weight: 500; color: var(--color-primary); margin: 0 0 6px;">
+              <div style="padding: 14px;">
+                <div class="font-mono" style="font-size: 10px; color: var(--color-tertiary); margin-bottom: 6px;">
+                  {{ day.dispatch.dateLabel }} • {{ day.dispatch.readTime }} • {{ day.dispatch.weather }}
+                </div>
+                <h3 class="font-serif" style="font-size: 18px; font-weight: 500; color: var(--color-primary); margin: 0 0 6px;">
                 {{ day.dispatch.title }}
               </h3>
               <p class="font-serif" style="font-size: 13px; line-height: 1.5; color: var(--color-on-surface-variant); margin: 0 0 12px;">
@@ -113,13 +123,14 @@ const meta: Meta<typeof LedgerTripGroup> = {
                   {{ wp }}
                 </span>
               </div>
-              <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(115, 120, 116, 0.15); padding-top: 10px;">
-                <span class="font-mono" style="font-size: 9px; color: rgba(115, 120, 116, 0.75);">
-                  {{ day.dispatch.waypoints.length }} WAYPOINTS
-                </span>
-                <span class="font-mono" style="font-size: 10px; font-weight: 700; color: var(--color-secondary);">
-                  READ DISPATCH →
-                </span>
+                <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(115, 120, 116, 0.15); padding-top: 10px;">
+                  <span class="font-mono" style="font-size: 9px; color: rgba(115, 120, 116, 0.75);">
+                    {{ day.dispatch.waypoints.length }} WAYPOINTS
+                  </span>
+                  <span class="font-mono" style="font-size: 10px; font-weight: 700; color: var(--color-secondary);">
+                    READ DISPATCH →
+                  </span>
+                </div>
               </div>
             </article>
           </template>
