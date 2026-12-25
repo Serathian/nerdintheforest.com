@@ -167,7 +167,7 @@ describe('DispatchTripNav.vue & Ledger Trip Badge', () => {
     expect(html4).not.toContain('NEXT DAY')
   })
 
-  it('renders LedgerTripGroup waypoint track with published and Coming soon nodes, and keeps ledger cards free of trip pills', async () => {
+  it('renders LedgerTripGroup vertical left-side waypoint trail with published #day slots and Coming soon entry, and keeps ledger cards free of trip pills', async () => {
     const GroupComp = await compileSfc('components/molecules/LedgerTripGroup.vue')
     const day1 = { ...makeDay(1, 'day-1-mire', 'Across the Frozen Mire'), distanceKm: 8.4 }
     const day2 = { ...makeDay(2, 'day-2-ridge', 'Ridge Shelter Camp'), distanceKm: 12.1 }
@@ -188,27 +188,29 @@ describe('DispatchTripNav.vue & Ledger Trip Badge', () => {
             publishedCount: 2
           },
           {
-            default: () => h('article', { class: 'ledger-card' }, 'Nested Dispatch Card')
+            day: ({ day }: { day: any }) =>
+              h('article', { class: 'ledger-card' }, `Card: ${day.title}`)
           }
         )
       })
       app.component('NuxtLink', NuxtLinkStub)
 
       const html = await renderToString(app)
-      expect(html).toContain('MULTI-DAY EXPEDITION')
+      expect(html).toContain('EXPEDITION')
       expect(html).toContain('Seitseminen Traverse')
       expect(html).toContain('2 / 3 DAYS')
       expect(html).toContain('DAY 1')
-      expect(html).toContain('8.4 KM')
-      expect(html).toContain('/dispatches/day-1-mire')
+      expect(html).toContain('DAY 2')
       expect(html).toContain('DAY 3')
-      expect(html).toContain('Coming soon')
-      expect(html).toContain('Nested Dispatch Card')
+      expect(html).toContain('Card: Across the Frozen Mire')
+      expect(html).toContain('Card: Ridge Shelter Camp')
+      expect(html).toContain('DAY 3 · FIELD DISPATCH COMING SOON')
     }
 
     const ledgerSrc = readFileSync(resolve(ROOT_DIR, 'pages/ledger.vue'), 'utf8')
     expect(ledgerSrc).toContain('LedgerTripGroup')
     expect(ledgerSrc).toContain('buildLedgerEntries')
+    expect(ledgerSrc).toContain('#day="{ day')
     expect(ledgerSrc).not.toContain('trip-pill')
 
     const dispatchSrc = readFileSync(resolve(ROOT_DIR, 'pages/dispatches/[slug].vue'), 'utf8')

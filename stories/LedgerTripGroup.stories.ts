@@ -13,7 +13,23 @@ const sampleTrip: Trip = {
   endDate: '2026-02-12'
 }
 
-const sampleDays: LedgerTripDayNode[] = [
+interface StoryDispatchMeta {
+  id: string
+  slug: string
+  title: string
+  publishedAt: string
+  status: 'published'
+  locations: []
+  content: []
+  dateLabel: string
+  readTime: string
+  weather: string
+  excerpt: string
+  primaryArea: string
+  waypoints: string[]
+}
+
+const sampleDays: LedgerTripDayNode<StoryDispatchMeta>[] = [
   {
     dayNumber: 1,
     status: 'published',
@@ -27,7 +43,13 @@ const sampleDays: LedgerTripDayNode[] = [
       publishedAt: '2026-02-15T10:00:00Z',
       status: 'published',
       locations: [],
-      content: []
+      content: [],
+      dateLabel: 'FEB 10, 2026',
+      readTime: '5 MIN READ',
+      weather: '-9°C • CLEAR',
+      excerpt: 'Breaking trail from Kovero across wind-scoured snow toward the timber lean-to.',
+      primaryArea: 'Seitseminen',
+      waypoints: ['Kovero Trailhead', 'Liesjärvi Laavu']
     }
   },
   {
@@ -43,7 +65,13 @@ const sampleDays: LedgerTripDayNode[] = [
       publishedAt: '2026-02-16T10:00:00Z',
       status: 'published',
       locations: [],
-      content: []
+      content: [],
+      dateLabel: 'FEB 11, 2026',
+      readTime: '7 MIN READ',
+      weather: '-12°C • SNOW',
+      excerpt: 'Long climb along the esker spine before pitching camp under heavy spruce boughs.',
+      primaryArea: 'Seitseminen',
+      waypoints: ['Soljanen Ridge', 'Multiharju Camp']
     }
   },
   {
@@ -62,32 +90,39 @@ const meta: Meta<typeof LedgerTripGroup> = {
     template: `
       <div class="p-4" style="max-width: 720px;">
         <LedgerTripGroup v-bind="args">
-          <article
-            style="background: #faf4e8; border: 1px solid rgba(27,46,36,0.16); border-radius: 8px; padding: 16px;"
-          >
-            <div class="font-mono" style="font-size: 10px; color: #526056; margin-bottom: 6px;">
-              FEB 10, 2026 • 5 MIN READ • -9°C • CLEAR
-            </div>
-            <h3 class="font-serif" style="font-size: 19px; color: #1b2e24; margin: 0 0 6px;">
-              Into the Old-Growth Mire
-            </h3>
-            <p class="font-serif" style="font-size: 13px; color: #424844; margin: 0;">
-              Breaking trail from Kovero across wind-scoured snow toward the timber lean-to.
-            </p>
-          </article>
-          <article
-            style="background: #faf4e8; border: 1px solid rgba(27,46,36,0.16); border-radius: 8px; padding: 16px;"
-          >
-            <div class="font-mono" style="font-size: 10px; color: #526056; margin-bottom: 6px;">
-              FEB 11, 2026 • 7 MIN READ • -12°C • SNOW
-            </div>
-            <h3 class="font-serif" style="font-size: 19px; color: #1b2e24; margin: 0 0 6px;">
-              Ridge Camp Above Soljanen
-            </h3>
-            <p class="font-serif" style="font-size: 13px; color: #424844; margin: 0;">
-              Long climb along the esker spine before pitching camp under heavy spruce boughs.
-            </p>
-          </article>
+          <template #day="{ day }">
+            <article
+              style="background: var(--color-card-bg); border: 1px solid var(--color-card-border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--color-card-shadow); padding: 16px;"
+            >
+              <div class="font-mono" style="font-size: 10px; color: var(--color-tertiary); margin-bottom: 6px;">
+                {{ day.dispatch.dateLabel }} • {{ day.dispatch.readTime }} • {{ day.dispatch.weather }}
+              </div>
+              <h3 class="font-serif" style="font-size: 19px; font-weight: 500; color: var(--color-primary); margin: 0 0 6px;">
+                {{ day.dispatch.title }}
+              </h3>
+              <p class="font-serif" style="font-size: 13px; line-height: 1.5; color: var(--color-on-surface-variant); margin: 0 0 12px;">
+                {{ day.dispatch.excerpt }}
+              </p>
+              <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;">
+                <span
+                  v-for="wp in day.dispatch.waypoints"
+                  :key="wp"
+                  class="font-mono"
+                  style="padding: 3px 8px; background: rgba(231, 226, 214, 0.7); border: 1px solid rgba(194, 200, 194, 0.4); border-radius: 4px; font-size: 9px; text-transform: uppercase; color: var(--color-primary);"
+                >
+                  {{ wp }}
+                </span>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(115, 120, 116, 0.15); padding-top: 10px;">
+                <span class="font-mono" style="font-size: 9px; color: rgba(115, 120, 116, 0.75);">
+                  {{ day.dispatch.waypoints.length }} WAYPOINTS
+                </span>
+                <span class="font-mono" style="font-size: 10px; font-weight: 700; color: var(--color-secondary);">
+                  READ DISPATCH →
+                </span>
+              </div>
+            </article>
+          </template>
         </LedgerTripGroup>
       </div>
     `
