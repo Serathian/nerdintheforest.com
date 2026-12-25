@@ -206,9 +206,10 @@ const dateRangeLabel = computed(() => {
 }
 
 .trail-day-badge.is-published {
-  background-color: var(--color-primary, #1b2e24);
+  top: 44px;
+  background-color: var(--color-secondary, #d9531e);
   color: #faf4e8;
-  border: 1.5px solid var(--color-secondary, #d9531e);
+  border: 1.5px solid var(--color-surface, #f4ecda);
   box-shadow: 0 0 0 2px var(--color-surface, #f4ecda), 0 2px 6px rgba(27, 46, 36, 0.22);
 }
 
