@@ -36,14 +36,6 @@ describe('buildTripNavigation', () => {
       dayNumber: 1
     })
     expect(buildTripNavigation(stringTrip, [stringTrip])).toBeNull()
-
-    const missingDay = makeDispatch({
-      id: 'd2',
-      slug: 'day-x',
-      title: 'Day X',
-      trip: sampleTrip
-    })
-    expect(buildTripNavigation(missingDay, [missingDay])).toBeNull()
   })
 
   it('builds published and coming_soon slots for a middle day', () => {
@@ -134,6 +126,25 @@ describe('buildTripNavigation', () => {
       status: 'coming_soon'
     })
     expect(nav!.nextDay).toBeNull()
+  })
+
+  it('assigns currentDay automatically when a dispatch is linked to a trip without dayNumber', () => {
+    const unnumbered = makeDispatch({
+      id: 'd1',
+      slug: 'birgitan-stage-1',
+      title: 'Stage 1',
+      trip: { ...sampleTrip, totalDays: 3 }
+    })
+
+    const nav = buildTripNavigation(unnumbered, [unnumbered])
+    expect(nav).not.toBeNull()
+    expect(nav!.currentDay).toBe(1)
+    expect(nav!.totalDays).toBe(3)
+    expect(nav!.previousDay).toBeNull()
+    expect(nav!.nextDay).toEqual({
+      dayNumber: 2,
+      status: 'coming_soon'
+    })
   })
 })
 
