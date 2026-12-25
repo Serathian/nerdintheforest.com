@@ -351,3 +351,15 @@ export interface FieldPassGateStatus {
   exists: boolean
   locked: boolean
 }
+
+export interface NitfLegalSettings {
+  operatorName: string
+  contactEmail: string
+  locationCountry: string
+  postalAddress?: string | null
+  businessId?: string | null
+  lastUpdated?: string | null
+  termsMarkdown: string
+  privacyMarkdown: string
+  refundMarkdown: string
+}

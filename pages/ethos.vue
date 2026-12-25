@@ -215,6 +215,13 @@ const telemetry = computed(() =>
       <!-- Footer -->
       <footer class="ethos-footer font-mono">
         <span>NERD IN THE FOREST // NORDIC FIELD ATLAS</span>
+        <nav class="ethos-legal-links" aria-label="Legal policies">
+          <NuxtLink to="/terms">Terms</NuxtLink>
+          <span aria-hidden="true">·</span>
+          <NuxtLink to="/privacy">Privacy (GDPR)</NuxtLink>
+          <span aria-hidden="true">·</span>
+          <NuxtLink to="/refund-policy">Refunds</NuxtLink>
+        </nav>
       </footer>
     </div>
   </div>
@@ -592,6 +599,7 @@ const telemetry = computed(() =>
 
 .ethos-footer {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -599,5 +607,23 @@ const telemetry = computed(() =>
   letter-spacing: 0.08em;
   color: var(--color-outline);
   padding: 12px 0;
+}
+
+.ethos-legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ethos-legal-links a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ethos-legal-links a:hover {
+  color: var(--color-primary);
 }
 </style>

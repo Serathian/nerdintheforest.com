@@ -44,8 +44,10 @@ import type {
   LoadoutSeason,
   LoadoutItemStatus,
   ContentBlock,
-  ContentImageBlock
+  ContentImageBlock,
+  NitfLegalSettings
 } from '../types/models'
+import { DEFAULT_LEGAL_SETTINGS, mapCmsLegalSettings } from '../utils/legalDefaults'
 import { getLocationVisits, getAmenityMeta, calculateReadTime, getLocationMediaArchive, extractYouTubeId } from '../utils/formatters'
 import { normalizeTrailGeometry } from '../utils/dispatchInspection'
 
@@ -1041,6 +1043,7 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
   const loadoutKits = sharedRef<LoadoutKit[]>('nitf-loadout-kits', () => [])
   const gearCategories = sharedRef<LoadoutCategory[]>('nitf-gear-categories', () => [])
   const lockerGearSets = sharedRef<LoadoutCategoryItem[]>('nitf-locker-gear-sets', () => [])
+  const legalSettings = sharedRef<NitfLegalSettings>('nitf-legal-settings', () => ({ ...DEFAULT_LEGAL_SETTINGS }))
   let rawLoadoutDocs: any[] = []
   const pendingRequests = ref(0)
   const isLoading = computed(() => pendingRequests.value > 0)
@@ -1447,6 +1450,22 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
     }
   }
 
+  async function fetchLegalSettings(): Promise<NitfLegalSettings> {
+    beginRequest()
+    try {
+      const base = getResolvedApiBase()
+      const data = await fetchFromCms<Record<string, unknown>>('/globals/nitf_legal_settings', base, getCapturedCookieArg())
+      if (data) {
+        legalSettings.value = mapCmsLegalSettings(data)
+      }
+    } catch {
+      // Keep built-in fallback copy when CMS is offline or global is unconfigured
+    } finally {
+      endRequest()
+    }
+    return legalSettings.value
+  }
+
   return {
     fieldNotes,
     mapWaypoints,
@@ -1464,6 +1483,7 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
     loadoutKits,
     gearCategories,
     lockerGearSets,
+    legalSettings,
     totalLockedCount,
     isLoading,
     error,
@@ -1479,6 +1499,7 @@ export function useNitfCms(options?: { cookieHeader?: string; apiBase?: string }
     fetchGearSets,
     fetchGearReviews,
     fetchLoadouts,
-    fetchGear
+    fetchGear,
+    fetchLegalSettings
   }
 }

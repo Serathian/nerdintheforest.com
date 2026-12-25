@@ -90,6 +90,14 @@ function handleUnlock() {
         <span>RETURN TO ATLAS MAP</span>
       </NuxtLink>
     </div>
+
+    <nav class="gate-legal-links font-mono" aria-label="Legal policies">
+      <NuxtLink to="/terms">Terms</NuxtLink>
+      <span aria-hidden="true">·</span>
+      <NuxtLink to="/privacy">Privacy (GDPR)</NuxtLink>
+      <span aria-hidden="true">·</span>
+      <NuxtLink to="/refund-policy">Refunds</NuxtLink>
+    </nav>
   </section>
 </template>
 
@@ -244,5 +252,29 @@ function handleUnlock() {
 
 .gate-back-link:hover {
   color: var(--color-secondary, #d9531e);
+}
+
+.gate-legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 10px;
+  width: 100%;
+  border-top: 1px solid rgba(27, 46, 36, 0.12);
+  font-size: 10px;
+  color: var(--color-lichen-slate, #526056);
+}
+
+.gate-legal-links a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.gate-legal-links a:hover {
+  color: var(--color-primary, #1b2e24);
 }
 </style>
