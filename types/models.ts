@@ -148,6 +148,16 @@ export interface DispatchGalleryItem {
   caption?: string
 }
 
+export interface Trip {
+  id: string
+  slug: string
+  title: string
+  summary?: string
+  totalDays: number
+  startDate?: string
+  endDate?: string
+}
+
 export interface Dispatch {
   id: string
   slug: string
@@ -156,6 +166,8 @@ export interface Dispatch {
   startDate?: string       // ISO Date of expedition start
   endDate?: string         // ISO Date of expedition end (optional / multi-day)
   status: 'draft' | 'published'
+  trip?: Relation<Trip>
+  dayNumber?: number
   locations: Relation<Location>[]
   loadout?: Relation<Loadout>
   gallery?: DispatchGalleryItem[]

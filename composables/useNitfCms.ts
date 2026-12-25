@@ -28,6 +28,7 @@ import type {
   Location,
   LocationAccessTier,
   Dispatch,
+  Trip,
   Area,
   LocationAmenity,
   LocationCategory,
@@ -482,6 +483,25 @@ export function transformCmsDispatch(doc: any): Dispatch {
 
   const hasGpxFile = Boolean(doc.has_gpx_file ?? doc.hasGpxFile ?? rawGpx)
 
+  let resolvedTrip: Dispatch['trip'] = undefined
+  if (typeof doc.trip === 'object' && doc.trip !== null) {
+    const rawTotalDays = doc.trip.total_days ?? doc.trip.totalDays
+    resolvedTrip = {
+      id: String(doc.trip.id ?? doc.trip.slug ?? ''),
+      slug: String(doc.trip.slug ?? doc.trip.id ?? ''),
+      title: String(doc.trip.title || 'Expedition'),
+      summary: doc.trip.summary ? String(doc.trip.summary) : undefined,
+      totalDays: rawTotalDays != null ? Number(rawTotalDays) : 1,
+      startDate: doc.trip.start_date || doc.trip.startDate || undefined,
+      endDate: doc.trip.end_date || doc.trip.endDate || undefined
+    }
+  } else if (doc.trip != null) {
+    resolvedTrip = String(doc.trip)
+  }
+
+  const rawDayNumber = doc.day_number ?? doc.dayNumber
+  const resolvedDayNumber = rawDayNumber != null ? Number(rawDayNumber) : undefined
+
   return {
     id: slugStr,
     slug: slugStr,
@@ -490,6 +510,8 @@ export function transformCmsDispatch(doc: any): Dispatch {
     startDate: doc.start_date || doc.startDate || doc.published_at || doc.createdAt,
     endDate: doc.end_date || doc.endDate,
     status: doc.status || 'published',
+    trip: resolvedTrip,
+    dayNumber: resolvedDayNumber,
     locations: locationsList,
     loadout: resolvedLoadout,
     gallery: galleryList,

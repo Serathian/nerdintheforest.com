@@ -140,6 +140,17 @@ const enrichedDispatches = computed(() => {
       const dateLabel = formatDispatchDateRange(d.startDate, d.endDate, d.publishedAt)
       const readTime = calculateReadTime(d.content?.length ? d.content : d.excerpt || '')
       const loadoutTitle = typeof d.loadout === 'object' && d.loadout !== null ? d.loadout.title : undefined
+      const tripInfo =
+        typeof d.trip === 'object' &&
+        d.trip !== null &&
+        d.trip.totalDays >= 1 &&
+        d.dayNumber != null
+          ? {
+              title: d.trip.title,
+              dayNumber: d.dayNumber,
+              totalDays: d.trip.totalDays
+            }
+          : undefined
       const isFieldPass = resolvedLocs.some(loc => loc.accessTier === 'field_pass')
 
       return {
@@ -153,6 +164,7 @@ const enrichedDispatches = computed(() => {
         dateLabel,
         readTime,
         loadoutTitle,
+        tripInfo,
         isFieldPass
       }
     })
@@ -191,6 +203,23 @@ const filteredDispatches = computed(() => {
         loc => loc.areaId === selectedArea.value || loc.areaName.toLowerCase() === selectedArea.value.toLowerCase()
       ) || d.primaryArea.toLowerCase() === selectedArea.value.toLowerCase()
       if (!matchesArea) return false
+    }
+    if (searchQuery.value.trim()) {
+      const q = searchQuery.value.toLowerCase().trim()
+      const searchable = [
+        d.title,
+        d.excerpt,
+        d.weather,
+        d.primaryArea,
+        d.loadoutTitle,
+        d.tripInfo?.title,
+        ...(d.content || []).map(block => (typeof block === 'string' ? block : [block.alt, block.caption].filter(Boolean).join(' '))),
+        ...d.resolvedLocs.map(l => `${l.name} ${l.category} ${l.areaName}`)
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+      if (!q.split(/\s+/).every(term => searchable.includes(term))) return false
     }
     return true
   })
@@ -360,6 +389,13 @@ function unlockQuietDispatch(teaser: LockedDispatchTeaser) {
 
               <!-- Visited Locations & Loadout Tags -->
               <div class="card-tags-row">
+                <span
+                  v-if="entry.dispatch.tripInfo"
+                  class="tag-pill trip-pill font-mono"
+                >
+                  <span class="material-symbols-outlined tag-icon">hiking</span>
+                  {{ entry.dispatch.tripInfo.title }} · DAY {{ entry.dispatch.tripInfo.dayNumber }}/{{ entry.dispatch.tripInfo.totalDays }}
+                </span>
                 <span
                   v-for="loc in entry.dispatch.resolvedLocs.slice(0, 4)"
                   :key="loc.id"
@@ -787,6 +823,17 @@ function unlockQuietDispatch(teaser: LockedDispatchTeaser) {
   font-size: 9px;
   text-transform: uppercase;
   color: var(--color-primary);
+}
+
+.tag-pill.trip-pill {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #faf4e8;
+  font-weight: 700;
+}
+
+.tag-pill.trip-pill .tag-icon {
+  color: #e69d7e;
 }
 
 .tag-icon {
