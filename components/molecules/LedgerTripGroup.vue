@@ -120,7 +120,7 @@ const dateRangeLabel = computed(() => {
 }
 
 .trip-trail-row.is-last::before {
-  bottom: calc(100% - 20px);
+  bottom: 50%;
 }
 
 .trail-origin-dot {
@@ -186,11 +186,12 @@ const dateRangeLabel = computed(() => {
   position: relative;
 }
 
-/* Integrated Day Marker straddling the card's left edge and the trail line */
+/* Integrated Day Marker centered vertically on the card's left edge */
 .trail-day-badge {
   position: absolute;
   left: -18px;
-  top: 12px;
+  top: 50%;
+  transform: translateY(-50%);
   z-index: 3;
   display: inline-flex;
   align-items: center;
@@ -206,7 +207,6 @@ const dateRangeLabel = computed(() => {
 }
 
 .trail-day-badge.is-published {
-  top: 44px;
   background-color: var(--color-secondary, #d9531e);
   color: #faf4e8;
   border: 1.5px solid var(--color-surface, #f4ecda);
