@@ -48,6 +48,7 @@ import type {
   LoadoutItemStatus,
   ContentBlock,
   ContentImageBlock,
+  ContentLocationUpdateBlock,
   NitfLegalSettings
 } from '../types/models'
 import { DEFAULT_LEGAL_SETTINGS, mapCmsLegalSettings } from '../utils/legalDefaults'
@@ -151,11 +152,54 @@ function buildLexicalImageBlock(node: any): ContentImageBlock | null {
   return null
 }
 
+function resolveLocationUpdateRelation(loc: any): Relation<Location> | null {
+  if (!loc) return null
+  if (typeof loc === 'object') {
+    const slug = loc.slug || (loc.id != null ? String(loc.id) : '')
+    if (!slug) return null
+    return {
+      id: slug,
+      slug,
+      name: loc.name || loc.title || 'Waypoint',
+      area: typeof loc.area === 'object' && loc.area !== null ? (loc.area.slug || String(loc.area.id)) : String(loc.area || ''),
+      category: loc.category || 'lean_to',
+      latitude: loc.latitude != null ? Number(loc.latitude) : 0,
+      longitude: loc.longitude != null ? Number(loc.longitude) : 0,
+      amenities: Array.isArray(loc.amenities) ? loc.amenities : []
+    }
+  }
+  const str = String(loc).trim()
+  return str || null
+}
+
+function buildLexicalLocationUpdateBlock(node: any): ContentLocationUpdateBlock | null {
+  if (!node || typeof node !== 'object') return null
+  if (node.type !== 'block' || node.fields?.blockType !== 'location_update') return null
+
+  const resolvedLocation = resolveLocationUpdateRelation(node.fields.location)
+  const conditionNote = String(node.fields.condition_note ?? node.fields.conditionNote ?? '').trim()
+  if (!resolvedLocation || !conditionNote) return null
+
+  const rawDate = typeof node.fields.date === 'string' && node.fields.date.trim()
+    ? node.fields.date.trim()
+    : undefined
+
+  return {
+    type: 'location_update',
+    location: resolvedLocation,
+    conditionNote,
+    ...(rawDate ? { date: rawDate } : {})
+  }
+}
+
 function extractBlocksFromLexicalNode(node: any): ContentBlock[] {
   if (!node || typeof node !== 'object') return []
 
   const imageBlock = buildLexicalImageBlock(node)
   if (imageBlock) return [imageBlock]
+
+  const locationUpdateBlock = buildLexicalLocationUpdateBlock(node)
+  if (locationUpdateBlock) return [locationUpdateBlock]
 
   if (typeof node.text === 'string') {
     return node.text ? [node.text] : []
@@ -210,6 +254,17 @@ export function extractRichTextBlocks(rawContent: any, fallbackText?: string): C
           const url = resolveCmsMediaUrl(item.url)
           if (url) {
             blocks.push({ ...item, url })
+          }
+        } else if (item.type === 'location_update') {
+          const resolvedLocation = resolveLocationUpdateRelation(item.location)
+          const conditionNote = String(item.conditionNote ?? item.condition_note ?? '').trim()
+          if (resolvedLocation && conditionNote) {
+            blocks.push({
+              type: 'location_update',
+              location: resolvedLocation,
+              conditionNote,
+              ...(item.date ? { date: String(item.date) } : {})
+            })
           }
         } else if (typeof item.text === 'string' && item.text) {
           blocks.push(item.text)
@@ -519,19 +574,8 @@ export function transformCmsDispatch(doc: any): Dispatch {
       if (!entry || !entry.location) return null
       const conditionNote = String(entry.condition_note ?? entry.conditionNote ?? '').trim()
       if (!conditionNote) return null
-      const loc = entry.location
-      const resolvedLocation: Relation<Location> = typeof loc === 'object' && loc !== null
-        ? {
-            id: loc.slug || String(loc.id),
-            slug: loc.slug || String(loc.id),
-            name: loc.name || loc.title || 'Waypoint',
-            area: typeof loc.area === 'object' && loc.area !== null ? (loc.area.slug || String(loc.area.id)) : String(loc.area || ''),
-            category: loc.category || 'lean_to',
-            latitude: loc.latitude != null ? Number(loc.latitude) : 0,
-            longitude: loc.longitude != null ? Number(loc.longitude) : 0,
-            amenities: Array.isArray(loc.amenities) ? loc.amenities : []
-          }
-        : String(loc)
+      const resolvedLocation = resolveLocationUpdateRelation(entry.location)
+      if (!resolvedLocation) return null
       return {
         id: entry.id != null ? String(entry.id) : undefined,
         location: resolvedLocation,

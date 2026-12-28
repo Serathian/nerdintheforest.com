@@ -187,4 +187,57 @@ describe('locationUpdates helpers (#29 & #62)', () => {
     expect(noteWithUpdate.updatedAt).toBe('2026-10-25T09:00:00.000Z')
     expect(noteWithUpdate.latestConditionUpdate?.conditionNote).toBe('Dry wood in shelter; roof intact.')
   })
+
+  it('extracts and deduplicates inline location_update blocks from dispatch.content', () => {
+    const dispatch = transformCmsDispatch({
+      id: 105,
+      slug: 'inline-block-trip',
+      title: 'Inline Block Trip',
+      status: 'published',
+      published_at: '2026-11-01T10:00:00Z',
+      start_date: '2026-11-01',
+      locations: [{ id: 12, slug: 'kintulammi-laavu', name: 'Kintulammi Lean-to' }],
+      location_updates: [
+        {
+          id: 'u-arr-1',
+          location: { id: 12, slug: 'kintulammi-laavu', name: 'Kintulammi Lean-to' },
+          condition_note: 'Dry firewood stocked in shed.',
+          date: '2026-11-01'
+        }
+      ],
+      content: {
+        root: {
+          children: [
+            { type: 'paragraph', children: [{ text: 'Arrived before dusk.' }] },
+            {
+              type: 'block',
+              fields: {
+                blockType: 'location_update',
+                location: { id: 12, slug: 'kintulammi-laavu', name: 'Kintulammi Lean-to' },
+                condition_note: 'Dry firewood stocked in shed.',
+                date: '2026-11-01'
+              }
+            },
+            {
+              type: 'block',
+              fields: {
+                blockType: 'location_update',
+                location: { id: 12, slug: 'kintulammi-laavu', name: 'Kintulammi Lean-to' },
+                condition_note: 'Water pump winterized; bring stove fuel.',
+                date: '2026-11-03T08:00:00Z'
+              }
+            }
+          ]
+        }
+      }
+    })
+
+    const updates = getLocationConditionUpdates(baseLocation, [dispatch])
+    expect(updates).toHaveLength(2)
+    expect(updates[0].conditionNote).toBe('Water pump winterized; bring stove fuel.')
+    expect(updates[0].date).toBe('2026-11-03T08:00:00Z')
+    expect(updates[1].conditionNote).toBe('Dry firewood stocked in shed.')
+
+    expect(getLocationActivityTimestamp(baseLocation, [dispatch])).toBe(Date.parse('2026-11-03T08:00:00Z'))
+  })
 })

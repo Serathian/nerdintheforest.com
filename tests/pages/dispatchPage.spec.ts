@@ -146,12 +146,31 @@ describe('Dedicated Dispatch Page Data Layer (/dispatches/[slug])', () => {
             caption: 'Frost at 06:30',
             width: 1200,
             height: 800
+          },
+          {
+            type: 'location_update',
+            location: {
+              id: 'kintulammi-laavu',
+              slug: 'kintulammi-laavu',
+              name: 'Kintulammi Lean-to',
+              area: 'pirkanmaa',
+              category: 'lean_to',
+              latitude: 61.64,
+              longitude: 24.02,
+              amenities: []
+            },
+            conditionNote: 'Dry firewood stocked; stove ash cleared.',
+            date: '2026-11-02'
           }
         ]
       }
     })
 
     const ctx: { teleports?: Record<string, string> } = {}
+    app.component('NuxtLink', {
+      props: ['to'],
+      template: '<a :href="to"><slot /></a>'
+    })
     const html = await renderToString(app, ctx)
     const rendered = ctx.teleports?.body || html
     expect(rendered).toContain('<p class="body-paragraph">Opening paragraph.</p>')
@@ -159,6 +178,9 @@ describe('Dedicated Dispatch Page Data Layer (/dispatches/[slug])', () => {
     expect(rendered).toContain('src="/api/cms/nitf_media/file/ridge.jpg"')
     expect(rendered).toContain('alt="Morning frost on ridge"')
     expect(rendered).toContain('Frost at 06:30')
+    expect(rendered).toContain('data-testid="inline-location-update"')
+    expect(rendered).toContain('Kintulammi Lean-to')
+    expect(rendered).toContain('Dry firewood stocked; stove ash cleared.')
 
     // Also verify pages/dispatches/[slug].vue compiles cleanly with image block rendering
     const dispatchPagePath = resolve(process.cwd(), 'pages/dispatches/[slug].vue')

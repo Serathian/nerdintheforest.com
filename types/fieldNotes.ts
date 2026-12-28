@@ -1,3 +1,4 @@
+import type { ContentBlock } from './models'
 export * from './models'
 
 export interface AmenityItem {
@@ -23,7 +24,7 @@ export interface LinkedDispatch {
   excerpt?: string
   weather?: string
   heroImage?: string
-  content?: string[]
+  content?: ContentBlock[]
   hasGpxFile?: boolean
   isFieldPass?: boolean
 }

@@ -74,30 +74,72 @@ export function getLocationConditionUpdates(
   }
 
   const updates: Array<LocationConditionUpdate & { _sortMs: number }> = []
+  const seen = new Set<string>()
+
+  const addUpdate = (
+    id: string,
+    dispatchSlug: string,
+    dispatchTitle: string,
+    fallbackDate: string,
+    locationRef: Relation<Location> | undefined | null,
+    rawNote: unknown,
+    rawDate?: unknown
+  ) => {
+    if (!matchesLocationRef(locationRef, keys)) return
+    const conditionNote = typeof rawNote === 'string' ? rawNote.trim() : ''
+    if (!conditionNote) return
+
+    const date = (typeof rawDate === 'string' && rawDate.trim()) || fallbackDate
+    const dedupeKey = `${dispatchSlug}::${conditionNote.toLowerCase()}::${date}`
+    if (seen.has(dedupeKey)) return
+    seen.add(dedupeKey)
+
+    updates.push({
+      id,
+      dispatchSlug,
+      dispatchTitle,
+      conditionNote,
+      date,
+      _sortMs: parseActivityTimestamp(date)
+    })
+  }
 
   for (const dispatch of dispatches) {
     if (!dispatch || dispatch.status === 'draft') continue
-    if (!Array.isArray(dispatch.locationUpdates) || dispatch.locationUpdates.length === 0) continue
 
     const dispatchSlug = dispatch.slug || dispatch.id
     const dispatchTitle = dispatch.title || 'Field Dispatch'
     const fallbackDate = dispatch.startDate || dispatch.publishedAt || ''
 
-    dispatch.locationUpdates.forEach((entry, idx) => {
-      if (!entry || !matchesLocationRef(entry.location, keys)) return
-      const conditionNote = typeof entry.conditionNote === 'string' ? entry.conditionNote.trim() : ''
-      if (!conditionNote) return
-
-      const date = (typeof entry.date === 'string' && entry.date.trim()) || fallbackDate
-      updates.push({
-        id: entry.id || `${dispatchSlug}-update-${idx}`,
-        dispatchSlug,
-        dispatchTitle,
-        conditionNote,
-        date,
-        _sortMs: parseActivityTimestamp(date)
+    if (Array.isArray(dispatch.locationUpdates)) {
+      dispatch.locationUpdates.forEach((entry, idx) => {
+        if (!entry) return
+        addUpdate(
+          entry.id || `${dispatchSlug}-update-${idx}`,
+          dispatchSlug,
+          dispatchTitle,
+          fallbackDate,
+          entry.location,
+          entry.conditionNote,
+          entry.date
+        )
       })
-    })
+    }
+
+    if (Array.isArray(dispatch.content)) {
+      dispatch.content.forEach((block, idx) => {
+        if (!block || typeof block !== 'object' || block.type !== 'location_update') return
+        addUpdate(
+          `${dispatchSlug}-block-update-${idx}`,
+          dispatchSlug,
+          dispatchTitle,
+          fallbackDate,
+          block.location,
+          block.conditionNote,
+          block.date
+        )
+      })
+    }
   }
 
   updates.sort((a, b) => b._sortMs - a._sortMs)

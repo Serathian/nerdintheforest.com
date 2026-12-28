@@ -141,7 +141,14 @@ export interface ContentImageBlock {
   sizes?: CmsMediaSizes
 }
 
-export type ContentBlock = string | ContentImageBlock
+export interface ContentLocationUpdateBlock {
+  type: 'location_update'
+  location: Relation<Location>
+  conditionNote: string
+  date?: string
+}
+
+export type ContentBlock = string | ContentImageBlock | ContentLocationUpdateBlock
 
 export interface DispatchGalleryItem {
   id?: string
