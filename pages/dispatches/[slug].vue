@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { buildCmsImageSrcset, calculateLoadoutStats, calculateReadTime, formatDispatchDateRange, extractYouTubeId, getCategoryIcon, selectCmsImageUrl } from '~/utils/formatters'
+import { buildCmsImageSrcset, calculateLoadoutStats, calculateReadTime, formatDispatchDateRange, extractYouTubeId, selectCmsImageUrl } from '~/utils/formatters'
+import CategoryIcon from '~/components/atoms/CategoryIcon.vue'
 import { haversineKm, formatDistance, polylineDistanceKm, splitRouteWithRemainder } from '~/utils/geo'
 import type { Dispatch, Location, Loadout } from '~/types/models'
 import { useFieldPass } from '~/composables/useFieldPass'
@@ -793,9 +794,7 @@ useHead({
                     <div class="step-chip-top">
                       <div class="step-chip-meta">
                         <span class="step-order-badge">{{ idx + 1 }}</span>
-                        <span class="material-symbols-outlined step-cat-icon">
-                          {{ getCategoryIcon(loc.category) }}
-                        </span>
+                        <CategoryIcon :category="loc.category" :size="13" class="step-cat-icon" />
                         <span
                           v-if="loc.accessTier === 'field_pass'"
                           class="material-symbols-outlined step-quiet-icon"
