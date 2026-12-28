@@ -425,5 +425,6 @@ function handleNavigate(note: FieldNote) {
   width: 100% !important;
   min-width: 0 !important;
   max-width: none !important;
+  margin: 0 !important;
 }
 </style>
