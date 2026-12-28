@@ -412,12 +412,17 @@ describe('Field Pass Milestone 4 — Frontend Gating UI, Quiet Banners & Page Te
         ]
       })
 
-      expect(html).toContain('data-testid="locked-location-teaser"')
+      expect(html).toContain('data-stub="LockedRecentCard"')
       expect(html).toContain('Pirkanmaa')
-      expect(html).toContain('locked-filler-body')
-      expect(html).toContain('UNLOCK WITH FIELD PASS')
       // Locked teaser (Nov 2) appears before public card (Oct 15)
-      expect(html.indexOf('data-testid="locked-location-teaser"')).toBeLessThan(html.indexOf('data-stub="RecentCard"'))
+      expect(html.indexOf('data-stub="LockedRecentCard"')).toBeLessThan(html.indexOf('data-stub="RecentCard"'))
+
+      const LockedCard = await loadSfcComponent('components/molecules/LockedRecentCard.vue')
+      const lockedHtml = await renderSfcToHtml(LockedCard, { areaName: 'Pirkanmaa' })
+      expect(lockedHtml).toContain('data-testid="locked-location-teaser"')
+      expect(lockedHtml).toContain('Pirkanmaa')
+      expect(lockedHtml).toContain('locked-filler-body')
+      expect(lockedHtml).toContain('UNLOCK WITH FIELD PASS')
     })
   })
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import type { FieldNote, LinkedDispatch } from '../../types/fieldNotes'
 import type { Dispatch } from '~/types/models'
 import type { LockedLocationTeaser } from '~/composables/useNitfCms'
@@ -11,8 +11,14 @@ import MobileLocationPeek from '../molecules/MobileLocationPeek.vue'
 import MobileDispatchesTrack from '../molecules/MobileDispatchesTrack.vue'
 import MobileDispatchInspectionPeek from '../molecules/MobileDispatchInspectionPeek.vue'
 import RecentCard from '../molecules/RecentCard.vue'
+import LockedRecentCard from '../molecules/LockedRecentCard.vue'
 import { useTrailheadNav } from '~/composables/useTrailheadNav'
-import { getLocationActivityTimestamp, parseActivityTimestamp } from '~/utils/locationUpdates'
+import { useFieldPass } from '~/composables/useFieldPass'
+import {
+  getLocationActivityTimestamp,
+  getLocationCardTransitionStyle,
+  parseActivityTimestamp
+} from '~/utils/locationUpdates'
 
 interface Props {
   fieldNotes: FieldNote[]
@@ -68,7 +74,61 @@ type ViewMode = 'search' | 'location_peek'
 const viewMode = ref<ViewMode>(props.selectedId ? 'location_peek' : 'search')
 const isRecentLocationsOpen = ref(false)
 const isViewingAllLocations = ref(false)
+const isViewAllTransitioning = ref(false)
 const isDispatchesExpanded = ref(false)
+const allLocationsTitleRef = ref<HTMLElement | null>(null)
+const recentCarouselRef = ref<InstanceType<typeof MobileRecentLocationsCarousel> | null>(null)
+
+const { openAuthModal } = useFieldPass()
+
+function unlockQuietPlace(teaser: LockedLocationTeaser) {
+  openAuthModal({
+    reason: 'quiet_location',
+    areaName: teaser.areaName || undefined,
+    returnTo: '/'
+  })
+}
+
+async function setViewingAllLocations(next: boolean) {
+  if (isViewingAllLocations.value === next) return
+  const doc = typeof document !== 'undefined' ? document : undefined
+  const prefersReduced =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  if (!doc || typeof doc.startViewTransition !== 'function' || prefersReduced) {
+    isViewingAllLocations.value = next
+    await nextTick()
+    if (next) {
+      allLocationsTitleRef.value?.focus()
+    } else {
+      recentCarouselRef.value?.focusViewAll?.()
+    }
+    return
+  }
+
+  isViewAllTransitioning.value = true
+  doc.documentElement.classList.add('is-view-all-transitioning')
+  await nextTick()
+
+  let transition: ViewTransition | undefined
+  try {
+    transition = doc.startViewTransition(async () => {
+      isViewingAllLocations.value = next
+      await nextTick()
+    })
+    await transition.finished
+  } finally {
+    isViewAllTransitioning.value = false
+    doc.documentElement.classList.remove('is-view-all-transitioning')
+    if (next) {
+      allLocationsTitleRef.value?.focus()
+    } else {
+      recentCarouselRef.value?.focusViewAll?.()
+    }
+  }
+}
 
 const allSortedEntries = computed(() => {
   const noteItems = props.fieldNotes.map(note => ({
@@ -248,12 +308,16 @@ function handleNavigate(note: FieldNote) {
               type="button"
               class="view-all-back-btn font-mono"
               data-testid="view-all-back-btn"
-              @click="isViewingAllLocations = false"
+              @click="setViewingAllLocations(false)"
             >
               <span class="material-symbols-outlined back-icon" aria-hidden="true">arrow_back</span>
               <span>Back</span>
             </button>
-            <span class="all-locations-title">ALL LOCATIONS ({{ allSortedEntries.length }})</span>
+            <span
+              ref="allLocationsTitleRef"
+              tabindex="-1"
+              class="all-locations-title"
+            >ALL LOCATIONS ({{ allSortedEntries.length }})</span>
           </div>
 
           <div class="all-locations-scroll-list">
@@ -261,6 +325,7 @@ function handleNavigate(note: FieldNote) {
               <RecentCard
                 v-if="entry.kind === 'note'"
                 class="all-locations-card"
+                :style="getLocationCardTransitionStyle(entry.id, isViewAllTransitioning)"
                 :id="entry.note.id"
                 :title="entry.note.title"
                 :category="entry.note.category"
@@ -273,22 +338,31 @@ function handleNavigate(note: FieldNote) {
                 :active="entry.note.id === selectedId"
                 @click="handleSelectLocation(entry.note.id)"
               />
+              <LockedRecentCard
+                v-else
+                class="all-locations-card"
+                :style="getLocationCardTransitionStyle(entry.id, isViewAllTransitioning)"
+                :area-name="entry.teaser.areaName"
+                @unlock="unlockQuietPlace(entry.teaser)"
+              />
             </template>
           </div>
         </div>
 
         <MobileRecentLocationsCarousel
           v-else
+          ref="recentCarouselRef"
           :field-notes="fieldNotes"
           :locked-teasers="props.lockedTeasers"
           :has-any-locations="props.hasAnyLocations"
           :cms-error="props.cmsError"
           :is-loading="props.isLoading"
           :selected-id="selectedId"
+          :view-transition-active="isViewAllTransitioning"
           @select-location="handleSelectLocation"
           @read-story="(id) => emit('read-story', id)"
           @navigate="(p) => emit('navigate', p)"
-          @view-all="isViewingAllLocations = true"
+          @view-all="setViewingAllLocations(true)"
         />
       </template>
     </MobileDrawerContainer>
@@ -359,7 +433,10 @@ function handleNavigate(note: FieldNote) {
 
 .all-locations-drawer-view {
   width: 100%;
-  height: 100%;
+  height: min(66vh, calc(100dvh - 156px));
+  max-height: min(66vh, calc(100dvh - 156px));
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   background-color: var(--color-surface-container-high, #e5d6b8);
@@ -408,17 +485,21 @@ function handleNavigate(note: FieldNote) {
 }
 
 .all-locations-scroll-list {
-  flex: 1 1 auto;
+  flex: 1 1 0%;
+  min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 12px 16px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  align-content: start;
+  gap: 12px;
 }
 
 .all-locations-card {
   width: 100% !important;
   min-width: 0 !important;
   max-width: none !important;
+  margin: 0 !important;
 }
 </style>

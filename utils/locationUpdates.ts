@@ -201,3 +201,19 @@ export function getRecentlyUpdatedItems<T>(
     .sort((a, b) => getTimestamp(b) - getTimestamp(a))
     .slice(0, Math.max(0, limit))
 }
+
+/**
+ * Returns View Transition inline styles for a location card when transitioning
+ * between the Recently Updated carousel and the All Locations drawer grid.
+ */
+export function getLocationCardTransitionStyle(
+  id: string,
+  active: boolean
+): Record<string, string> | undefined {
+  if (!active || !id) return undefined
+  const safeId = String(id).replace(/[^a-zA-Z0-9_-]/g, '_')
+  return {
+    viewTransitionName: `loc-card-${safeId}`,
+    viewTransitionClass: 'location-card'
+  }
+}

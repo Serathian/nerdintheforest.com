@@ -388,4 +388,79 @@ html, body {
 .font-semibold { font-weight: 600 !important; }
 .font-medium { font-weight: 500 !important; }
 
+/* Location Drawer View-All Transitions */
+html.is-view-all-transitioning {
+  view-transition-name: none;
+}
+
+html.is-view-all-transitioning .collapsible-drawer-sheet {
+  view-transition-name: location-drawer-sheet;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(location-drawer-sheet),
+::view-transition-new(location-drawer-sheet) {
+  height: 100%;
+}
+
+::view-transition-group(.location-card) {
+  animation-duration: 0.42s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(.location-card),
+::view-transition-new(.location-card) {
+  height: 100%;
+}
+
+::view-transition-new(.location-card):only-child {
+  animation-name: location-card-enter;
+  animation-duration: 0.38s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(.location-card):only-child {
+  animation-name: location-card-exit;
+  animation-duration: 0.24s;
+  animation-timing-function: ease-in;
+}
+
+@keyframes location-card-enter {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+    scale: 0.96;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+@keyframes location-card-exit {
+  from {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    translate: 0 12px;
+    scale: 0.97;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+
 
