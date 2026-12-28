@@ -65,6 +65,7 @@ export interface MockFieldNote {
   accessTier?: 'public' | 'field_pass'
   isFieldPass?: boolean
   slug: string
+  updatedAt?: string
   date: string
   readTime: string
   weather: string
@@ -76,6 +77,13 @@ export interface MockFieldNote {
   content: ContentBlock[]
   gallery: { url: string; caption: string }[]
   dispatches?: LinkedDispatch[]
+  latestConditionUpdate?: {
+    id: string
+    dispatchSlug: string
+    dispatchTitle: string
+    conditionNote: string
+    date: string
+  }
   /** Nearest parking area / trailhead, when one exists */
   trailhead?: Trailhead
 }

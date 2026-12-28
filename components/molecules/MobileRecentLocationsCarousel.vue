@@ -3,6 +3,11 @@ import { computed } from 'vue'
 import type { FieldNote } from '../../types/fieldNotes'
 import type { LockedLocationTeaser } from '~/composables/useNitfCms'
 import { useFieldPass } from '~/composables/useFieldPass'
+import {
+  RECENTLY_UPDATED_LIMIT,
+  getLocationActivityTimestamp,
+  parseActivityTimestamp
+} from '../../utils/locationUpdates'
 import RecentCard from './RecentCard.vue'
 import LoadingSpinner from '../atoms/LoadingSpinner.vue'
 
@@ -25,36 +30,30 @@ const emit = defineEmits<{
   (e: 'select-location', id: string): void
   (e: 'read-story', id: string): void
   (e: 'navigate', payload: { id: string; lat: number; lng: number }): void
+  (e: 'view-all'): void
 }>()
 
 const { openAuthModal } = useFieldPass()
 
-function parseSortTimestamp(raw?: string | null): number {
-  if (!raw) return 0
-  if (raw.toUpperCase().includes('UNVISITED')) return 0
-  const cleaned = raw.includes('//') ? raw.split('//')[0].trim() : raw.trim()
-  if (!cleaned) return 0
-  // Append UTC when parsing date-only strings like "OCT 15, 2026" to keep SSR and client sort order identical
-  const hasExplicitTz = /(?:Z|[+-]\d{2}:?\d{2}|GMT|UTC)$/i.test(cleaned)
-  const ms = new Date(hasExplicitTz ? cleaned : `${cleaned} UTC`).getTime()
-  return Number.isNaN(ms) ? 0 : ms
-}
-
-const carouselEntries = computed(() => {
+const allSortedEntries = computed(() => {
   const noteItems = props.fieldNotes.map(note => ({
     kind: 'note' as const,
     id: note.id,
-    sortTime: parseSortTimestamp(note.date),
+    sortTime: getLocationActivityTimestamp(note),
     note
   }))
   const teaserItems = props.lockedTeasers.map(teaser => ({
     kind: 'locked' as const,
     id: teaser.id,
-    sortTime: parseSortTimestamp(teaser.updatedAt),
+    sortTime: parseActivityTimestamp(teaser.updatedAt),
     teaser
   }))
   return [...noteItems, ...teaserItems].sort((a, b) => b.sortTime - a.sortTime)
 })
+
+const carouselEntries = computed(() =>
+  allSortedEntries.value.slice(0, RECENTLY_UPDATED_LIMIT)
+)
 
 function unlockQuietPlace(teaser: LockedLocationTeaser) {
   openAuthModal({
@@ -67,6 +66,26 @@ function unlockQuietPlace(teaser: LockedLocationTeaser) {
 
 <template>
   <div class="recent-locations-container">
+    <!-- Recently Updated Header Bar with "View all" trigger -->
+    <div v-if="allSortedEntries.length > 0" class="recent-header-bar font-mono">
+      <span class="recent-header-label">
+        {{
+          allSortedEntries.length > RECENTLY_UPDATED_LIMIT
+            ? `RECENTLY UPDATED (TOP ${RECENTLY_UPDATED_LIMIT} OF ${allSortedEntries.length})`
+            : `RECENTLY UPDATED (${allSortedEntries.length})`
+        }}
+      </span>
+      <button
+        type="button"
+        class="view-all-btn font-mono"
+        data-testid="recently-updated-view-all"
+        @click="emit('view-all')"
+      >
+        <span>View all</span>
+        <span class="material-symbols-outlined view-all-icon" aria-hidden="true">arrow_forward</span>
+      </button>
+    </div>
+
     <!-- Horizontal Snapping Card Carousel -->
     <div v-if="carouselEntries.length > 0" class="locations-carousel scroll-hint-x">
       <template v-for="entry in carouselEntries" :key="entry.id">
@@ -177,6 +196,48 @@ function unlockQuietPlace(teaser: LockedLocationTeaser) {
   flex-direction: column;
   background-color: var(--color-surface-container-high, #e5d6b8);
   box-sizing: border-box;
+}
+
+.recent-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px 2px;
+}
+
+.recent-header-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--color-tertiary, #526056);
+  text-transform: uppercase;
+}
+
+.view-all-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  border: 1px solid rgba(27, 46, 36, 0.22);
+  background-color: rgba(255, 250, 240, 0.85);
+  color: var(--color-primary, #1b2e24);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.view-all-btn:hover {
+  background-color: #ffffff;
+  border-color: var(--color-secondary, #d9531e);
+  color: var(--color-secondary, #d9531e);
+}
+
+.view-all-icon {
+  font-size: 12px;
 }
 
 .locations-carousel {

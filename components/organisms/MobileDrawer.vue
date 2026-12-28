@@ -10,7 +10,9 @@ import MobileRecentLocationsCarousel from '../molecules/MobileRecentLocationsCar
 import MobileLocationPeek from '../molecules/MobileLocationPeek.vue'
 import MobileDispatchesTrack from '../molecules/MobileDispatchesTrack.vue'
 import MobileDispatchInspectionPeek from '../molecules/MobileDispatchInspectionPeek.vue'
+import RecentCard from '../molecules/RecentCard.vue'
 import { useTrailheadNav } from '~/composables/useTrailheadNav'
+import { getLocationActivityTimestamp, parseActivityTimestamp } from '~/utils/locationUpdates'
 
 interface Props {
   fieldNotes: FieldNote[]
@@ -65,7 +67,24 @@ type ViewMode = 'search' | 'location_peek'
 
 const viewMode = ref<ViewMode>(props.selectedId ? 'location_peek' : 'search')
 const isRecentLocationsOpen = ref(false)
+const isViewingAllLocations = ref(false)
 const isDispatchesExpanded = ref(false)
+
+const allSortedEntries = computed(() => {
+  const noteItems = props.fieldNotes.map(note => ({
+    kind: 'note' as const,
+    id: note.id,
+    sortTime: getLocationActivityTimestamp(note),
+    note
+  }))
+  const teaserItems = props.lockedTeasers.map(teaser => ({
+    kind: 'locked' as const,
+    id: teaser.id,
+    sortTime: parseActivityTimestamp(teaser.updatedAt),
+    teaser
+  }))
+  return [...noteItems, ...teaserItems].sort((a, b) => b.sortTime - a.sortTime)
+})
 
 const selectedLocation = computed(() => {
   if (!props.selectedId) return null
@@ -123,6 +142,7 @@ const availableDispatches = computed<LinkedDispatch[]>(() => {
 watch(() => props.selectedId, (newId) => {
   if (newId) {
     viewMode.value = 'location_peek'
+    isViewingAllLocations.value = false
     isDispatchesExpanded.value = false
   } else if (viewMode.value === 'location_peek') {
     viewMode.value = 'search'
@@ -130,8 +150,15 @@ watch(() => props.selectedId, (newId) => {
   }
 })
 
+watch(isRecentLocationsOpen, (open) => {
+  if (!open) {
+    isViewingAllLocations.value = false
+  }
+})
+
 function handleSelectLocation(id: string) {
   isRecentLocationsOpen.value = false
+  isViewingAllLocations.value = false
   emit('select-note', id)
   viewMode.value = 'location_peek'
   isDispatchesExpanded.value = false
@@ -195,10 +222,10 @@ function handleNavigate(note: FieldNote) {
     <MobileDrawerContainer
       v-else-if="viewMode !== 'location_peek'"
       v-model:isOpen="isRecentLocationsOpen"
-      tab-title="RECENTLY UPDATED"
+      :tab-title="isViewingAllLocations ? 'ALL LOCATIONS' : 'RECENTLY UPDATED'"
       tab-icon="layers"
       :tab-count="fieldNotes.length + props.lockedTeasers.length"
-      drawer-height="388px"
+      :drawer-height="isViewingAllLocations ? '72vh' : '388px'"
     >
       <template #main>
         <MobileSearchSection
@@ -211,7 +238,47 @@ function handleNavigate(note: FieldNote) {
       </template>
 
       <template #drawer>
+        <div
+          v-if="isViewingAllLocations"
+          class="all-locations-drawer-view"
+          data-testid="all-locations-vertical-list"
+        >
+          <div class="all-locations-header font-mono">
+            <button
+              type="button"
+              class="view-all-back-btn font-mono"
+              data-testid="view-all-back-btn"
+              @click="isViewingAllLocations = false"
+            >
+              <span class="material-symbols-outlined back-icon" aria-hidden="true">arrow_back</span>
+              <span>Back</span>
+            </button>
+            <span class="all-locations-title">ALL LOCATIONS ({{ allSortedEntries.length }})</span>
+          </div>
+
+          <div class="all-locations-scroll-list">
+            <template v-for="entry in allSortedEntries" :key="entry.id">
+              <RecentCard
+                v-if="entry.kind === 'note'"
+                class="all-locations-card"
+                :id="entry.note.id"
+                :title="entry.note.title"
+                :category="entry.note.category"
+                :area="entry.note.area"
+                :time-ago="entry.note.timeAgo"
+                :date="entry.note.date"
+                :visited-count="entry.note.visitedCount"
+                :amenities="entry.note.amenities"
+                :is-field-pass="Boolean(entry.note.isFieldPass || entry.note.accessTier === 'field_pass')"
+                :active="entry.note.id === selectedId"
+                @click="handleSelectLocation(entry.note.id)"
+              />
+            </template>
+          </div>
+        </div>
+
         <MobileRecentLocationsCarousel
+          v-else
           :field-notes="fieldNotes"
           :locked-teasers="props.lockedTeasers"
           :has-any-locations="props.hasAnyLocations"
@@ -221,6 +288,7 @@ function handleNavigate(note: FieldNote) {
           @select-location="handleSelectLocation"
           @read-story="(id) => emit('read-story', id)"
           @navigate="(p) => emit('navigate', p)"
+          @view-all="isViewingAllLocations = true"
         />
       </template>
     </MobileDrawerContainer>
@@ -287,5 +355,70 @@ function handleNavigate(note: FieldNote) {
   box-sizing: border-box;
   overflow: hidden;
   padding-bottom: 68px; /* Seamless continuation all the way to bottom edge of viewport behind BottomNav */
+}
+
+.all-locations-drawer-view {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-surface-container-high, #e5d6b8);
+  box-sizing: border-box;
+}
+
+.all-locations-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px 8px;
+  border-bottom: 1px solid rgba(27, 46, 36, 0.14);
+}
+
+.view-all-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  border: 1px solid rgba(27, 46, 36, 0.24);
+  background-color: rgba(255, 250, 240, 0.9);
+  color: var(--color-primary, #1b2e24);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.view-all-back-btn:hover {
+  background-color: #ffffff;
+  border-color: var(--color-secondary, #d9531e);
+  color: var(--color-secondary, #d9531e);
+}
+
+.back-icon {
+  font-size: 13px;
+}
+
+.all-locations-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--color-tertiary, #526056);
+}
+
+.all-locations-scroll-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 12px 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.all-locations-card {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
 }
 </style>

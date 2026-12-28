@@ -210,6 +210,41 @@ function copyShareUrl() {
                   {{ block.caption || block.alt }}
                 </figcaption>
               </figure>
+              <aside
+                v-else-if="typeof block === 'object' && block !== null && block.type === 'location_update'"
+                class="inline-location-update-card"
+                data-testid="inline-location-update"
+              >
+                <div class="inline-lu-header font-mono">
+                  <span class="inline-lu-badge">
+                    <span class="material-symbols-outlined inline-lu-icon" aria-hidden="true">fact_check</span>
+                    <span>FIELD CONDITION NOTE</span>
+                  </span>
+                  <span v-if="block.date" class="inline-lu-date">
+                    {{ new Date(block.date).toLocaleDateString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric',
+                      timeZone: 'UTC'
+                    }) }}
+                  </span>
+                </div>
+                <NuxtLink
+                  v-if="typeof block.location === 'object' && block.location !== null && (block.location.slug || block.location.id)"
+                  :to="`/locations/${block.location.slug || block.location.id}`"
+                  class="inline-lu-location font-mono"
+                >
+                  <span class="material-symbols-outlined inline-lu-pin" aria-hidden="true">location_on</span>
+                  <span>{{ block.location.name || block.location.slug || block.location.id }}</span>
+                </NuxtLink>
+                <span v-else-if="typeof block.location === 'string' && block.location" class="inline-lu-location font-mono">
+                  <span class="material-symbols-outlined inline-lu-pin" aria-hidden="true">location_on</span>
+                  <span>{{ block.location }}</span>
+                </span>
+                <p class="inline-lu-note font-serif">
+                  {{ block.conditionNote }}
+                </p>
+              </aside>
               <p
                 v-else-if="typeof block === 'string'"
                 class="body-paragraph"
@@ -774,5 +809,78 @@ function copyShareUrl() {
 .fade-slide-leave-to {
   transform: translateY(20px);
   opacity: 0;
+}
+
+.inline-location-update-card {
+  margin: 20px 0;
+  padding: 14px 18px;
+  border-radius: 6px;
+  background-color: var(--color-surface-container-low, #f7f0e2);
+  border: 1px solid var(--color-card-border, rgba(27, 46, 36, 0.16));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inline-lu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.inline-lu-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-secondary, #d9531e);
+}
+
+.inline-lu-icon {
+  font-size: 13px;
+}
+
+.inline-lu-date {
+  color: var(--color-tertiary, #526056);
+}
+
+.inline-lu-location {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-primary, #1b2e24);
+  text-decoration: none;
+  width: 100%;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed rgba(27, 46, 36, 0.14);
+}
+
+a.inline-lu-location:hover {
+  color: var(--color-secondary, #d9531e);
+  text-decoration: underline;
+}
+
+.inline-lu-pin {
+  font-size: 13px;
+  color: var(--color-secondary, #d9531e);
+}
+
+.inline-lu-note {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--color-on-surface, #1d1c14);
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(1.65em - 1px),
+    rgba(27, 46, 36, 0.08) 1.65em
+  );
+  background-size: 100% 1.65em;
 }
 </style>

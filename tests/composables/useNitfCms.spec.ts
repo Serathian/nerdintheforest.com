@@ -732,5 +732,64 @@ describe('useNitfCms Composable & Data Transformers', () => {
     })
     expect(dispatch.content).toEqual(blocks)
   })
+
+  it('extractRichTextBlocks parses inline Lexical location_update blocks into ContentLocationUpdateBlock', async () => {
+    const { extractRichTextBlocks, transformCmsDispatch } = await import('../../composables/useNitfCms')
+
+    const lexicalDoc = {
+      root: {
+        children: [
+          { type: 'paragraph', children: [{ text: 'Reached the lean-to at 17:00.' }] },
+          {
+            type: 'block',
+            fields: {
+              blockType: 'location_update',
+              location: {
+                id: 7,
+                slug: 'kintulammi-laavu',
+                name: 'Kintulammi Lean-to',
+                category: 'lean_to',
+                latitude: 61.64,
+                longitude: 24.02,
+                amenities: []
+              },
+              condition_note: 'Roof dry; birch logs stacked under eaves.',
+              date: '2026-11-02'
+            }
+          },
+          {
+            type: 'block',
+            fields: {
+              blockType: 'location_update',
+              location: null,
+              condition_note: 'Missing location should be skipped.'
+            }
+          }
+        ]
+      }
+    }
+
+    const blocks = extractRichTextBlocks(lexicalDoc)
+    expect(blocks).toHaveLength(2)
+    expect(blocks[0]).toBe('Reached the lean-to at 17:00.')
+    expect(blocks[1]).toEqual({
+      type: 'location_update',
+      location: expect.objectContaining({
+        id: 'kintulammi-laavu',
+        slug: 'kintulammi-laavu',
+        name: 'Kintulammi Lean-to'
+      }),
+      conditionNote: 'Roof dry; birch logs stacked under eaves.',
+      date: '2026-11-02'
+    })
+
+    const dispatch = transformCmsDispatch({
+      id: 43,
+      slug: 'november-check',
+      title: 'November Check',
+      content: lexicalDoc
+    })
+    expect(dispatch.content).toEqual(blocks)
+  })
 })
 

@@ -20,6 +20,7 @@ import { useTrailheadNav } from '~/composables/useTrailheadNav'
 import { useNitfCms, captureSsrCookieHeader } from '~/composables/useNitfCms'
 import { useFieldPass } from '~/composables/useFieldPass'
 import { buildLocationSeo } from '~/utils/seo'
+import { getLocationConditionUpdates } from '~/utils/locationUpdates'
 
 const { openTrailheadModal } = useTrailheadNav()
 const siteUrl =
@@ -140,6 +141,11 @@ const areaName = computed(() => {
 const visitData = computed(() => {
   if (!currentLocation.value) return { isVisited: false, visitCount: 0, dispatches: [] }
   return getLocationVisits(currentLocation.value, dispatches.value)
+})
+
+const conditionUpdates = computed(() => {
+  if (!currentLocation.value) return []
+  return getLocationConditionUpdates(currentLocation.value, dispatches.value)
 })
 
 const photoArchive = computed(() => {
@@ -534,6 +540,42 @@ useHead({
               :destination-name="currentLocation.name" />
           </div>
         </div>
+      </section>
+
+      <!-- Field Condition Updates (Chronological feed from linked published dispatches) -->
+      <section
+        v-if="conditionUpdates.length > 0"
+        class="condition-updates-section"
+        data-testid="location-condition-updates"
+      >
+        <div class="section-title-row font-mono">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-secondary">fact_check</span>
+            <h2>FIELD CONDITION UPDATES ({{ conditionUpdates.length }})</h2>
+          </div>
+        </div>
+
+        <ol class="condition-updates-list">
+          <li v-for="update in conditionUpdates" :key="update.id" class="condition-update-card">
+            <div class="condition-update-meta font-mono">
+              <span class="condition-update-date">
+                {{ update.date ? new Date(update.date).toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                  timeZone: 'UTC'
+                }) : 'RECENT SURVEY' }}
+              </span>
+              <NuxtLink :to="`/dispatches/${update.dispatchSlug}`" class="condition-update-dispatch">
+                <span class="dispatch-link-label">{{ update.dispatchTitle }}</span>
+                <span class="material-symbols-outlined dispatch-link-arrow text-[13px]" aria-hidden="true">arrow_forward</span>
+              </NuxtLink>
+            </div>
+            <p class="condition-update-note font-serif">
+              {{ update.conditionNote }}
+            </p>
+          </li>
+        </ol>
       </section>
 
       <!-- Living Photo Archive (Seasonal Photographic Record) -->
@@ -1290,6 +1332,93 @@ useHead({
 .th-val {
   font-weight: 600;
   color: var(--color-on-surface, #1d1c14);
+}
+
+/* FIELD CONDITION UPDATES */
+.condition-updates-section {
+  margin-bottom: 40px;
+}
+
+.condition-updates-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background-color: var(--color-card-bg, #ffffff);
+  border: 1px solid var(--color-card-border, rgba(27, 46, 36, 0.16));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.condition-update-card {
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(27, 46, 36, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.condition-update-card:last-child {
+  border-bottom: none;
+}
+
+.condition-update-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed rgba(27, 46, 36, 0.12);
+}
+
+.condition-update-date {
+  font-weight: 700;
+  color: var(--color-tertiary, #526056);
+  text-transform: uppercase;
+}
+
+.condition-update-dispatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--color-secondary, #d9531e);
+  text-decoration: none;
+}
+
+.condition-update-dispatch:hover,
+.condition-update-dispatch:focus-visible {
+  text-decoration: none;
+}
+
+.condition-update-dispatch:hover .dispatch-link-label,
+.condition-update-dispatch:focus-visible .dispatch-link-label {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.dispatch-link-arrow {
+  transition: transform 0.15s ease;
+}
+
+.condition-update-dispatch:hover .dispatch-link-arrow,
+.condition-update-dispatch:focus-visible .dispatch-link-arrow {
+  transform: translateX(2px);
+}
+
+.condition-update-note {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--color-on-surface, #1d1c14);
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(1.65em - 1px),
+    rgba(27, 46, 36, 0.08) 1.65em
+  );
+  background-size: 100% 1.65em;
 }
 
 /* PHOTO ARCHIVE */

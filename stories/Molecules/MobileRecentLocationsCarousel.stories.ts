@@ -55,3 +55,20 @@ export const WithLockedTeasers: Story = {
     isLoading: false
   }
 }
+
+const tenRecentLocations = Array.from({ length: 10 }, (_, idx) => ({
+  ...mockFieldNotes[idx % mockFieldNotes.length],
+  id: `recent-loc-${idx + 1}`,
+  title: `${mockFieldNotes[idx % mockFieldNotes.length].title} #${idx + 1}`,
+  updatedAt: `2026-10-${String(20 - idx).padStart(2, '0')}T10:00:00Z`,
+  date: `2026-10-${String(20 - idx).padStart(2, '0')}T10:00:00Z`
+}))
+
+export const CappedAtEightWithViewAll: Story = {
+  args: {
+    fieldNotes: tenRecentLocations as any,
+    selectedId: tenRecentLocations[0].id,
+    hasAnyLocations: true,
+    isLoading: false
+  }
+}
