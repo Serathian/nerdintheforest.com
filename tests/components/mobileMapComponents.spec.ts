@@ -348,9 +348,11 @@ describe('Mobile Map View Component Specifications', () => {
     expect(carouselSrc).toContain("emit('view-all')")
 
     const drawerSrc = readFileSync(resolve(process.cwd(), 'components/organisms/MobileDrawer.vue'), 'utf8')
-    expect(drawerSrc).toContain('@view-all="isViewingAllLocations = true"')
+    expect(drawerSrc).toContain('@view-all="setViewingAllLocations(true)"')
     expect(drawerSrc).toContain('data-testid="all-locations-vertical-list"')
     expect(drawerSrc).toContain('data-testid="view-all-back-btn"')
+    expect(drawerSrc).toContain('<LockedRecentCard')
+    expect(drawerSrc).toContain('startViewTransition')
   })
 })
 
