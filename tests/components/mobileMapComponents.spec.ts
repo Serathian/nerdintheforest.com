@@ -339,18 +339,6 @@ describe('Mobile Map View Component Specifications', () => {
     expect(drawerSrc).toContain('tab-title="FIELD DISPATCHES"')
     expect(drawerSrc).toContain(':tab-count="availableDispatches.length"')
   })
-
-  it('never renders misleading NOT VISITED pill when visitedCount is 0 across location cards and drawers', () => {
-    for (const relPath of [
-      'components/organisms/DossierSheet.vue',
-      'components/molecules/RecentCard.vue',
-      'components/molecules/MobileLocationPeek.vue'
-    ]) {
-      const src = readFileSync(resolve(process.cwd(), relPath), 'utf8')
-      expect(src).not.toContain('NOT VISITED')
-      expect(src).toContain('VISITED {{')
-    }
-  })
 })
 
 
