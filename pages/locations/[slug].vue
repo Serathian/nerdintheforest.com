@@ -567,8 +567,8 @@ useHead({
                 }) : 'RECENT SURVEY' }}
               </span>
               <NuxtLink :to="`/dispatches/${update.dispatchSlug}`" class="condition-update-dispatch">
-                <span>{{ update.dispatchTitle }}</span>
-                <span class="material-symbols-outlined text-[13px]" aria-hidden="true">arrow_forward</span>
+                <span class="dispatch-link-label">{{ update.dispatchTitle }}</span>
+                <span class="material-symbols-outlined dispatch-link-arrow text-[13px]" aria-hidden="true">arrow_forward</span>
               </NuxtLink>
             </div>
             <p class="condition-update-note font-serif">
@@ -1343,20 +1343,22 @@ useHead({
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  background-color: var(--color-card-bg, #ffffff);
+  border: 1px solid var(--color-card-border, rgba(27, 46, 36, 0.16));
+  border-radius: 6px;
+  overflow: hidden;
 }
 
 .condition-update-card {
-  background-color: #ffffff;
-  border: 1px solid rgba(27, 46, 36, 0.14);
-  border-left: 3px solid var(--color-secondary, #d9531e);
-  border-radius: 8px;
-  padding: 14px 16px;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(27, 46, 36, 0.14);
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.condition-update-card:last-child {
+  border-bottom: none;
 }
 
 .condition-update-meta {
@@ -1367,6 +1369,8 @@ useHead({
   gap: 8px;
   font-size: 11px;
   letter-spacing: 0.04em;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed rgba(27, 46, 36, 0.12);
 }
 
 .condition-update-date {
@@ -1384,15 +1388,37 @@ useHead({
   text-decoration: none;
 }
 
-.condition-update-dispatch:hover {
+.condition-update-dispatch:hover,
+.condition-update-dispatch:focus-visible {
+  text-decoration: none;
+}
+
+.condition-update-dispatch:hover .dispatch-link-label,
+.condition-update-dispatch:focus-visible .dispatch-link-label {
   text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.dispatch-link-arrow {
+  transition: transform 0.15s ease;
+}
+
+.condition-update-dispatch:hover .dispatch-link-arrow,
+.condition-update-dispatch:focus-visible .dispatch-link-arrow {
+  transform: translateX(2px);
 }
 
 .condition-update-note {
   margin: 0;
   font-size: 15px;
-  line-height: 1.5;
+  line-height: 1.65;
   color: var(--color-on-surface, #1d1c14);
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(1.65em - 1px),
+    rgba(27, 46, 36, 0.08) 1.65em
+  );
+  background-size: 100% 1.65em;
 }
 
 /* PHOTO ARCHIVE */
