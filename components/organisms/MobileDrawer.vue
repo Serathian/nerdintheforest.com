@@ -359,7 +359,10 @@ function handleNavigate(note: FieldNote) {
 
 .all-locations-drawer-view {
   width: 100%;
-  height: 100%;
+  height: min(66vh, calc(100dvh - 156px));
+  max-height: min(66vh, calc(100dvh - 156px));
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   background-color: var(--color-surface-container-high, #e5d6b8);
@@ -408,8 +411,10 @@ function handleNavigate(note: FieldNote) {
 }
 
 .all-locations-scroll-list {
-  flex: 1 1 auto;
+  flex: 1 1 0%;
+  min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 12px 16px 24px;
   display: flex;
   flex-direction: column;
