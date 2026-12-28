@@ -78,6 +78,7 @@ async function loadSfc(
   const fieldPassMod = await import('../../composables/useFieldPass')
   const nitfCmsMod = await import('../../composables/useNitfCms')
   const formattersMod = await import('../../utils/formatters')
+  const seoMod = await import('../../utils/seo')
   const geoMod = await import('../../utils/geo')
   const gearLedgerMod = await import('../../utils/gearLedger')
   const tripNavigationMod = await import('../../utils/tripNavigation')
@@ -135,6 +136,7 @@ async function loadSfc(
     if (spec.includes('useFieldPass')) return fieldPassMod
     if (spec.includes('useNitfCms')) return nitfCmsMod
     if (spec.includes('formatters')) return formattersMod
+    if (spec.includes('utils/seo')) return seoMod
     if (spec.includes('geo')) return geoMod
     if (spec.includes('gearLedger')) return gearLedgerMod
     if (spec.includes('tripNavigation')) return tripNavigationMod

@@ -11,15 +11,26 @@ const { gearItems, gearInsights, loadoutKits, isLoading: isCmsLoading, error: cm
 const { pending: isGearPending } = await useAsyncData('nitf-gear-loadouts', () => fetchGear())
 const isGearLoading = computed(() => Boolean(isGearPending?.value || isCmsLoading.value))
 
+import { buildCanonicalUrl } from '~/utils/seo'
+
+const siteUrl =
+  (typeof useRuntimeConfig === 'function' ? (useRuntimeConfig().public?.siteUrl as string) : '') ||
+  'https://nerdintheforest.com'
+const loadoutsCanonicalUrl = buildCanonicalUrl(siteUrl, '/gear/loadouts')
+
 useHead({
   title: 'Field Loadouts — Gear Ledger | Nerd in the Forest',
+  link: [{ rel: 'canonical', href: loadoutsCanonicalUrl }],
   meta: [
     {
       name: 'description',
-      content: 'Seasonal Nordic packing manifests, base weights, and carried backcountry kits.'
+      content: 'Seasonal Pirkanmaa & Finnish hiking packing manifests (retkeilyvarusteet), base weights, and carried backcountry kits.'
     },
     { property: 'og:title', content: 'Field Loadouts — Gear Ledger | Nerd in the Forest' },
-    { property: 'og:description', content: 'Seasonal backcountry packing manifests and base weights.' }
+    { property: 'og:description', content: 'Seasonal backcountry packing manifests and base weights for Finland hiking.' },
+    { property: 'og:type', content: 'website' },
+    { property: 'og:url', content: loadoutsCanonicalUrl },
+    { property: 'og:site_name', content: 'Nerd in the Forest' }
   ]
 })
 

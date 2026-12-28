@@ -30,13 +30,14 @@ export function filterFieldNotes<T extends FieldNote>(
   return notes.filter((note) => {
     if (query) {
       const matchesTitle = note.title.toLowerCase().includes(query)
+      const matchesLocalName = (note.localName || '').toLowerCase().includes(query)
       const matchesDesc = (note.description || '').toLowerCase().includes(query)
       const matchesTag = note.numberTag.toLowerCase().includes(query)
       const matchesFeature = (note.footerFeature || '').toLowerCase().includes(query)
       const matchesArea =
         (note.area || '').toLowerCase().includes(query) ||
         (note.areaId || '').toLowerCase().includes(query)
-      if (!matchesTitle && !matchesDesc && !matchesTag && !matchesFeature && !matchesArea) {
+      if (!matchesTitle && !matchesLocalName && !matchesDesc && !matchesTag && !matchesFeature && !matchesArea) {
         return false
       }
     }

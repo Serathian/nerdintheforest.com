@@ -4,6 +4,8 @@ import { resolve } from 'node:path'
 import { mockLocations, mockDispatches } from '../../data/mockNordicTrail'
 import { getLocationVisits, getLocationMediaArchive, formatCoordinates } from '../../utils/formatters'
 import { transformCmsLocation, transformLocationToFieldNote } from '../../composables/useNitfCms'
+import { filterFieldNotes } from '../../utils/fieldNoteFilters'
+import { buildLocationSeo } from '../../utils/seo'
 
 describe('Dedicated Location Page Data Layer (/locations/[slug])', () => {
   it('resolves location details by slug with full metadata', () => {
@@ -190,5 +192,49 @@ describe('Dedicated Location Page Data Layer (/locations/[slug])', () => {
     expect(pageSrc).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))')
     expect(pageSrc).toMatch(/\.amenities-list\s*\{[\s\S]*?display:\s*grid;[\s\S]*?grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/)
     expect(pageSrc).toMatch(/\.amenity-item\s*\{[\s\S]*?min-width:\s*0;/)
+  })
+
+  it('#56 maps localName, supports bilingual search, and renders localName subtitle & SEO metadata', () => {
+    const loc = transformCmsLocation({
+      id: 201,
+      name: 'Kintulammi Lean-to',
+      local_name: 'Kintulammin laavu',
+      slug: 'kintulammi-lean-to',
+      category: 'lean_to',
+      latitude: 61.642,
+      longitude: 24.021,
+      elevation: 145,
+      summary: 'Quiet timber shelter in Kintulammi nature reserve.'
+    })
+    expect(loc.localName).toBe('Kintulammin laavu')
+
+    const note = transformLocationToFieldNote(loc, 'Pirkanmaa', 0, [])
+    expect(note.localName).toBe('Kintulammin laavu')
+
+    const byFi = filterFieldNotes([note], { searchQuery: 'kintulammin laavu' })
+    expect(byFi).toHaveLength(1)
+    const byEn = filterFieldNotes([note], { searchQuery: 'Kintulammi Lean-to' })
+    expect(byEn).toHaveLength(1)
+
+    const seoWithLocal = buildLocationSeo(loc, 'Pirkanmaa', [], 'https://nerdintheforest.com', false)
+    expect(seoWithLocal.jsonLd?.alternateName).toBe('Kintulammin laavu')
+
+    const locNoLocal = transformCmsLocation({
+      id: 202,
+      name: 'Unnamed Ridge',
+      slug: 'unnamed-ridge',
+      category: 'wild_camp',
+      latitude: 61.7,
+      longitude: 24.1
+    })
+    expect(locNoLocal.localName).toBeUndefined()
+    const seoWithoutLocal = buildLocationSeo(locNoLocal, 'Pirkanmaa', [], 'https://nerdintheforest.com', false)
+    expect('alternateName' in (seoWithoutLocal.jsonLd || {})).toBe(false)
+
+    const pageSrc = readFileSync(resolve(__dirname, '../../pages/locations/[slug].vue'), 'utf8')
+    expect(pageSrc).toContain('data-testid="location-local-name"')
+    expect(pageSrc).toContain('buildLocationSeo')
+    expect(pageSrc).toContain("rel: 'canonical'")
+    expect(pageSrc).toContain("property: 'og:locale:alternate'")
   })
 })

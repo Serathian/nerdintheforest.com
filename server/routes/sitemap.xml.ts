@@ -12,14 +12,14 @@ function escapeXml(value: string): string {
     .replaceAll("'", '&apos;')
 }
 
-async function fetchSlugs(url: string): Promise<Array<{ slug?: string; updatedAt?: string }>> {
+async function fetchSlugs(url: string): Promise<Array<{ id?: string | number; slug?: string; updatedAt?: string }>> {
   try {
     const res = await fetch(url, {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(3000),
     })
     if (!res.ok) return []
-    const data = (await res.json()) as { docs?: Array<{ slug?: string; updatedAt?: string }> }
+    const data = (await res.json()) as { docs?: Array<{ id?: string | number; slug?: string; updatedAt?: string }> }
     return Array.isArray(data.docs) ? data.docs : []
   } catch {
     return []
@@ -36,12 +36,20 @@ export default defineEventHandler(async (event) => {
     { loc: `${origin}/` },
     { loc: `${origin}/ledger` },
     { loc: `${origin}/gear` },
+    { loc: `${origin}/gear/loadouts` },
+    { loc: `${origin}/gear/locker` },
     { loc: `${origin}/ethos` },
+    { loc: `${origin}/terms` },
+    { loc: `${origin}/privacy` },
+    { loc: `${origin}/refund-policy` },
   ]
 
-  const [locations, dispatches] = await Promise.all([
+  const [locations, dispatches, gearItems, gearReviews, loadouts] = await Promise.all([
     fetchSlugs(`${cmsInternal}/nitf_locations?limit=200`),
     fetchSlugs(`${cmsInternal}/nitf_dispatches?where[status][equals]=published&limit=200`),
+    fetchSlugs(`${cmsInternal}/nitf_gear_items?limit=200`),
+    fetchSlugs(`${cmsInternal}/nitf_gear_reviews?limit=200`),
+    fetchSlugs(`${cmsInternal}/nitf_loadouts?limit=200`),
   ])
 
   for (const loc of locations) {
@@ -53,6 +61,27 @@ export default defineEventHandler(async (event) => {
   for (const dispatch of dispatches) {
     if (dispatch.slug) {
       entries.push({ loc: `${origin}/dispatches/${dispatch.slug}`, lastmod: dispatch.updatedAt })
+    }
+  }
+
+  for (const item of gearItems) {
+    const key = (item.slug || '').trim() || (item.id != null ? String(item.id) : '')
+    if (key) {
+      entries.push({ loc: `${origin}/gear/items/${encodeURIComponent(key)}`, lastmod: item.updatedAt })
+    }
+  }
+
+  for (const review of gearReviews) {
+    const key = (review.slug || '').trim() || (review.id != null ? String(review.id) : '')
+    if (key) {
+      entries.push({ loc: `${origin}/gear/reviews/${encodeURIComponent(key)}`, lastmod: review.updatedAt })
+    }
+  }
+
+  for (const loadout of loadouts) {
+    const key = (loadout.slug || '').trim() || (loadout.id != null ? String(loadout.id) : '')
+    if (key) {
+      entries.push({ loc: `${origin}/gear/loadouts/${encodeURIComponent(key)}`, lastmod: loadout.updatedAt })
     }
   }
 

@@ -95,6 +95,7 @@ export interface Location {
   id: string
   slug: string
   name: string
+  localName?: string
   area: Relation<Area>
   category: LocationCategory
   accessTier?: LocationAccessTier

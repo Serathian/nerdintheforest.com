@@ -91,6 +91,7 @@ async function loadSfcComponent(
   const fieldPassMod = await import('../../composables/useFieldPass')
   const nitfCmsMod = await import('../../composables/useNitfCms')
   const formattersMod = await import('../../utils/formatters')
+  const seoMod = await import('../../utils/seo')
   const geoMod = await import('../../utils/geo')
   const mapViewportMod = await import('../../utils/mapViewport')
   const dispatchInspMod = await import('../../utils/dispatchInspection')
@@ -148,6 +149,7 @@ async function loadSfcComponent(
     if (spec.includes('useNitfCms')) return nitfCmsMod
     if (spec.includes('useTrailheadNav')) return trailheadNavMod
     if (spec.includes('formatters')) return formattersMod
+    if (spec.includes('utils/seo')) return seoMod
     if (spec.includes('geo')) return geoMod
     if (spec.includes('mapViewport')) return mapViewportMod
     if (spec.includes('dispatchInspection')) return dispatchInspMod

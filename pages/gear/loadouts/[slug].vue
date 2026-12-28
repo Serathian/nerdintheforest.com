@@ -52,21 +52,37 @@ function handleOpenInsight(insight: GearInsight) {
   router.push(getGearReviewPath(insight))
 }
 
+import { buildCanonicalUrl } from '~/utils/seo'
+
+const gearLoadoutSiteUrl =
+  (typeof useRuntimeConfig === 'function' ? (useRuntimeConfig().public?.siteUrl as string) : '') ||
+  'https://nerdintheforest.com'
+
 useHead(() => {
   const kit = currentLoadout.value
+  const canonicalUrl = buildCanonicalUrl(gearLoadoutSiteUrl, `/gear/loadouts/${kit?.slug || route.params.slug || ''}`)
   if (kit) {
+    const desc = kit.description || `${kit.title} (${kit.season} loadout, ${kit.baseWeight}) packing manifest and carried gear.`
     return {
       title: `${kit.title} — Field Loadout | Nerd in the Forest`,
+      link: [{ rel: 'canonical', href: canonicalUrl }],
       meta: [
-        {
-          name: 'description',
-          content: kit.description || `${kit.title} (${kit.season} loadout, ${kit.baseWeight}) packing manifest and carried gear.`
-        }
+        { name: 'description', content: desc },
+        { property: 'og:title', content: `${kit.title} — Field Loadout | Nerd in the Forest` },
+        { property: 'og:description', content: desc },
+        { property: 'og:type', content: 'website' },
+        { property: 'og:url', content: canonicalUrl },
+        { property: 'og:site_name', content: 'Nerd in the Forest' }
       ]
     }
   }
   return {
-    title: 'Loadout Not Found — Gear Ledger | Nerd in the Forest'
+    title: 'Loadout Not Found — Gear Ledger | Nerd in the Forest',
+    link: [{ rel: 'canonical', href: canonicalUrl }],
+    meta: [
+      { property: 'og:url', content: canonicalUrl },
+      { property: 'og:site_name', content: 'Nerd in the Forest' }
+    ]
   }
 })
 </script>
