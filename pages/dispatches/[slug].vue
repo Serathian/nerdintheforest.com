@@ -2464,11 +2464,10 @@ useHead({
 
 .inline-location-update-card {
   margin: 22px 0;
-  padding: 14px 16px;
-  border-radius: 8px;
-  background-color: rgba(217, 83, 30, 0.06);
-  border: 1px solid rgba(217, 83, 30, 0.22);
-  border-left: 3px solid var(--color-secondary, #d9531e);
+  padding: 14px 18px;
+  border-radius: 6px;
+  background-color: var(--color-surface-container-low, #f7f0e2);
+  border: 1px solid var(--color-card-border, rgba(27, 46, 36, 0.16));
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -2508,7 +2507,9 @@ useHead({
   font-weight: 600;
   color: var(--color-primary, #1b2e24);
   text-decoration: none;
-  width: fit-content;
+  width: 100%;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed rgba(27, 46, 36, 0.14);
 }
 
 a.inline-lu-location:hover {
@@ -2524,7 +2525,13 @@ a.inline-lu-location:hover {
 .inline-lu-note {
   margin: 0;
   font-size: 15px;
-  line-height: 1.55;
+  line-height: 1.65;
   color: var(--color-on-surface, #1d1c14);
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(1.65em - 1px),
+    rgba(27, 46, 36, 0.08) 1.65em
+  );
+  background-size: 100% 1.65em;
 }
 </style>
