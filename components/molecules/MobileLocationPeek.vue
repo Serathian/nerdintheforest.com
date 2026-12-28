@@ -104,6 +104,31 @@ async function handleShare() {
       </h2>
     </div>
 
+    <!-- Latest Field Condition Update (if present) -->
+    <div
+      v-if="location.latestConditionUpdate"
+      class="peek-condition-update"
+      data-testid="peek-condition-update"
+    >
+      <div class="peek-condition-header font-mono">
+        <span class="peek-condition-label">
+          <span class="material-symbols-outlined peek-condition-icon" aria-hidden="true">fact_check</span>
+          <span>CONDITION UPDATE</span>
+        </span>
+        <span v-if="location.latestConditionUpdate.date" class="peek-condition-date">
+          {{ new Date(location.latestConditionUpdate.date).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+            timeZone: 'UTC'
+          }) }}
+        </span>
+      </div>
+      <p class="peek-condition-note font-serif">
+        {{ location.latestConditionUpdate.conditionNote }}
+      </p>
+    </div>
+
     <!-- Location Preview Photo / Video -->
     <div
       v-if="location.heroVideo || location.heroImage"
@@ -529,5 +554,49 @@ async function handleShare() {
 
 .btn-icon {
   font-size: 13px;
+}
+
+.peek-condition-update {
+  background-color: rgba(217, 83, 30, 0.06);
+  border: 1px solid rgba(217, 83, 30, 0.22);
+  border-left: 3px solid var(--color-secondary, #d9531e);
+  border-radius: 6px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.peek-condition-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.peek-condition-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-secondary, #d9531e);
+}
+
+.peek-condition-icon {
+  font-size: 12px;
+}
+
+.peek-condition-date {
+  color: var(--color-tertiary, #526056);
+}
+
+.peek-condition-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--color-on-surface, #1d1c14);
 }
 </style>

@@ -97,6 +97,7 @@ async function loadSfcComponent(
   const dispatchInspMod = await import('../../utils/dispatchInspection')
   const fieldNoteFiltersMod = await import('../../utils/fieldNoteFilters')
   const tripNavigationMod = await import('../../utils/tripNavigation')
+  const locationUpdatesMod = await import('../../utils/locationUpdates')
   const trailheadNavMod = await import('../../composables/useTrailheadNav')
 
   // Replace static import statements with destructuring from injected registry
@@ -155,6 +156,7 @@ async function loadSfcComponent(
     if (spec.includes('dispatchInspection')) return dispatchInspMod
     if (spec.includes('fieldNoteFilters')) return fieldNoteFiltersMod
     if (spec.includes('tripNavigation')) return tripNavigationMod
+    if (spec.includes('locationUpdates')) return locationUpdatesMod
     if (spec.endsWith('.vue')) {
       const baseName = spec.split('/').pop()!.replace('.vue', '')
       if (stubMap[baseName]) return { default: stubMap[baseName] }

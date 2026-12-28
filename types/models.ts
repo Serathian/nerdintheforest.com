@@ -121,6 +121,7 @@ export interface Location {
   trailGeometry?: Array<[number, number]>
   elevationGain?: number
   elevationLoss?: number
+  updatedAt?: string
 
   // Client-populated / Virtual relations:
   dispatches?: Dispatch[]
@@ -149,6 +150,13 @@ export interface DispatchGalleryItem {
   caption?: string
 }
 
+export interface DispatchLocationUpdate {
+  id?: string
+  location: Relation<Location>
+  conditionNote: string
+  date?: string
+}
+
 export interface Trip {
   id: string
   slug: string
@@ -170,6 +178,7 @@ export interface Dispatch {
   trip?: Relation<Trip>
   dayNumber?: number
   locations: Relation<Location>[]
+  locationUpdates?: DispatchLocationUpdate[]
   loadout?: Relation<Loadout>
   gallery?: DispatchGalleryItem[]
   excerpt?: string         // summary for ledger cards

@@ -339,6 +339,19 @@ describe('Mobile Map View Component Specifications', () => {
     expect(drawerSrc).toContain('tab-title="FIELD DISPATCHES"')
     expect(drawerSrc).toContain(':tab-count="availableDispatches.length"')
   })
+
+  it('#29 caps MobileRecentLocationsCarousel to 8 items and wires View all vertical list in MobileDrawer', () => {
+    const carouselSrc = readFileSync(resolve(process.cwd(), 'components/molecules/MobileRecentLocationsCarousel.vue'), 'utf8')
+    expect(carouselSrc).toContain('RECENTLY_UPDATED_LIMIT')
+    expect(carouselSrc).toContain('slice(0, RECENTLY_UPDATED_LIMIT)')
+    expect(carouselSrc).toContain('data-testid="recently-updated-view-all"')
+    expect(carouselSrc).toContain("emit('view-all')")
+
+    const drawerSrc = readFileSync(resolve(process.cwd(), 'components/organisms/MobileDrawer.vue'), 'utf8')
+    expect(drawerSrc).toContain('@view-all="isViewingAllLocations = true"')
+    expect(drawerSrc).toContain('data-testid="all-locations-vertical-list"')
+    expect(drawerSrc).toContain('data-testid="view-all-back-btn"')
+  })
 })
 
 

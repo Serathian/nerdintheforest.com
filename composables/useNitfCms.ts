@@ -28,6 +28,8 @@ import type {
   Location,
   LocationAccessTier,
   Dispatch,
+  DispatchLocationUpdate,
+  Relation,
   Trip,
   Area,
   LocationAmenity,
@@ -51,6 +53,7 @@ import type {
 import { DEFAULT_LEGAL_SETTINGS, mapCmsLegalSettings } from '../utils/legalDefaults'
 import { getLocationVisits, getAmenityMeta, calculateReadTime, getLocationMediaArchive, extractYouTubeId } from '../utils/formatters'
 import { normalizeTrailGeometry } from '../utils/dispatchInspection'
+import { getLocationActivityTimestamp, getLocationConditionUpdates } from '../utils/locationUpdates'
 
 export type TransformedFieldNote = MockFieldNote
 export type TransformedMapWaypoint = MockMapWaypoint
@@ -384,6 +387,7 @@ export function transformCmsLocation(doc: any): Location {
     youtubeUrl: resolvedYoutubeUrl,
     youtubeId: resolvedYoutubeId,
     coverImage,
+    updatedAt: doc.updatedAt || doc.updated_at || undefined,
     dispatches: []
   }
 }
@@ -505,6 +509,38 @@ export function transformCmsDispatch(doc: any): Dispatch {
   const rawDayNumber = doc.day_number ?? doc.dayNumber
   const resolvedDayNumber = rawDayNumber != null ? Number(rawDayNumber) : undefined
 
+  const rawLocationUpdates = Array.isArray(doc.location_updates)
+    ? doc.location_updates
+    : Array.isArray(doc.locationUpdates)
+      ? doc.locationUpdates
+      : []
+  const locationUpdates: DispatchLocationUpdate[] = rawLocationUpdates
+    .map((entry: any): DispatchLocationUpdate | null => {
+      if (!entry || !entry.location) return null
+      const conditionNote = String(entry.condition_note ?? entry.conditionNote ?? '').trim()
+      if (!conditionNote) return null
+      const loc = entry.location
+      const resolvedLocation: Relation<Location> = typeof loc === 'object' && loc !== null
+        ? {
+            id: loc.slug || String(loc.id),
+            slug: loc.slug || String(loc.id),
+            name: loc.name || loc.title || 'Waypoint',
+            area: typeof loc.area === 'object' && loc.area !== null ? (loc.area.slug || String(loc.area.id)) : String(loc.area || ''),
+            category: loc.category || 'lean_to',
+            latitude: loc.latitude != null ? Number(loc.latitude) : 0,
+            longitude: loc.longitude != null ? Number(loc.longitude) : 0,
+            amenities: Array.isArray(loc.amenities) ? loc.amenities : []
+          }
+        : String(loc)
+      return {
+        id: entry.id != null ? String(entry.id) : undefined,
+        location: resolvedLocation,
+        conditionNote,
+        date: entry.date ? String(entry.date) : undefined
+      }
+    })
+    .filter((entry): entry is DispatchLocationUpdate => entry !== null)
+
   return {
     id: slugStr,
     slug: slugStr,
@@ -516,6 +552,7 @@ export function transformCmsDispatch(doc: any): Dispatch {
     trip: resolvedTrip,
     dayNumber: resolvedDayNumber,
     locations: locationsList,
+    ...(locationUpdates.length > 0 ? { locationUpdates } : {}),
     loadout: resolvedLoadout,
     gallery: galleryList,
     excerpt: doc.excerpt || '',
@@ -554,6 +591,17 @@ export function transformLocationToFieldNote(
   }
 
   const latestDispatch = linked[0]
+  const conditionUpdates = getLocationConditionUpdates(loc, dispatches)
+  const activityMs = getLocationActivityTimestamp(loc, dispatches)
+  const lastUpdatedAt = activityMs > 0 ? new Date(activityMs).toISOString() : undefined
+  const formattedActivityDate = lastUpdatedAt
+    ? new Date(lastUpdatedAt).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        timeZone: 'UTC'
+      })
+    : 'Unvisited'
   const mediaArchive = getLocationMediaArchive(loc, dispatches)
   const resolvedYoutubeId = loc.youtubeId || extractYouTubeId(loc.youtubeUrl) || undefined
   const resolvedHeroImage =
@@ -573,9 +621,8 @@ export function transformLocationToFieldNote(
     areaId,
     area: areaName || 'Wilderness Area',
     description: loc.summary || 'Tactile backcountry survey note from the Nordic field.',
-    timeAgo: latestDispatch?.publishedAt
-      ? new Date(latestDispatch.publishedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-      : 'Unvisited',
+    timeAgo: formattedActivityDate,
+    updatedAt: lastUpdatedAt,
     visitedCount: visitCount,
     amenities: amenitiesList,
     footerFeature: loc.trailhead ? 'Trailhead linked' : 'Wilderness location',
@@ -598,12 +645,13 @@ export function transformLocationToFieldNote(
     youtubeUrl: loc.youtubeUrl,
     youtubeId: resolvedYoutubeId,
     slug: loc.slug,
-    date: latestDispatch ? latestDispatch.publishedAt : 'OCT 03, 2026 // UNVISITED',
+    date: lastUpdatedAt || latestDispatch?.publishedAt || 'OCT 03, 2026 // UNVISITED',
     readTime: latestDispatch ? calculateReadTime(latestDispatch.content) : 'NO LOG',
     weather: latestDispatch?.weather || 'UNSURVEYED',
     heroImage: resolvedHeroImage,
     content: loc.summary ? [loc.summary] : ['Surveyed backcountry location.'],
     gallery: mediaArchive.map(m => ({ url: m.thumbnailUrl || m.url, caption: m.caption || m.alt })),
+    ...(conditionUpdates[0] ? { latestConditionUpdate: conditionUpdates[0] } : {}),
     dispatches: linked.map(d => ({
       id: d.id,
       slug: d.slug,

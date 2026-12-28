@@ -20,6 +20,7 @@ import { useTrailheadNav } from '~/composables/useTrailheadNav'
 import { useNitfCms, captureSsrCookieHeader } from '~/composables/useNitfCms'
 import { useFieldPass } from '~/composables/useFieldPass'
 import { buildLocationSeo } from '~/utils/seo'
+import { getLocationConditionUpdates } from '~/utils/locationUpdates'
 
 const { openTrailheadModal } = useTrailheadNav()
 const siteUrl =
@@ -140,6 +141,11 @@ const areaName = computed(() => {
 const visitData = computed(() => {
   if (!currentLocation.value) return { isVisited: false, visitCount: 0, dispatches: [] }
   return getLocationVisits(currentLocation.value, dispatches.value)
+})
+
+const conditionUpdates = computed(() => {
+  if (!currentLocation.value) return []
+  return getLocationConditionUpdates(currentLocation.value, dispatches.value)
 })
 
 const photoArchive = computed(() => {
@@ -534,6 +540,42 @@ useHead({
               :destination-name="currentLocation.name" />
           </div>
         </div>
+      </section>
+
+      <!-- Field Condition Updates (Chronological feed from linked published dispatches) -->
+      <section
+        v-if="conditionUpdates.length > 0"
+        class="condition-updates-section"
+        data-testid="location-condition-updates"
+      >
+        <div class="section-title-row font-mono">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-secondary">fact_check</span>
+            <h2>FIELD CONDITION UPDATES ({{ conditionUpdates.length }})</h2>
+          </div>
+        </div>
+
+        <ol class="condition-updates-list">
+          <li v-for="update in conditionUpdates" :key="update.id" class="condition-update-card">
+            <div class="condition-update-meta font-mono">
+              <span class="condition-update-date">
+                {{ update.date ? new Date(update.date).toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                  timeZone: 'UTC'
+                }) : 'RECENT SURVEY' }}
+              </span>
+              <NuxtLink :to="`/dispatches/${update.dispatchSlug}`" class="condition-update-dispatch">
+                <span>{{ update.dispatchTitle }}</span>
+                <span class="material-symbols-outlined text-[13px]" aria-hidden="true">arrow_forward</span>
+              </NuxtLink>
+            </div>
+            <p class="condition-update-note font-serif">
+              {{ update.conditionNote }}
+            </p>
+          </li>
+        </ol>
       </section>
 
       <!-- Living Photo Archive (Seasonal Photographic Record) -->
@@ -1289,6 +1331,67 @@ useHead({
 
 .th-val {
   font-weight: 600;
+  color: var(--color-on-surface, #1d1c14);
+}
+
+/* FIELD CONDITION UPDATES */
+.condition-updates-section {
+  margin-bottom: 40px;
+}
+
+.condition-updates-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.condition-update-card {
+  background-color: #ffffff;
+  border: 1px solid rgba(27, 46, 36, 0.14);
+  border-left: 3px solid var(--color-secondary, #d9531e);
+  border-radius: 8px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.condition-update-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.condition-update-date {
+  font-weight: 700;
+  color: var(--color-tertiary, #526056);
+  text-transform: uppercase;
+}
+
+.condition-update-dispatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--color-secondary, #d9531e);
+  text-decoration: none;
+}
+
+.condition-update-dispatch:hover {
+  text-decoration: underline;
+}
+
+.condition-update-note {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
   color: var(--color-on-surface, #1d1c14);
 }
 

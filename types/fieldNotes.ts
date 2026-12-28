@@ -28,6 +28,14 @@ export interface LinkedDispatch {
   isFieldPass?: boolean
 }
 
+export interface LocationConditionUpdate {
+  id: string
+  dispatchSlug: string
+  dispatchTitle: string
+  conditionNote: string
+  date: string
+}
+
 export interface FieldNote {
   id: string
   numberTag: string
@@ -66,11 +74,13 @@ export interface FieldNote {
   accessTier?: 'public' | 'field_pass'
   isFieldPass?: boolean
   slug?: string
+  updatedAt?: string
   date?: string
   readTime?: string
   weather?: string
   heroImage?: string
   content?: string[]
   dispatches?: LinkedDispatch[]
+  latestConditionUpdate?: LocationConditionUpdate
   trailhead?: Trailhead
 }

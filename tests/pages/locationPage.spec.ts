@@ -237,4 +237,15 @@ describe('Dedicated Location Page Data Layer (/locations/[slug])', () => {
     expect(pageSrc).toContain("rel: 'canonical'")
     expect(pageSrc).toContain("property: 'og:locale:alternate'")
   })
+
+  it('#62 renders Field Condition Updates feed on location dossier and latest update on MobileLocationPeek', () => {
+    const pageSrc = readFileSync(resolve(__dirname, '../../pages/locations/[slug].vue'), 'utf8')
+    expect(pageSrc).toContain('getLocationConditionUpdates')
+    expect(pageSrc).toContain('data-testid="location-condition-updates"')
+    expect(pageSrc).toContain('FIELD CONDITION UPDATES')
+
+    const peekSrc = readFileSync(resolve(__dirname, '../../components/molecules/MobileLocationPeek.vue'), 'utf8')
+    expect(peekSrc).toContain('location.latestConditionUpdate')
+    expect(peekSrc).toContain('data-testid="peek-condition-update"')
+  })
 })
