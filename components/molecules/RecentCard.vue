@@ -93,13 +93,6 @@ const formattedUpdated = computed(() => {
         <span class="material-symbols-outlined check-icon">check_circle</span>
         <span>VISITED {{ visitedCount }}x</span>
       </span>
-      <span
-        v-else
-        class="visited-badge unvisited"
-      >
-        <span class="material-symbols-outlined check-icon">radio_button_unchecked</span>
-        <span>NOT VISITED</span>
-      </span>
     </div>
 
     <!-- Location Name & Last Updated -->

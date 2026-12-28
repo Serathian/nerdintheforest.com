@@ -83,10 +83,6 @@ async function handleShare() {
           <span class="material-symbols-outlined check-icon">check_circle</span>
           VISITED {{ location.visitedCount }}x
         </span>
-        <span v-else class="visited-badge unvisited font-mono">
-          <span class="material-symbols-outlined check-icon">radio_button_unchecked</span>
-          NOT VISITED
-        </span>
       </div>
 
       <!-- Close Button (Returns to Search & Filter only) -->

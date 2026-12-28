@@ -123,12 +123,6 @@ function handleNavigateTrailhead() {
               <span class="material-symbols-outlined text-[10px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
               VISITED {{ note.visitedCount }}x
             </span>
-            <span
-              v-else
-              class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-label-sm text-[9px] font-mono font-medium uppercase bg-surface-container text-on-surface-variant border border-outline/30"
-            >
-              NOT VISITED
-            </span>
           </div>
 
           <button
