@@ -38,15 +38,26 @@ const { gearItems, gearTypes, gearInsights, loadoutKits, gearCategories, lockerG
 const { pending: isGearPending } = await useAsyncData('nitf-gear-ledger', () => fetchGear())
 const isGearLoading = computed(() => Boolean(isGearPending?.value || isCmsLoading.value))
 
+import { buildCanonicalUrl } from '~/utils/seo'
+
+const siteUrl =
+  (typeof useRuntimeConfig === 'function' ? (useRuntimeConfig().public?.siteUrl as string) : '') ||
+  'https://nerdintheforest.com'
+const lockerCanonicalUrl = buildCanonicalUrl(siteUrl, '/gear/locker')
+
 useHead({
   title: 'Equipment Locker — Gear Ledger | Nerd in the Forest',
+  link: [{ rel: 'canonical', href: lockerCanonicalUrl }],
   meta: [
     {
       name: 'description',
-      content: 'Surveyed backcountry equipment inventory, weights, and kit membership.'
+      content: 'Surveyed backcountry equipment inventory, weights, and kit membership for Pirkanmaa & Nordic retkeily.'
     },
     { property: 'og:title', content: 'Equipment Locker — Gear Ledger | Nerd in the Forest' },
-    { property: 'og:description', content: 'Surveyed backcountry equipment inventory and weights.' }
+    { property: 'og:description', content: 'Surveyed backcountry equipment inventory and weights.' },
+    { property: 'og:type', content: 'website' },
+    { property: 'og:url', content: lockerCanonicalUrl },
+    { property: 'og:site_name', content: 'Nerd in the Forest' }
   ]
 })
 

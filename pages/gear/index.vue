@@ -28,15 +28,26 @@ if (initialLegacyRedirect) {
   await navigateTo(initialLegacyRedirect, { replace: true })
 }
 
+import { buildCanonicalUrl } from '~/utils/seo'
+
+const siteUrl =
+  (typeof useRuntimeConfig === 'function' ? (useRuntimeConfig().public?.siteUrl as string) : '') ||
+  'https://nerdintheforest.com'
+const gearCanonicalUrl = buildCanonicalUrl(siteUrl, '/gear')
+
 useHead({
-  title: 'Gear Reviews & Insights — Nerd in the Forest',
+  title: 'Gear Reviews & Insights — Pirkanmaa Hiking & Retkeily | Nerd in the Forest',
+  link: [{ rel: 'canonical', href: gearCanonicalUrl }],
   meta: [
     {
       name: 'description',
-      content: 'Tested equipment inventory, durability observations, and field survival gear reviews.'
+      content: 'Tested backcountry equipment inventory, durability observations, and Finnish retkeily & hiking gear reviews.'
     },
     { property: 'og:title', content: 'Gear Reviews & Insights — Nerd in the Forest' },
-    { property: 'og:description', content: 'Surveyed backcountry equipment reviews and durability logs.' }
+    { property: 'og:description', content: 'Surveyed backcountry equipment reviews and durability logs from Pirkanmaa & Finland.' },
+    { property: 'og:type', content: 'website' },
+    { property: 'og:url', content: gearCanonicalUrl },
+    { property: 'og:site_name', content: 'Nerd in the Forest' }
   ]
 })
 

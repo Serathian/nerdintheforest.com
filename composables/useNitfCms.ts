@@ -346,11 +346,14 @@ export function transformCmsLocation(doc: any): Location {
 
   const resolvedYoutubeUrl = (doc.youtube_url || doc.youtubeUrl || '').trim() || undefined
   const resolvedYoutubeId = (doc.youtube_id || doc.youtubeId || extractYouTubeId(resolvedYoutubeUrl) || '').trim() || undefined
+  const rawLocalName = doc.local_name ?? doc.localName
+  const localName = typeof rawLocalName === 'string' && rawLocalName.trim() ? rawLocalName.trim() : undefined
 
   return {
     id: doc.slug || String(doc.id),
     slug: doc.slug || String(doc.id),
     name: doc.name || 'Survey Waypoint',
+    localName,
     area: areaId,
     category: cat,
     accessTier,
@@ -566,6 +569,7 @@ export function transformLocationToFieldNote(
     id: loc.id,
     numberTag: `#${String(index + 1).padStart(2, '0')} ${categoryMeta.label.toUpperCase()}`,
     title: loc.name,
+    localName: loc.localName,
     areaId,
     area: areaName || 'Wilderness Area',
     description: loc.summary || 'Tactile backcountry survey note from the Nordic field.',

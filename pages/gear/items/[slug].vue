@@ -145,23 +145,39 @@ function formatTripDate(raw?: string): string {
   return parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()
 }
 
+import { buildCanonicalUrl } from '~/utils/seo'
+
+const gearItemSiteUrl =
+  (typeof useRuntimeConfig === 'function' ? (useRuntimeConfig().public?.siteUrl as string) : '') ||
+  'https://nerdintheforest.com'
+
 useHead(() => {
   const item = currentItem.value
+  const canonicalUrl = buildCanonicalUrl(gearItemSiteUrl, `/gear/items/${item?.slug || route.params.slug || ''}`)
   if (item) {
     const fullName = `${item.brand} ${item.name}`.trim()
+    const desc = item.notes || item.specNote || `${fullName} (${formatWeight(item.weightGrams)}) field specifications, trips, and kit history.`
     return {
       title: `${fullName} — Gear Ledger | Nerd in the Forest`,
+      link: [{ rel: 'canonical', href: canonicalUrl }],
       meta: [
-        {
-          name: 'description',
-          content: item.notes || item.specNote || `${fullName} (${formatWeight(item.weightGrams)}) field specifications, trips, and kit history.`
-        }
+        { name: 'description', content: desc },
+        { property: 'og:title', content: `${fullName} — Gear Ledger | Nerd in the Forest` },
+        { property: 'og:description', content: desc },
+        { property: 'og:type', content: 'website' },
+        { property: 'og:url', content: canonicalUrl },
+        { property: 'og:site_name', content: 'Nerd in the Forest' }
       ]
     }
   }
 
   return {
-    title: 'Gear Entry Not Found — Gear Ledger | Nerd in the Forest'
+    title: 'Gear Entry Not Found — Gear Ledger | Nerd in the Forest',
+    link: [{ rel: 'canonical', href: canonicalUrl }],
+    meta: [
+      { property: 'og:url', content: canonicalUrl },
+      { property: 'og:site_name', content: 'Nerd in the Forest' }
+    ]
   }
 })
 </script>

@@ -10,16 +10,26 @@ import { buildLedgerEntries } from '~/utils/tripNavigation'
 import LedgerTripGroup from '~/components/molecules/LedgerTripGroup.vue'
 import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
 import LedgerFilterModal, { type LedgerFilterState } from '~/components/organisms/LedgerFilterModal.vue'
+import { buildCanonicalUrl } from '~/utils/seo'
+
+const siteUrl =
+  (typeof useRuntimeConfig === 'function' ? (useRuntimeConfig().public?.siteUrl as string) : '') ||
+  'https://nerdintheforest.com'
+const ledgerCanonicalUrl = buildCanonicalUrl(siteUrl, '/ledger')
 
 useHead({
-  title: 'Field Ledger & Dispatches — Nerd in the Forest',
+  title: 'Field Ledger & Dispatches — Pirkanmaa Hiking & Retkeily | Nerd in the Forest',
+  link: [{ rel: 'canonical', href: ledgerCanonicalUrl }],
   meta: [
     {
       name: 'description',
-      content: 'Chronological expedition field notes, backcountry shelter observations, and Nordic trail dispatches.'
+      content: 'Chronological expedition field notes, Pirkanmaa laavu & backcountry shelter observations, and Finnish retkeily trail dispatches.'
     },
-    { property: 'og:title', content: 'Field Ledger & Dispatches — Nerd in the Forest' },
-    { property: 'og:description', content: 'Surveyed expedition archives and backcountry observations.' }
+    { property: 'og:title', content: 'Field Ledger & Dispatches — Pirkanmaa Hiking & Retkeily | Nerd in the Forest' },
+    { property: 'og:description', content: 'Surveyed expedition archives, Pirkanmaa hiking logs, and backcountry retkeily observations.' },
+    { property: 'og:type', content: 'website' },
+    { property: 'og:url', content: ledgerCanonicalUrl },
+    { property: 'og:site_name', content: 'Nerd in the Forest' }
   ]
 })
 
@@ -173,7 +183,7 @@ const searchFilteredDispatches = computed(() => {
       d.primaryArea,
       d.loadoutTitle,
       ...(d.content || []).map(block => (typeof block === 'string' ? block : [block.alt, block.caption].filter(Boolean).join(' '))),
-      ...d.resolvedLocs.map(l => `${l.name} ${l.category} ${l.areaName}`)
+      ...d.resolvedLocs.map(l => `${l.name} ${l.localName || ''} ${l.category} ${l.areaName}`)
     ]
       .filter(Boolean)
       .join(' ')
@@ -206,7 +216,7 @@ const filteredDispatches = computed(() => {
         d.loadoutTitle,
         d.tripTitle,
         ...(d.content || []).map(block => (typeof block === 'string' ? block : [block.alt, block.caption].filter(Boolean).join(' '))),
-        ...d.resolvedLocs.map(l => `${l.name} ${l.category} ${l.areaName}`)
+        ...d.resolvedLocs.map(l => `${l.name} ${l.localName || ''} ${l.category} ${l.areaName}`)
       ]
         .filter(Boolean)
         .join(' ')

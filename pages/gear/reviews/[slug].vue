@@ -61,23 +61,37 @@ const relatedInsights = computed<GearInsight[]>(() => {
   )
 })
 
+import { buildCanonicalUrl } from '~/utils/seo'
+
+const gearReviewSiteUrl =
+  (typeof useRuntimeConfig === 'function' ? (useRuntimeConfig().public?.siteUrl as string) : '') ||
+  'https://nerdintheforest.com'
+
 useHead(() => {
   const insight = currentInsight.value
+  const canonicalUrl = buildCanonicalUrl(gearReviewSiteUrl, `/gear/reviews/${insight?.slug || route.params.slug || ''}`)
   if (insight) {
+    const desc = insight.summary || `${insight.equipmentTested} field review and durability log.`
     return {
       title: `${insight.title} — Gear Review | Nerd in the Forest`,
+      link: [{ rel: 'canonical', href: canonicalUrl }],
       meta: [
-        {
-          name: 'description',
-          content: insight.summary || `${insight.equipmentTested} field review and durability log.`
-        },
+        { name: 'description', content: desc },
         { property: 'og:title', content: `${insight.title} — Gear Review | Nerd in the Forest` },
-        { property: 'og:description', content: insight.summary || '' }
+        { property: 'og:description', content: desc },
+        { property: 'og:type', content: 'article' },
+        { property: 'og:url', content: canonicalUrl },
+        { property: 'og:site_name', content: 'Nerd in the Forest' }
       ]
     }
   }
   return {
-    title: 'Gear Review Not Found — Gear Ledger | Nerd in the Forest'
+    title: 'Gear Review Not Found — Gear Ledger | Nerd in the Forest',
+    link: [{ rel: 'canonical', href: canonicalUrl }],
+    meta: [
+      { property: 'og:url', content: canonicalUrl },
+      { property: 'og:site_name', content: 'Nerd in the Forest' }
+    ]
   }
 })
 </script>

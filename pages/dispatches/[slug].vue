@@ -10,10 +10,14 @@ import { buildTripNavigation } from '~/utils/tripNavigation'
 import DispatchTripNav from '~/components/DispatchTripNav.vue'
 import FieldPassGateCard from '~/components/molecules/FieldPassGateCard.vue'
 import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
+import { buildCanonicalUrl } from '~/utils/seo'
 
 const route = useRoute()
 const router = useRouter()
 const slug = computed(() => String(route.params.slug || ''))
+const dispatchSiteUrl =
+  (typeof useRuntimeConfig === 'function' ? (useRuntimeConfig().public?.siteUrl as string) : '') ||
+  'https://nerdintheforest.com'
 
 // Capture SSR cookie header synchronously before any await (Nuxt 3 loses instance context after await).
 // Kept strictly in closure memory — never stored in useState.
@@ -445,14 +449,21 @@ const safeHeroMetaImage = computed(() => {
   return heroImageUrl.value
 })
 
+const dispatchCanonicalUrl = computed(() =>
+  buildCanonicalUrl(dispatchSiteUrl, `/dispatches/${currentDispatch.value?.slug || slug.value}`)
+)
+
 useHead({
   title: pageTitle,
+  link: computed(() => [{ rel: 'canonical', href: dispatchCanonicalUrl.value }]),
   meta: computed(() => {
     const baseMeta: Array<Record<string, any>> = [
       { name: 'description', content: pageDescription.value },
       { property: 'og:title', content: pageTitle.value },
       { property: 'og:description', content: pageDescription.value },
       { property: 'og:type', content: 'article' },
+      { property: 'og:url', content: dispatchCanonicalUrl.value },
+      { property: 'og:site_name', content: 'Nerd in the Forest' },
       { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: pageTitle.value },
       { name: 'twitter:description', content: pageDescription.value }

@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /field-pass/verify
+
+Sitemap: https://nerdintheforest.com/sitemap.xml

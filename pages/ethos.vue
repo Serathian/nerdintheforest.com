@@ -1,20 +1,30 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { ETHOS_HERO_IMAGE, ETHOS_PRINCIPLES, getEthosTelemetry } from '~/utils/ethos'
+import { buildCanonicalUrl } from '~/utils/seo'
+
+const siteUrl =
+  (typeof useRuntimeConfig === 'function' ? (useRuntimeConfig().public?.siteUrl as string) : '') ||
+  'https://nerdintheforest.com'
+const canonicalUrl = buildCanonicalUrl(siteUrl, '/ethos')
 
 useHead({
   title: 'Why I Go Into the Woods — Field Ethos | Nerd in the Forest',
+  link: [{ rel: 'canonical', href: canonicalUrl }],
   meta: [
     {
       name: 'description',
       content:
-        'The personal story and Nordic field ethos behind Nerd in the Forest: balancing weekday software work with quiet woods, wild-camping respect, and honest gear insights.'
+        'The personal story and Nordic field ethos behind Nerd in the Forest: balancing weekday software work with quiet Pirkanmaa woods, retkeily, wild-camping respect, and honest gear insights.'
     },
     { property: 'og:title', content: 'Why I Go Into the Woods — Nerd in the Forest' },
     {
       property: 'og:description',
-      content: 'Personal field ethos, mapping principles, and Nordic backcountry notes from Nerd in the Forest.'
+      content: 'Personal field ethos, mapping principles, and Pirkanmaa & Finnish backcountry retkeily notes from Nerd in the Forest.'
     },
+    { property: 'og:type', content: 'article' },
+    { property: 'og:url', content: canonicalUrl },
+    { property: 'og:site_name', content: 'Nerd in the Forest' },
     { property: 'og:image', content: ETHOS_HERO_IMAGE }
   ]
 })

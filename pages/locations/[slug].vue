@@ -19,8 +19,12 @@ import LoadingSpinner from '~/components/atoms/LoadingSpinner.vue'
 import { useTrailheadNav } from '~/composables/useTrailheadNav'
 import { useNitfCms, captureSsrCookieHeader } from '~/composables/useNitfCms'
 import { useFieldPass } from '~/composables/useFieldPass'
+import { buildLocationSeo } from '~/utils/seo'
 
 const { openTrailheadModal } = useTrailheadNav()
+const siteUrl =
+  (typeof useRuntimeConfig === 'function' ? (useRuntimeConfig().public?.siteUrl as string) : '') ||
+  'https://nerdintheforest.com'
 
 const route = useRoute()
 const router = useRouter()
@@ -201,20 +205,19 @@ function openInAtlasMap() {
 }
 
 // SEO & Structured Data (JSON-LD)
-const pageTitle = computed(() => {
-  if (!currentLocation.value) {
-    return isGateLocked.value
-      ? 'Quiet Location Dossier — Field Pass Required | Nerd in the Forest'
-      : 'Survey Waypoint — Nerd in the Forest'
-  }
-  return `${currentLocation.value.name} — ${areaName.value} Field Survey | Nerd in the Forest`
-})
+const locationSeo = computed(() =>
+  buildLocationSeo(
+    currentLocation.value,
+    areaName.value,
+    photoArchive.value,
+    siteUrl,
+    isGateLocked.value,
+    `/locations/${slug.value}`
+  )
+)
 
-const pageDescription = computed(() => {
-  if (!currentLocation.value) return 'Tactile Scandinavian topographical survey notes and backcountry waypoint dossier.'
-  const elev = currentLocation.value.elevation ? `at ${currentLocation.value.elevation}m elevation` : ''
-  return `${currentLocation.value.name} in ${areaName.value} ${elev}. ${currentLocation.value.summary || 'Backcountry surveyed waypoint, amenities, coordinates, and seasonal field photos.'}`
-})
+const pageTitle = computed(() => locationSeo.value.title)
+const pageDescription = computed(() => locationSeo.value.description)
 
 const coverImageUrl = computed(() => {
   if (!currentLocation.value) return ''
@@ -238,12 +241,20 @@ const hasHeroVideo = computed(() => Boolean(heroVideoUrl.value || resolvedYoutub
 
 useHead({
   title: pageTitle,
+  link: computed(() => [
+    { rel: 'canonical', href: locationSeo.value.canonicalUrl }
+  ]),
   meta: computed(() => {
     const baseMeta: Array<Record<string, any>> = [
       { name: 'description', content: pageDescription.value },
+      { name: 'keywords', content: locationSeo.value.keywords },
       { property: 'og:title', content: pageTitle.value },
       { property: 'og:description', content: pageDescription.value },
       { property: 'og:type', content: 'place' },
+      { property: 'og:url', content: locationSeo.value.canonicalUrl },
+      { property: 'og:site_name', content: 'Nerd in the Forest' },
+      { property: 'og:locale', content: 'en_US' },
+      { property: 'og:locale:alternate', content: 'fi_FI' },
       { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: pageTitle.value },
       { name: 'twitter:description', content: pageDescription.value }
@@ -257,33 +268,11 @@ useHead({
     return baseMeta
   }),
   script: computed(() => {
-    if (!currentLocation.value) return []
-    const jsonLd = {
-      '@context': 'https://schema.org',
-      '@type': 'Place',
-      'name': currentLocation.value.name,
-      'description': currentLocation.value.summary,
-      'geo': {
-        '@type': 'GeoCoordinates',
-        'latitude': currentLocation.value.latitude,
-        'longitude': currentLocation.value.longitude,
-        'elevation': currentLocation.value.elevation
-      },
-      'amenityFeature': (currentLocation.value.amenities || []).map(a => ({
-        '@type': 'LocationFeatureSpecification',
-        'name': getAmenityMeta(a).label,
-        'value': true
-      })),
-      'photo': photoArchive.value.map(p => ({
-        '@type': 'ImageObject',
-        'contentUrl': p.url,
-        'caption': p.caption || p.alt
-      }))
-    }
+    if (!locationSeo.value.jsonLd) return []
     return [
       {
         type: 'application/ld+json',
-        children: JSON.stringify(jsonLd)
+        children: JSON.stringify(locationSeo.value.jsonLd)
       }
     ]
   })
@@ -393,6 +382,9 @@ useHead({
           <h1 class="location-title font-serif">
             {{ currentLocation.name }}
           </h1>
+          <p v-if="locationSeo.hasDistinctLocalName" class="location-local-name font-mono" data-testid="location-local-name">
+            {{ currentLocation.localName }}
+          </p>
 
           <p class="location-summary font-serif">
             {{ currentLocation.summary || 'Tactile surveyed backcountry waypoint with field amenities and trail access.'
@@ -1052,6 +1044,14 @@ useHead({
   .location-title {
     font-size: 40px;
   }
+}
+
+.location-local-name {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--color-on-surface-variant, #5b625c);
+  margin-top: -6px;
+  margin-bottom: 14px;
 }
 
 .location-summary {

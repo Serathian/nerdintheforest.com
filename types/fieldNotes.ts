@@ -32,6 +32,7 @@ export interface FieldNote {
   id: string
   numberTag: string
   title: string
+  localName?: string
   areaId?: string
   area?: string
   description?: string

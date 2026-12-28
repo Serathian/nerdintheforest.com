@@ -10,12 +10,17 @@ export default defineNuxtConfig({
 
   app: {
     head: {
+      htmlAttrs: { lang: 'en' },
       title: 'Nerd in the Forest — Nordic Cartography & Field Notes',
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover' },
         { name: 'theme-color', content: '#1b2e24' },
-        { name: 'description', content: 'Tactile Scandinavian topographical surveys, backcountry dispatches, and trail field notes.' }
+        { name: 'description', content: 'Tactile Scandinavian topographical surveys, backcountry dispatches, and Pirkanmaa hiking & retkeily field notes in Finland.' },
+        { property: 'og:site_name', content: 'Nerd in the Forest' },
+        { property: 'og:locale', content: 'en_US' },
+        { property: 'og:locale:alternate', content: 'fi_FI' },
+        { name: 'twitter:card', content: 'summary_large_image' }
       ],
       link: [
         { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
