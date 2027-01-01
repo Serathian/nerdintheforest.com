@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HtmlBlock from '../atoms/HtmlBlock.vue'
 import { ref, onMounted, onUnmounted } from 'vue'
 import type { MockFieldNote } from '~/data/mockNordicTrail'
 import { buildCmsImageSrcset, selectCmsImageUrl } from '~/utils/formatters'
@@ -245,6 +246,10 @@ function copyShareUrl() {
                   {{ block.conditionNote }}
                 </p>
               </aside>
+              <HtmlBlock
+                v-else-if="typeof block === 'object' && block !== null && block.type === 'html'"
+                :html="block.html"
+              />
               <p
                 v-else-if="typeof block === 'string'"
                 class="body-paragraph"

@@ -148,7 +148,12 @@ export interface ContentLocationUpdateBlock {
   date?: string
 }
 
-export type ContentBlock = string | ContentImageBlock | ContentLocationUpdateBlock
+export interface ContentHtmlBlock {
+  type: 'html'
+  html: string // trusted markup authored in the CMS, e.g. an embed iframe
+}
+
+export type ContentBlock = string | ContentImageBlock | ContentLocationUpdateBlock | ContentHtmlBlock
 
 export interface DispatchGalleryItem {
   id?: string

@@ -791,5 +791,22 @@ describe('useNitfCms Composable & Data Transformers', () => {
     })
     expect(dispatch.content).toEqual(blocks)
   })
-})
 
+  it('extractRichTextBlocks parses Lexical and pre-structured html blocks', async () => {
+    const { extractRichTextBlocks } = await import('../../composables/useNitfCms')
+    const iframe = '<iframe src="https://retkihub.app/embed/spot/x" height="152"></iframe>'
+
+    const lexical = {
+      root: {
+        children: [
+          { type: 'paragraph', children: [{ text: 'Before.' }] },
+          { type: 'block', fields: { blockType: 'html', html: `  ${iframe}\n` } },
+          { type: 'block', fields: { blockType: 'html', html: '   ' } }
+        ]
+      }
+    }
+
+    expect(extractRichTextBlocks(lexical)).toEqual(['Before.', { type: 'html', html: iframe }])
+    expect(extractRichTextBlocks([{ type: 'html', html: iframe }])).toEqual([{ type: 'html', html: iframe }])
+  })
+})

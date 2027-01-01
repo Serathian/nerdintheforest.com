@@ -2,6 +2,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { buildCmsImageSrcset, calculateLoadoutStats, calculateReadTime, formatDispatchDateRange, extractYouTubeId, selectCmsImageUrl } from '~/utils/formatters'
+import HtmlBlock from '~/components/atoms/HtmlBlock.vue'
 import CategoryIcon from '~/components/atoms/CategoryIcon.vue'
 import { haversineKm, formatDistance, polylineDistanceKm, splitRouteWithRemainder } from '~/utils/geo'
 import type { Dispatch, Location, Loadout } from '~/types/models'
@@ -929,6 +930,10 @@ useHead({
                   {{ block.conditionNote }}
                 </p>
               </aside>
+              <HtmlBlock
+                v-else-if="typeof block === 'object' && block !== null && block.type === 'html'"
+                :html="block.html"
+              />
               <p
                 v-else-if="typeof block === 'string'"
                 class="content-paragraph"
