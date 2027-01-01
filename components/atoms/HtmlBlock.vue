@@ -22,6 +22,8 @@ onMounted(() => {
 
 .html-block :deep(iframe) {
   display: block;
-  max-width: 100%;
+  /* Embed snippets carry their own inline max-width; fill the text column instead. */
+  width: 100% !important;
+  max-width: 100% !important;
 }
 </style>
