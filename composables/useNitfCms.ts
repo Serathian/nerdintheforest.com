@@ -48,6 +48,7 @@ import type {
   LoadoutItemStatus,
   ContentBlock,
   ContentImageBlock,
+  ContentHtmlBlock,
   ContentLocationUpdateBlock,
   NitfLegalSettings
 } from '../types/models'
@@ -192,6 +193,11 @@ function buildLexicalLocationUpdateBlock(node: any): ContentLocationUpdateBlock 
   }
 }
 
+function buildHtmlBlock(html: unknown): ContentHtmlBlock | null {
+  if (typeof html !== 'string' || !html.trim()) return null
+  return { type: 'html', html: html.trim() }
+}
+
 function extractBlocksFromLexicalNode(node: any): ContentBlock[] {
   if (!node || typeof node !== 'object') return []
 
@@ -200,6 +206,11 @@ function extractBlocksFromLexicalNode(node: any): ContentBlock[] {
 
   const locationUpdateBlock = buildLexicalLocationUpdateBlock(node)
   if (locationUpdateBlock) return [locationUpdateBlock]
+
+  if (node.type === 'block' && node.fields?.blockType === 'html') {
+    const htmlBlock = buildHtmlBlock(node.fields.html)
+    return htmlBlock ? [htmlBlock] : []
+  }
 
   if (typeof node.text === 'string') {
     return node.text ? [node.text] : []
@@ -255,6 +266,9 @@ export function extractRichTextBlocks(rawContent: any, fallbackText?: string): C
           if (url) {
             blocks.push({ ...item, url })
           }
+        } else if (item.type === 'html') {
+          const htmlBlock = buildHtmlBlock(item.html)
+          if (htmlBlock) blocks.push(htmlBlock)
         } else if (item.type === 'location_update') {
           const resolvedLocation = resolveLocationUpdateRelation(item.location)
           const conditionNote = String(item.conditionNote ?? item.condition_note ?? '').trim()
